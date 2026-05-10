@@ -1,0 +1,83 @@
+syntax  = "proto3";
+package auth;
+
+option go_package = "./auth";
+
+enum Gender{
+    GENDER_UNKNOWN = 0;
+    MALE = 1;
+    FEMALE = 2;
+}
+
+enum SecurityQuestion{
+    SECURITY_QUESTION_UNKNOWN = 0;
+    CHILDHOOD_PET = 1;
+    BIRTH_CITY = 2;
+    FAVORITE_MEDIA = 3;
+    ELEMENTARY_SCHOOL = 4;
+    FIRST_CAR = 5;
+}
+
+message LoginRequest {
+    string email = 1;
+
+    oneof credential {
+         string password = 2;
+         string otp = 3;
+    }
+
+    string recaptcha_token = 4;
+}
+
+message RegisterRequest {
+    string email = 1;
+    string password = 2;
+
+    string first_name = 3;
+    string last_name = 4;
+
+    string date_of_birth = 5;
+    Gender gender = 6;
+    string profile_picture = 7;
+
+    SecurityQuestion question_id = 8;
+    string security_answer = 9;
+
+    bool subscribed_to_newsletter = 10;
+    string recaptcha_token = 11;
+}
+
+message ActivateAccountRequest {
+    string token = 1;
+}
+
+message ForgotPasswordRequest {
+    string email = 1;
+}
+
+message SecurityQuestionResponse {
+    int32 question_id = 1;
+}
+
+message ResetPasswordRequest {
+    string email = 1;
+    string security_answer = 2;
+    string new_password = 3;
+}
+
+message AuthResponse {
+    bool success = 1;
+    string message = 2;
+    string token = 3;
+}
+
+service AuthService {
+    rpc Register (RegisterRequest) returns (AuthResponse);
+    rpc ActivateAccount (ActivateAccountRequest) returns (AuthResponse);
+
+    rpc RequestOTP (LoginRequest) returns (AuthResponse);
+    rpc Login (LoginRequest) returns (AuthResponse);
+
+    rpc GetSecurityQuestion (ForgotPasswordRequest) returns (SecurityQuestionResponse);
+    rpc ResetPassword (ResetPasswordRequest) returns (AuthResponse);
+}
