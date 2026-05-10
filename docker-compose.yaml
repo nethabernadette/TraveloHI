@@ -1,17 +1,16 @@
-version: '3.8'
-
 services:
   postgres-db:
-    image: postgres:15-alpine
+    image: postgres:alpine
     container_name: travelohi-postgres
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
+      PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "5432:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql/data/pgdata
 
   memcached:
     image: memcached:alpine
@@ -20,38 +19,54 @@ services:
       - "11211:11211"
 
   auth-service:
-    build: ./backend/auth
+    build: 
+      context: ./backend/auth-service
+      dockerfile: Dockerfile
+    restart: on-failure
+    env_file:
+      - .env
     container_name: travelohi-auth-service
     depends_on:
       - postgres-db
       - memcached
     environment:
-      DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@postgres-db:${DB_PORT}/${DB_NAME}?sslmode=disable
+      DB_URL: ${DB_URL}
       JWT_SECRET: ${JWT_SECRET}
       PASSWORD_SALT: ${PASSWORD_SALT}
       MEMCACHED_URL: "memcached:11211"
     ports:
       - "50051:50051"
 
-  envoy:
-    build: ./envoy
-    container_name: travelohi-envoy
-    ports:
-      -"8080:8080"
-    depends_on:
-      - auth-service
-    volumes:
-      -./envoy/envoy.yaml:/etc/envoy/envoy.yaml
-
-  frontend:
-    build: ./frontend
-    container_name: travelohi-frontend
-    ports:
-      - "5173:5173"
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: travelohi-pgadmin
     environment:
-      - VITE_GRPC_WEB_URL: "http://localhost:8080"
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+    ports:
+      - "8081:80"
     depends_on:
-      - envoy
+      - postgres-db
 
-  volumes:
-    postgres-data:
+  # envoy:
+  #   build: ./envoy
+  #   container_name: travelohi-envoy
+  #   ports:
+  #     - "8080:8080"
+  #   depends_on:
+  #     - auth-service
+  #   volumes:
+  #     - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml
+
+  # frontend:
+  #   build: ./frontend
+  #   container_name: travelohi-frontend
+  #   ports:
+  #     - "5173:5173"
+  #   environment:
+  #     VITE_GRPC_WEB_URL: "http://localhost:8080"
+  #   depends_on:
+  #     - envoy
+
+volumes:
+  postgres-data:
