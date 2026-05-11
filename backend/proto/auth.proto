@@ -1,0 +1,177 @@
+syntax = "proto3";
+
+package travelohi.auth;
+option go_package = "github.com/travelohi/proto/auth";
+
+import "common.proto";
+
+service AuthService {
+    //Basic Authentication
+    rpc Register(RegisterRequest) returns (RegisterResponse);
+    rpc Login(LoginRequest) returns (LoginResponse);
+    rpc Logout(travelohi.common.Empty) returns (travelohi.common.Empty);
+    rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+    rpc RefreshToken(RefreshTokenRequest) returns (LoginResponse);
+
+    //Buat OTP
+    rpc RequestOTP(RequestOTPRequest) returns (RequestOTPResponse);
+    rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
+
+    //Buat Security Question
+    rpc ListSecurityQuestions(travelohi.common.Empty) returns (ListSecurityQuestionsResponse);
+    rpc LookupSecurityQuestion(LookupSecurityQuestionRequest) returns (LookupSecurityQuestionResponse);
+
+    //Buat Reset Password
+    rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+
+    //Admin Only
+    rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+    rpc BanUser(BanUserRequest) returns (travelohi.common.Empty);
+    rpc UnbanUser(UnbanUserRequest) returns (travelohi.common.Empty);
+    rpc SetRole(SetRoleRequest) returns (travelohi.common.Empty);
+}
+
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string dob = 5;
+  string gender = 6;
+  bool subscribe_newsletter = 7;
+  int32  security_question_id = 8;
+  string security_question_answer = 9;
+  string recaptcha_token = 10;
+}
+
+message RegisterResponse {
+  string user_id = 1;
+  string email = 2;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+  string recaptcha_token = 3;
+}
+
+message LoginResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  string user_id = 3;
+  string role = 4;
+  int64  expires_at = 5;
+  int64  refresh_expires_at = 6;
+}
+
+message ValidateTokenRequest {
+  string access_token = 1;
+}
+
+message ValidateTokenResponse {
+  bool   valid = 1;
+  string user_id = 2;
+  string role = 3;
+  string jti = 4;
+  string reason = 5;
+}
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+// All about OTP
+enum OTPPurpose {
+  OTP_PURPOSE_UNSPECIFIED = 0;
+  OTP_PURPOSE_PASSWORD_RESET = 1;
+  OTP_PURPOSE_ACTIVATION = 2;
+}
+
+message RequestOTPRequest {
+  string email = 1;
+  OTPPurpose purpose = 2;
+}
+
+message RequestOTPResponse {
+  bool sent = 1;
+  int64 expires_at = 2;
+}
+
+message VerifyOTPRequest {
+  string email = 1;
+  string code = 2;
+  OTPPurpose purpose = 3;
+}
+
+message VerifyOTPResponse {
+  bool   verified = 1;
+  string reset_token = 2;
+}
+
+// All about Security Questions
+message SecurityQuestion {
+  int32  id = 1;
+  string text = 2;
+}
+
+message ListSecurityQuestionsResponse {
+  repeated SecurityQuestion questions = 1;
+}
+
+message LookupSecurityQuestionRequest {
+  string email = 1;
+}
+
+message LookupSecurityQuestionResponse {
+  bool   found = 1;
+  int32  question_id = 2;
+  string question_text = 3;
+}
+
+//All about Password Reset
+message ResetPasswordRequest {
+  string email = 1;
+  string reset_token = 2;
+  string security_answer = 3;
+  string new_password = 4;
+}
+
+message ResetPasswordResponse {
+  bool changed = 1;
+}
+
+//All about Admin
+message AdminUserView {
+  string user_id = 1;
+  string email = 2;
+  string role = 3;
+  bool   is_banned = 4;
+  int64  created_at = 5;
+}
+
+message ListUsersRequest {
+  int32  page = 1;
+  int32  page_size = 2;
+  string email_contains = 3;
+}
+
+message ListUsersResponse {
+  repeated AdminUserView users = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
+
+message BanUserRequest {
+    string user_id = 1;
+    string reason = 2;
+}
+
+message UnbanUserRequest {
+    string user_id = 1; 
+}
+
+message SetRoleRequest {
+    string user_id = 1;
+    string role = 2;
+}
