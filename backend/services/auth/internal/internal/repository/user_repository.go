@@ -2,8 +2,8 @@ package repository
 
 import (
 	"context"
+	"github.com/travelohi/services/auth/internal/internal/domain"
 	"gorm.io/gorm"
-	"github.com/travelohi/services/auth/internal/domain"
 	"errors"
 )
 
