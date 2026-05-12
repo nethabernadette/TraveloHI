@@ -6,6 +6,9 @@ option go_package = "github.com/travelohi/proto/auth";
 import "common.proto";
 
 service AuthService {
+    //Tes
+    rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
     //Basic Authentication
     rpc Register(RegisterRequest) returns (RegisterResponse);
     rpc Login(LoginRequest) returns (LoginResponse);
@@ -16,6 +19,7 @@ service AuthService {
     //Buat OTP
     rpc RequestOTP(RequestOTPRequest) returns (RequestOTPResponse);
     rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
+    rpc LoginWithOTP(LoginWithOTPRequest) returns (LoginResponse);
 
     //Buat Security Question
     rpc ListSecurityQuestions(travelohi.common.Empty) returns (ListSecurityQuestionsResponse);
@@ -31,6 +35,10 @@ service AuthService {
     rpc SetRole(SetRoleRequest) returns (travelohi.common.Empty);
 }
 
+message PingResponse {
+    string message = 1;
+}
+
 message RegisterRequest {
   string email = 1;
   string password = 2;
@@ -38,10 +46,11 @@ message RegisterRequest {
   string last_name = 4;
   string dob = 5;
   string gender = 6;
-  bool subscribe_newsletter = 7;
+  bool   subscribe_newsletter = 7;
   int32  security_question_id = 8;
   string security_question_answer = 9;
   string recaptcha_token = 10;
+  string avatar_data_url = 11;
 }
 
 message RegisterResponse {
@@ -85,6 +94,7 @@ enum OTPPurpose {
   OTP_PURPOSE_UNSPECIFIED = 0;
   OTP_PURPOSE_PASSWORD_RESET = 1;
   OTP_PURPOSE_ACTIVATION = 2;
+  OTP_PURPOSE_LOGIN = 3;
 }
 
 message RequestOTPRequest {
@@ -106,6 +116,12 @@ message VerifyOTPRequest {
 message VerifyOTPResponse {
   bool   verified = 1;
   string reset_token = 2;
+}
+
+message LoginWithOTPRequest {
+  string email = 1;
+  string code = 2;
+  string recaptcha_token = 3;
 }
 
 // All about Security Questions

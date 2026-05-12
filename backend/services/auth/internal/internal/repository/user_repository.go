@@ -14,7 +14,8 @@ type UserRepository interface {
 	Update(ctx context.Context, user *domain.User) error
 	FindByEmail(ctx context.Context, email string) (*domain.User, error)
 	FindByID(ctx context.Context, id string) (*domain.User, error)
-	
+	SetBanned(ctx context.Context, id string, banned bool) error
+	SetRole(ctx context.Context, id, role string) error
 }
 
 type userRepository struct {
@@ -55,4 +56,30 @@ func (repo *userRepository) FindByID(ctx context.Context, id string) (*domain.Us
 		return nil, err
 	}
 	return &user, nil
+}
+
+func (repo *userRepository) SetBanned (ctx context.Context, id string, banned bool) error {
+	result := repo.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", id).Update("is_banned", banned)
+
+	if result.Error != nil {
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (repo *userRepository) SetRole (ctx context.Context, id, role string) error {
+	result := repo.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", id).Update("role", role)
+
+	if result.Error != nil {
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
