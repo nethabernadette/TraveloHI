@@ -6,13 +6,15 @@ import (
 	"os"
 
 	"github.com/travelohi/backend/services/auth/internal/domain"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 func env(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+	if env := os.Getenv(key); env != "" {
+		return env
 	}
 
 	return def
@@ -35,6 +37,16 @@ func openDB(logger *slog.Logger) *gorm.DB {
 
 	logger.Info("Postgres connected", "db", env("DB_NAME", "auth_db"))
 	return db
+}
+
+func dialPeer(logger *slog.Logger, name, addr string) *grpc.ClientConn {
+	cc, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		logger.Warn("peer dial failed; continuiung without client", "peer", name, "addr", addr, "err", err)
+		return nil
+	}
+	logger.Info("peer client configured", "peer", name, "addr", addr)
+	return cc
 }
 
 func seedSecurityQuestions(db *gorm.DB, logger *slog.Logger) {
@@ -84,4 +96,9 @@ func main(){
 		}
 		seedSecurityQuestions(db, logger)
 	}
+
+	// var emailCli emailpb.EmailServiceClient
+	// if cc := dialPeer(logger, "email-service", env("EMAIL_SERVICE_ADDR", "email-service:9010")); cc != nil {
+	// 	emailCli = emailpb.NewEmailServiceClient(cc)
+	// }
 }
