@@ -19,9 +19,9 @@ func NewBannedEmailRepository(db *gorm.DB) BannedEmailRepository {
 	return &bannedEmailRepository{db: db}
 }
 
-func (r *bannedEmailRepository) IsBanned(ctx context.Context, email string) (bool, error) {
+func (repo *bannedEmailRepository) IsBanned(ctx context.Context, email string) (bool, error) {
 	var count int64
-	if err := r.db.WithContext(ctx).Model(&domain.BannedEmail{}).Where("email = ?", email).Count(&count).Error; err != nil {
+	if err := repo.db.WithContext(ctx).Model(&domain.BannedEmail{}).Where("email = ?", email).Count(&count).Error; err != nil {
 		return false, err
 	}
 	return count > 0, nil
