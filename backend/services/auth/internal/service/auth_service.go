@@ -2,12 +2,19 @@ package service
 
 import (
 	"context"
+	"regexp"
 	"time"
 
 	"github.com/travelohi/backend/services/auth/internal/domain"
+	"github.com/travelohi/backend/services/auth/internal/repository"
 )
 
 const minAge = 13
+
+var (
+	emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.com$`)
+	nameRegex  = regexp.MustCompile(`^[A-Za-z ]{6,}$`)
+)
 
 func validateDOB(dob string) error {
 	if dob == "" {
@@ -171,14 +178,34 @@ type AuthService interface {
 	LookupSecurityQuestion(ctx context.Context, email string) (*LookupQuestionResult, error)
 
 	ResetPassword(ctx context.Context, in ResetPasswordInput) error
+
+	BanUser(ctx context.Context, userID, reason string) error
+	UnbanUser(ctx context.Context, userID string) error
+	SetRole(ctx context.Context, userID, role string) error
 }
 
 type authService struct {
+	users      repository.UserRepository
+	sessions   repository.SessionRepository
+	banned     repository.BannedEmailRepository
+	otps       repository.OTPRepository
+	refresh    repository.RefreshTokenRepository
+	questions  repository.SecurityQuestionRepository
 	recaptcha  *RecaptchaVerifier
 	jwtSecret  []byte
 	bcryptCost int
 	accessTTL  time.Duration
 	refreshTTL time.Duration
+}
+
+type Deps struct {
+	Users     repository.UserRepository
+	Sessions  repository.SessionRepository
+	Banned    repository.BannedEmailRepository
+	OTPs      repository.OTPRepository
+	Refresh   repository.RefreshTokenRepository
+	Questions repository.SecurityQuestionRepository
+	Recaptcha *RecaptchaVerifier
 }
 
 func (s *authService) Register()

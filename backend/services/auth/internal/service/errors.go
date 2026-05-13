@@ -19,6 +19,7 @@ var (
 	ErrRateLimited         = errors.New("too many attempts; try again later")
 	ErrRecaptchaFailed     = errors.New("recaptcha verification failed")
 	ErrWeakPassword        = errors.New("password does not meet complexity requirements")
+	ErrSamePassword		   = errors.New(("new password must be different from the current password"))
 	ErrInvalidName         = errors.New("name must be at least 6 alphabetic characters")
 	ErrInvalidDOB          = errors.New("date of birth is invalid")
 	ErrUnderage            = errors.New("user must be at least 13 years old")
