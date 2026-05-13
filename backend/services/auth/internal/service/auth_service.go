@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"math/big"
@@ -36,7 +39,7 @@ func validateDOB(dob string) error {
 
 	now := time.Now().UTC()
 	age := now.Year() - t.Year()
-	
+
 	birthdayThisYear := time.Date(
 		now.Year(),
 		t.Month(),
@@ -56,7 +59,7 @@ func validateDOB(dob string) error {
 	return nil
 }
 
-func validatePassword (pw string) error {
+func validatePassword(pw string) error {
 	if len(pw) < 8 || len(pw) > 30 {
 		return ErrWeakPassword
 	}
@@ -64,14 +67,14 @@ func validatePassword (pw string) error {
 	var hasUpper, hasLower, hasDigit, hasSpecial bool
 	for _, char := range pw {
 		switch {
-			case char >= 'A' && char <= 'Z':
-				hasUpper = true
-			case char >= 'a' && char <= 'z':
-				hasLower = true
-			case char >= '0' && char <= '9':
-				hasDigit = true
-			case (char >= '!' && char <= '/') || (char >= ':' && char <= '@') || (char >= '[' && char <= '`') || (char >= '{' && char <= '~'):
-				hasSpecial = true
+		case char >= 'A' && char <= 'Z':
+			hasUpper = true
+		case char >= 'a' && char <= 'z':
+			hasLower = true
+		case char >= '0' && char <= '9':
+			hasDigit = true
+		case (char >= '!' && char <= '/') || (char >= ':' && char <= '@') || (char >= '[' && char <= '`') || (char >= '{' && char <= '~'):
+			hasSpecial = true
 		}
 	}
 
@@ -84,27 +87,27 @@ func validatePassword (pw string) error {
 
 const (
 	OTPPurposePasswordReset = "password_reset"
-	OTPPurposeActivation 	= "activation"
-	OTPPurposeLogin 		= "login"
+	OTPPurposeActivation    = "activation"
+	OTPPurposeLogin         = "login"
 
-	loginFailLimit 		= 5
-	loginFailWindow 	= 5 * time.Minute
-	otpValidity			= 10 * time.Minute
-	resetTokenValidity 	= 15 * time.Minute
+	loginFailLimit     = 5
+	loginFailWindow    = 5 * time.Minute
+	otpValidity        = 10 * time.Minute
+	resetTokenValidity = 15 * time.Minute
 )
 
 type RegisterInput struct {
-	Email					string
-	Password				string
-	FirstName				string
-	LastName				string
-	DOB 					string
-	Gender					string
-	SubscribeNewsletter		bool
-	SecurityQuestionID		int32
-	SecurityQuestionAnswer	string
-	RecaptchaToken			string
-	AvatarDataURL			string
+	Email                  string
+	Password               string
+	FirstName              string
+	LastName               string
+	DOB                    string
+	Gender                 string
+	SubscribeNewsletter    bool
+	SecurityQuestionID     int32
+	SecurityQuestionAnswer string
+	RecaptchaToken         string
+	AvatarDataURL          string
 }
 
 type RegisterResult struct {
@@ -119,30 +122,30 @@ type LoginInput struct {
 }
 
 type LoginResult struct {
-	AccessToken 	 string
-	RefreshToken	 string
-	UserID 			 string
-	Role  			 string
-	ExpiresAt		 int64
+	AccessToken      string
+	RefreshToken     string
+	UserID           string
+	Role             string
+	ExpiresAt        int64
 	RefreshExpiresAt int64
 }
 
 type ValidateResult struct {
-	Valid 	bool
-	UserID 	string
-	Role 	string
-	JTI 	string
-	Reason 	string
+	Valid  bool
+	UserID string
+	Role   string
+	JTI    string
+	Reason string
 }
 
 type OTPResult struct {
-	Sent bool
+	Sent      bool
 	ExpiresAt int64
 }
 
 type VerifyOTPInput struct {
-	Email string
-	Code  string
+	Email   string
+	Code    string
 	Purpose string
 }
 
@@ -153,15 +156,15 @@ type LoginWithOTPInput struct {
 }
 
 type VerifyOTPResult struct {
-	Verified bool
+	Verified   bool
 	ResetToken string
 }
 
 type ResetPasswordInput struct {
-	Email       string
-	ResetToken string
+	Email          string
+	ResetToken     string
 	SecurityAnswer string
-	NewPassword string
+	NewPassword    string
 }
 
 type LookupQuestionResult struct {
@@ -203,7 +206,12 @@ type authService struct {
 	bcryptCost int
 	accessTTL  time.Duration
 	refreshTTL time.Duration
-	logger	   *slog.Logger
+	logger     *slog.Logger
+}
+
+// RefreshToken implements [AuthService].
+func (service *authService) RefreshToken(ctx context.Context, refreshToken string) (*LoginResult, error) {
+	panic("unimplemented")
 }
 
 type Dependencies struct {
@@ -214,17 +222,17 @@ type Dependencies struct {
 	Refresh   repository.RefreshTokenRepository
 	Questions repository.SecurityQuestionRepository
 	Recaptcha *RecaptchaVerifier
-	Logger	  *slog.Logger
+	Logger    *slog.Logger
 }
 
-func NewAuthService (deps Dependencies) AuthService {
+func NewAuthService(deps Dependencies) AuthService {
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
 		secret = "JWT_SECRET"
 	}
 
 	cost := 12
-	if env := os.Getenv("BCRYPT_COST"); env != ""{
+	if env := os.Getenv("BCRYPT_COST"); env != "" {
 		if n, err := strconv.Atoi(env); err == nil && n > bcrypt.MinCost && n <= bcrypt.MaxCost {
 			cost = n
 		}
@@ -245,18 +253,18 @@ func NewAuthService (deps Dependencies) AuthService {
 	}
 
 	return &authService{
-		users: deps.Users,
-		sessions: deps.Sessions,
-		banned: deps.Banned,
-		otps: deps.OTPs,
-		refresh: deps.Refresh,
-		questions: deps.Questions,
-		recaptcha: deps.Recaptcha,
-		jwtSecret: []byte(secret),
+		users:      deps.Users,
+		sessions:   deps.Sessions,
+		banned:     deps.Banned,
+		otps:       deps.OTPs,
+		refresh:    deps.Refresh,
+		questions:  deps.Questions,
+		recaptcha:  deps.Recaptcha,
+		jwtSecret:  []byte(secret),
 		bcryptCost: cost,
-		accessTTL: accessTTL,
+		accessTTL:  accessTTL,
 		refreshTTL: refreshTTL,
-		logger: deps.Logger,
+		logger:     deps.Logger,
 	}
 }
 
@@ -317,11 +325,11 @@ func (service *authService) Register(ctx context.Context, input RegisterInput) (
 	}
 
 	user := &domain.User{
-		Email: input.Email,
-		PasswordHash: string(pwHash),
-		Role: "user",
-		IsActivated: false,
-		SecurityQuestionID: int(input.SecurityQuestionID),
+		Email:                      input.Email,
+		PasswordHash:               string(pwHash),
+		Role:                       "user",
+		IsActivated:                false,
+		SecurityQuestionID:         int(input.SecurityQuestionID),
 		SecurityQuestionAnswerHash: secQuesAnswerHash,
 	}
 
@@ -335,9 +343,9 @@ func (service *authService) Register(ctx context.Context, input RegisterInput) (
 		hash, hashErr := bcrypt.GenerateFromPassword([]byte(code), service.bcryptCost)
 		if hashErr == nil {
 			if err := service.otps.Create(ctx, &domain.OTPCode{
-				Email: user.Email,
-				Purpose: OTPPurposeActivation,
-				CodeHash: string(hash),
+				Email:     user.Email,
+				Purpose:   OTPPurposeActivation,
+				CodeHash:  string(hash),
 				ExpiresAt: activationExpiry,
 			}); err != nil {
 				service.logger.Warn("persist activation OTP failed", "err", err, "user_id", user.ID)
@@ -406,18 +414,17 @@ func (service *authService) recordFailure(key string) {
 	}
 }
 
-
 func (service *authService) issueTokenPair(ctx context.Context, user *domain.User) (*LoginResult, error) {
 	now := time.Now().UTC()
 	accessExp := now.Add(service.accessTTL)
 	refreshExp := now.Add(service.refreshTTL)
 	jti := uuid.NewString()
 	claims := jwt.MapClaims{
-		"sub": user.ID,
+		"sub":  user.ID,
 		"role": user.Role,
-		"jti": jti,
-		"iat": now.Unix(),
-		"exp": accessExp.Unix(),
+		"jti":  jti,
+		"iat":  now.Unix(),
+		"exp":  accessExp.Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signed, err := token.SignedString(service.jwtSecret)
@@ -442,11 +449,11 @@ func (service *authService) issueTokenPair(ctx context.Context, user *domain.Use
 	}
 
 	return &LoginResult{
-		AccessToken: signed,
-		RefreshToken: refreshPlain,
-		UserID: user.ID,
-		Role: user.Role,
-		ExpiresAt: accessExp.Unix(),
+		AccessToken:      signed,
+		RefreshToken:     refreshPlain,
+		UserID:           user.ID,
+		Role:             user.Role,
+		ExpiresAt:        accessExp.Unix(),
 		RefreshExpiresAt: refreshExp.Unix(),
 	}, nil
 }
@@ -464,16 +471,20 @@ func (service *authService) ResfreshToken(ctx context.Context, refreshToken stri
 func (service *authService) RequestOTP(ctx context.Context, email, purpose string) (*OTPResult, error) {
 }
 
-func (service *authService) VerifyOTP(ctx context.Context, input VerifyOTPInput) (*VerifyOTPResult, error) {}
-func (service *authService) LoginWithOTP(ctx context.Context, input LoginWithOTPInput) (*LoginResult, error) {}
+func (service *authService) VerifyOTP(ctx context.Context, input VerifyOTPInput) (*VerifyOTPResult, error) {
+}
+func (service *authService) LoginWithOTP(ctx context.Context, input LoginWithOTPInput) (*LoginResult, error) {
+}
 
-func (service *authService) ListSecurityQuestions(ctx context.Context) ([]domain.SecurityQuestion, error) {}
-func (service *authService) LookupSecurityQuestion(ctx context.Context, email string) (*LookupQuestionResult, error) {}
+func (service *authService) ListSecurityQuestions(ctx context.Context) ([]domain.SecurityQuestion, error) {
+}
+func (service *authService) LookupSecurityQuestion(ctx context.Context, email string) (*LookupQuestionResult, error) {
+}
 func (service *authService) ResetPassword(ctx context.Context, input ResetPasswordInput) error {}
 
 func (service *authService) BanUser(ctx context.Context, userID, reason string) error {}
-func (service *authService) UnbanUser(ctx context.Context, userID string) error {}
-func (service *authService) SetRole(ctx context.Context, userID, role string) error {}
+func (service *authService) UnbanUser(ctx context.Context, userID string) error       {}
+func (service *authService) SetRole(ctx context.Context, userID, role string) error   {}
 
 func (service *authService) isBanned(ctx context.Context, email string) (bool, error) {
 	banned, err := service.banned.IsBanned(ctx, email)
@@ -488,10 +499,10 @@ func (service *authService) isBanned(ctx context.Context, email string) (bool, e
 func generateNumericCode(digits int) (string, error) {
 	max := big.NewInt(10)
 	out := make([]byte, digits)
-	for i := 0, i < digits; i++ {
+	for i := 0; i < digits; i++ {
 		n, err := rand.Int(rand.Reader, max)
 		if err != nil {
-			return "", errors
+			return "", err
 		}
 		out[i] = byte('0' + n.Int64())
 	}
