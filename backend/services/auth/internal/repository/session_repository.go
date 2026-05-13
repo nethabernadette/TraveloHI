@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/travelohi/services/auth/internal/internal/domain"
+	"github.com/travelohi/backend/services/auth/internal/domain"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

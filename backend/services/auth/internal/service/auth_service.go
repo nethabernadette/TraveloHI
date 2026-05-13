@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/travelohi/services/auth/internal/internal/domain"
+	"github.com/travelohi/backend/services/auth/internal/domain"
 )
 
 const minAge = 13

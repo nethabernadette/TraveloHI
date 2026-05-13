@@ -1680,7 +1680,7 @@ const file_auth_proto_rawDesc = "" +
 	"\tListUsers\x12 .travelohi.auth.ListUsersRequest\x1a!.travelohi.auth.ListUsersResponse\x12B\n" +
 	"\aBanUser\x12\x1e.travelohi.auth.BanUserRequest\x1a\x17.travelohi.common.Empty\x12F\n" +
 	"\tUnbanUser\x12 .travelohi.auth.UnbanUserRequest\x1a\x17.travelohi.common.Empty\x12B\n" +
-	"\aSetRole\x12\x1e.travelohi.auth.SetRoleRequest\x1a\x17.travelohi.common.EmptyB!Z\x1fgithub.com/travelohi/proto/authb\x06proto3"
+	"\aSetRole\x12\x1e.travelohi.auth.SetRoleRequest\x1a\x17.travelohi.common.EmptyB)Z'github.com/travelohi/backend/proto/authb\x06proto3"
 
 var (
 	file_auth_proto_rawDescOnce sync.Once
