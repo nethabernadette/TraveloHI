@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 package travelohi.auth;
-option go_package = "github.com/travelohi/proto/auth";
+option go_package = "github.com/travelohi/backend/proto/auth";
 
 import "common.proto";
 
