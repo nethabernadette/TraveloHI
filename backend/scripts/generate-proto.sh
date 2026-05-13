@@ -8,15 +8,17 @@ SERVICES_DIR="$ROOT/services"
 
 # bikin associative array
 declare -A SERVICE_PROTOS
-SERVICE_PROTOS[auth]="common.proto auth.proto"
+SERVICE_PROTOS[auth]="common.proto auth.proto email.proto"
+SERVICE_PROTOS[email]="common.proto email.proto"
 
 go_pkg_path () {
   local svc="$1"
   local proto="$2"
   case "$proto" in
-    common.proto) echo "github.com/travelohi/backend/services/$svc/internal/pb/common" ;;
-    auth.proto) echo "github.com/travelohi/backend/services/$svc/internal/pb/auth" ;;
-    *) echo "github.com/travelohi/backend/services/$svc/internal/pb/$(basename "$proto" .proto)" ;;
+    common.proto)   echo "github.com/travelohi/backend/services/$svc/internal/pb/common" ;;
+    auth.proto)     echo "github.com/travelohi/backend/services/$svc/internal/pb/auth" ;;
+    email.proto)    echo "github.com/travelohi/backend/services/$svc/internal/pb/email" ;;
+    *)              echo "github.com/travelohi/backend/services/$svc/internal/pb/$(basename "$proto" .proto)" ;;
   esac
 }
 
@@ -24,10 +26,10 @@ echo "==> generating Go gRPC stubs"
 for svc in "${!SERVICE_PROTOS[@]}"; do
   echo "    $svc-service"
   out="$SERVICES_DIR/$svc/internal/pb"
-  mkdir -p "$out/common" "$out/auth"
+  mkdir -p "$out/common" "$out/auth" "$out/email"
 
   mflags=()
-  for proto in common.proto auth.proto; do
+  for proto in common.proto auth.proto email.proto; do
     mflags+=("--go_opt=M$proto=$(go_pkg_path "$svc" "$proto")")
     mflags+=("--go-grpc_opt=M$proto=$(go_pkg_path "$svc" "$proto")")
   done
@@ -36,6 +38,7 @@ for svc in "${!SERVICE_PROTOS[@]}"; do
     case "$proto" in
         common.proto)  subdir="common" ;;
         auth.proto)    subdir="auth" ;;
+        email.proto)   subdir="email" ;;
     esac
 
     protoc \
@@ -50,4 +53,4 @@ for svc in "${!SERVICE_PROTOS[@]}"; do
 done
 
 echo "done."
-echo "  Go stubs:  services/<$svc>/internal/pb/"
+# echo "  Go stubs:  services/<$svc>/internal/pb/"
