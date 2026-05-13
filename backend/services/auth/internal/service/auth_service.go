@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/golang-jwt/jwt"
+	"github.com/google/uuid"
 	"github.com/travelohi/backend/services/auth/internal/domain"
 	"github.com/travelohi/backend/services/auth/internal/repository"
 	"golang.org/x/crypto/bcrypt"
@@ -406,6 +408,47 @@ func (service *authService) recordFailure(key string) {
 
 
 func (service *authService) issueTokenPair(ctx context.Context, user *domain.User) (*LoginResult, error) {
+	now := time.Now().UTC()
+	accessExp := now.Add(service.accessTTL)
+	refreshExp := now.Add(service.refreshTTL)
+	jti := uuid.NewString()
+	claims := jwt.MapClaims{
+		"sub": user.ID,
+		"role": user.Role,
+		"jti": jti,
+		"iat": now.Unix(),
+		"exp": accessExp.Unix(),
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	signed, err := token.SignedString(service.jwtSecret)
+	if err != nil {
+		return nil, err
+	}
+
+	refreshPlain, err := randomToken(32)
+	if err != nil {
+		return nil, err
+	}
+	if err := service.refresh.Create(ctx, &domain.RefreshToken{
+		UserID:    user.ID,
+		TokenHash: hashToken(refreshPlain),
+		ExpiresAt: refreshExp,
+	}); err != nil {
+		return nil, err
+	}
+
+	if err := service.sessions.Upsert(ctx, user.ID, jti); err != nil {
+		return nil, err
+	}
+
+	return &LoginResult{
+		AccessToken: signed,
+		RefreshToken: refreshPlain,
+		UserID: user.ID,
+		Role: user.Role,
+		ExpiresAt: accessExp.Unix(),
+		RefreshExpiresAt: refreshExp.Unix(),
+	}, nil
 }
 
 func (service *authService) Logout(ctx context.Context, userID string) error {
