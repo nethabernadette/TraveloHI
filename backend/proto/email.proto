@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package travelohi.email;
+option go_package = "github.com/travelohi/proto/email";
+
+import "common.proto";
+
+service EmailService {
+
+}
+
+message PingResponse {
+    string message = 1;
+}
+
+message SendRegistrationEmailRequest {
+    string to_email = 1;
+    string first_name = 2;
+    string otp_code = 3;
+    int64 expires_at = 5;
+}
+
+message SendAccountActivatedEmailRequest {
+    string to_email = 1;
+    string first_name = 2;
+}
+
+message SendPasswordResetEmailRequest {
+    string to_email = 1;
+    string first_name = 2;
+    string otp_code = 3;
+    int64 expires_at = 4;
+}

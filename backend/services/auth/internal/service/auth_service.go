@@ -2,11 +2,17 @@ package service
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"math/big"
+	"os"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/travelohi/backend/services/auth/internal/domain"
 	"github.com/travelohi/backend/services/auth/internal/repository"
+	"golang.org/x/crypto/bcrypt"
 )
 
 const minAge = 13
@@ -138,16 +144,15 @@ type VerifyOTPInput struct {
 	Purpose string
 }
 
-type VerifyOTPResult struct {
-	Email string
-	Code  string
-	Purpose string
-}
-
 type LoginWithOTPInput struct {
 	Email          string
 	Code           string
 	RecaptchaToken string
+}
+
+type VerifyOTPResult struct {
+	Verified bool
+	ResetToken string
 }
 
 type ResetPasswordInput struct {
@@ -164,20 +169,20 @@ type LookupQuestionResult struct {
 }
 
 type AuthService interface {
-	Register(ctx context.Context, in RegisterInput) (*RegisterResult, error)
-	Login(ctx context.Context, in LoginInput) (*LoginResult, error)
+	Register(ctx context.Context, input RegisterInput) (*RegisterResult, error)
+	Login(ctx context.Context, input LoginInput) (*LoginResult, error)
 	Logout(ctx context.Context, userID string) error
 	ValidateToken(ctx context.Context, accessToken string) *ValidateResult
 	RefreshToken(ctx context.Context, refreshToken string) (*LoginResult, error)
 
 	RequestOTP(ctx context.Context, email, purpose string) (*OTPResult, error)
-	VerifyOTP(ctx context.Context, in VerifyOTPInput) (*VerifyOTPResult, error)
-	LoginWithOTP(ctx context.Context, in LoginWithOTPInput) (*LoginResult, error)
+	VerifyOTP(ctx context.Context, input VerifyOTPInput) (*VerifyOTPResult, error)
+	LoginWithOTP(ctx context.Context, input LoginWithOTPInput) (*LoginResult, error)
 
 	ListSecurityQuestions(ctx context.Context) ([]domain.SecurityQuestion, error)
 	LookupSecurityQuestion(ctx context.Context, email string) (*LookupQuestionResult, error)
 
-	ResetPassword(ctx context.Context, in ResetPasswordInput) error
+	ResetPassword(ctx context.Context, input ResetPasswordInput) error
 
 	BanUser(ctx context.Context, userID, reason string) error
 	UnbanUser(ctx context.Context, userID string) error
@@ -196,9 +201,10 @@ type authService struct {
 	bcryptCost int
 	accessTTL  time.Duration
 	refreshTTL time.Duration
+	logger	   *slog.Logger
 }
 
-type Deps struct {
+type Dependencies struct {
 	Users     repository.UserRepository
 	Sessions  repository.SessionRepository
 	Banned    repository.BannedEmailRepository
@@ -206,6 +212,258 @@ type Deps struct {
 	Refresh   repository.RefreshTokenRepository
 	Questions repository.SecurityQuestionRepository
 	Recaptcha *RecaptchaVerifier
+	Logger	  *slog.Logger
 }
 
-func (s *authService) Register()
+func NewAuthService (deps Dependencies) AuthService {
+	secret := os.Getenv("JWT_SECRET")
+	if secret == "" {
+		secret = "JWT_SECRET"
+	}
+
+	cost := 12
+	if env := os.Getenv("BCRYPT_COST"); env != ""{
+		if n, err := strconv.Atoi(env); err == nil && n > bcrypt.MinCost && n <= bcrypt.MaxCost {
+			cost = n
+		}
+	}
+
+	accessTTL := 15 * time.Minute
+	if env := os.Getenv("JWT_ACCESS_TTL"); v != "" {
+		if dur, err := time.ParseDuration(env); err == nil {
+			accessTTL = dur
+		}
+	}
+
+	refreshTTL := 168 * time.Hour
+	if env := os.Getenv("JWT_REFRESH_TTL"); env != "" {
+		if dur, err := time.ParseDuration(env); err == nil {
+			refreshTTL = dur
+		}
+	}
+
+	return &authService{
+		users: deps.Users,
+		sessions: deps.Sessions,
+		banned: deps.Banned,
+		otps: deps.OTPs,
+		refresh: deps.Refresh,
+		questions: deps.Questions,
+		recaptcha: deps.Recaptcha,
+		jwtSecret: []byte(secret),
+		bcryptCost: cost,
+		accessTTL: accessTTL,
+		refreshTTL: refreshTTL,
+		logger: deps.Logger,
+	}
+}
+
+func (service *authService) Register(ctx context.Context, input RegisterInput) (*RegisterResult, error) {
+	if service.recaptcha != nil {
+		if err := service.recaptcha.Verify(ctx, input.RecaptchaToken); err != nil {
+			service.logger.Warn("register recaptcha rejected", "err", err.Error(), "token_len", len(input.RecaptchaToken))
+			return nil, ErrRecaptchaFailed
+		}
+	}
+
+	if !emailRegex.MatchString(input.Email) {
+		return nil, ErrInvalidEmail
+	}
+
+	if err := validatePassword(input.Password); err != nil {
+		return nil, ErrInvalidEmail
+	}
+
+	if !nameRegex.MatchString(input.FirstName) || !nameRegex.MatchString(input.LastName) {
+		return nil, ErrInvalidName
+	}
+
+	if err := validateDOB(input.DOB); err != nil {
+		return nil, err
+	}
+
+	if input.SecurityQuestionID > 0 {
+		if _, err := service.questions.FindByID(ctx, int(input.SecurityQuestionID)); err != nil {
+			return nil, ErrInvalidSecQuestion
+		}
+	}
+
+	if banned, err := service.isBanned(ctx, input.Email); err != nil {
+		return nil, err
+	} else if banned {
+		return nil, ErrEmailBanned
+	}
+
+	if existing, err := service.users.FindByEmail(ctx, input.Email); err != nil && !errors.Is(err, repository.ErrNotFound) {
+		return nil, err
+	} else if existing != nil {
+		return nil, ErrUserAlreadyExists
+	}
+
+	pwHash, err := bcrypt.GenerateFromPassword([]byte(input.Password), service.bcryptCost)
+	if err != nil {
+		return nil, err
+	}
+
+	var secQuesAnswerHash string
+	if input.SecurityQuestionAnswer != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte((input.SecurityQuestionAnswer)), service.bcryptCost)
+		if err != nil {
+			return nil, err
+		}
+		secQuesAnswerHash = string(hash)
+	}
+
+	user := &domain.User{
+		Email: input.Email,
+		PasswordHash: string(pwHash),
+		Role: "user",
+		IsActivated: false,
+		SecurityQuestionID: int(input.SecurityQuestionID),
+		SecurityQuestionAnswerHash: secQuesAnswerHash,
+	}
+
+	if err := service.users.Create(ctx, user); err != nil {
+		return nil, err
+	}
+
+	activationExpiry := time.Now().UTC().Add(otpValidity)
+	code, codeErr := generateNumericCode(6)
+	if codeErr == nil {
+		hash, hashErr := bcrypt.GenerateFromPassword([]byte(code), service.bcryptCost)
+		if hashErr == nil {
+			if err := service.otps.Create(ctx, &domain.OTPCode{
+				Email: user.Email,
+				Purpose: OTPPurposeActivation,
+				CodeHash: string(hash),
+				ExpiresAt: activationExpiry,
+			}); err != nil {
+				service.logger.Warn("persist activation OTP failed", "err", err, "user_id", user.ID)
+			}
+		} else {
+			service.logger.Warn("hash activation OTP failed", "err", hashErr)
+		}
+	} else {
+		service.logger.Warn("generate activation OTP failed", "err", codeErr)
+	}
+
+	return &RegisterResult{UserID: user.ID, Email: user.Email}, nil
+}
+
+func (service *authService) Login(ctx context.Context, input LoginInput) (*LoginResult, error) {
+	if service.recaptcha != nil {
+		if err := service.recaptcha.Verify(ctx, input.RecaptchaToken); err != nil {
+			service.logger.Warn("login recaptcha rejected", "err", err.Error(), "token_len", len(input.RecaptchaToken), "email", input.Email)
+			return nil, ErrRecaptchaFailed
+		}
+	}
+
+	failKey := "login:fail:" + input.Email
+
+	if banned, err := service.isBanned(ctx, input.Email); err != nil {
+		return nil, err
+	} else if banned {
+		return nil, ErrEmailBanned
+	}
+
+	user, err := service.users.FindByEmail(ctx, input.Email)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			service.recordFailure(failKey)
+			return nil, ErrInvalidCredentials
+		}
+		return nil, err
+	}
+
+	if user.IsBanned {
+		return nil, ErrUserBanned
+	}
+
+	if !user.IsActivated {
+		return nil, ErrUserNotActivated
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)); err != nil {
+		service.recordFailure(failKey)
+		return nil, ErrInvalidCredentials
+	}
+
+	if service.cache != nil {
+		_ = service.cache.Delete(failKey)
+	}
+
+	return service.issueTokenPair(ctx, user)
+}
+
+func (service *authService) recordFailure(key string) {
+	if service.cache == nil {
+		return
+	}
+	if _, err := service.cache.IncrementWithTTL(key, loginFailWindow); err != nil {
+		service.logger.Warn("cache increment failed", "key", key, "err", err)
+	}
+}
+
+
+func (service *authService) issueTokenPair(ctx context.Context, user *domain.User) (*LoginResult, error) {
+}
+
+func (service *authService) Logout(ctx context.Context, userID string) error {
+}
+
+func (service *authService) ValidateToken(ctx context.Context, accessToken string) *ValidateResult {
+}
+
+func (service *authService) ResfreshToken(ctx context.Context, refreshToken string) (*LoginResult, error) {
+
+}
+
+func (service *authService) RequestOTP(ctx context.Context, email, purpose string) (*OTPResult, error) {
+}
+
+func (service *authService) VerifyOTP(ctx context.Context, input VerifyOTPInput) (*VerifyOTPResult, error) {}
+func (service *authService) LoginWithOTP(ctx context.Context, input LoginWithOTPInput) (*LoginResult, error) {}
+
+func (service *authService) ListSecurityQuestions(ctx context.Context) ([]domain.SecurityQuestion, error) {}
+func (service *authService) LookupSecurityQuestion(ctx context.Context, email string) (*LookupQuestionResult, error) {}
+func (service *authService) ResetPassword(ctx context.Context, input ResetPasswordInput) error {}
+
+func (service *authService) BanUser(ctx context.Context, userID, reason string) error {}
+func (service *authService) UnbanUser(ctx context.Context, userID string) error {}
+func (service *authService) SetRole(ctx context.Context, userID, role string) error {}
+
+func (service *authService) isBanned(ctx context.Context, email string) (bool, error) {
+	banned, err := service.banned.IsBanned(ctx, email)
+
+	if err != nil {
+		return false, err
+	}
+
+	return banned, nil
+}
+
+func generateNumericCode(digits int) (string, error) {
+	max := big.NewInt(10)
+	out := make([]byte, digits)
+	for i := 0, i < digits; i++ {
+		n, err := rand.Int(rand.Reader, max)
+		if err != nil {
+			return "", errors
+		}
+		out[i] = byte('0' + n.Int64())
+	}
+	return string(out), nil
+}
+
+func randomToken(nBytes int) (string, error) {
+	b := make([]byte, nBytes)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+func hashToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
