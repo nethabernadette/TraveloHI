@@ -6,7 +6,12 @@ option go_package = "github.com/travelohi/proto/email";
 import "common.proto";
 
 service EmailService {
-
+    rpc Ping(travelohi.common.Empty) returns (PingResponse);
+    rpc SendRegistrationEmail(SendRegistrationEmailRequest) returns (SendEmailResponse);
+    rpc SendPaymentReceipt(SendPaymentReceiptRequest) returns (SendEmailResponse);
+    rpc SendNewsletter(SendNewsletterRequest) returns (SendEmailResponse);
+    rpc SendPasswordResetEmail(SendPasswordResetEmailRequest) returns (SendEmailResponse);
+    rpc SendAccountActivatedEmail(SendAccountActivatedEmailRequest) returns (SendEmailResponse);
 }
 
 message PingResponse {
@@ -17,7 +22,7 @@ message SendRegistrationEmailRequest {
     string to_email = 1;
     string first_name = 2;
     string otp_code = 3;
-    int64 expires_at = 5;
+    int64 expires_at = 4;
 }
 
 message SendAccountActivatedEmailRequest {
@@ -25,9 +30,29 @@ message SendAccountActivatedEmailRequest {
     string first_name = 2;
 }
 
+message SendPaymentReceiptRequest {
+  string to_email = 1;
+  string first_name = 2;
+  string order_id = 3;
+  string total_amount = 4;
+  string currency = 5;
+  string payment_method = 6;
+}
+
+message SendNewsletterRequest {
+  string to_email = 1;
+  string subject = 2;
+  string body_html = 3;
+}
+
 message SendPasswordResetEmailRequest {
     string to_email = 1;
     string first_name = 2;
     string otp_code = 3;
     int64 expires_at = 4;
+}
+
+message SendEmailResponse {
+  bool   sent = 1;
+  string message_id = 2;
 }
