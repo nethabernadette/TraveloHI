@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package travelohi.search;
+option go_package = "github.com/travelohi/backend/proto/search";
+
+import "common.proto";
+
+service SearchService {
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
+  rpc Search(SearchRequest) returns (SearchResponse);
+  rpc RecordSearch(RecordSearchRequest) returns (travelohi.common.Empty);
+
+  rpc GetPopularSearches(GetPopularSearchesRequest) returns (PopularSearchesResponse);
+  rpc GetUserHistory(GetUserHistoryRequest) returns (UserHistoryResponse);
+}
+
+message PingResponse { string message = 1; }
+
+enum SearchKind {
+  SEARCH_KIND_UNSPECIFIED = 0;
+  ALL    = 1;
+  FLIGHT = 2;
+  HOTEL  = 3;
+}
+
+message FlightHit {
+  string id = 1;
+  string airline_code = 2;
+  string flight_number = 3;
+  string origin_code = 4;
+  string destination_code = 5;
+  int64  departure_at = 6;
+  int64  base_price = 7;
+  string currency = 8;
+  int32  transit_count = 9;
+}
+
+message HotelHit {
+  string id = 1;
+  string name = 2;
+  string city = 3;
+  string country = 4;
+  int32  star_rating = 5;
+  int64  min_room_price = 6;
+  string currency = 7;
+}
+
+message SearchRequest {
+  string     query = 1;
+  SearchKind kind = 2;
+  int32      page_size = 3;
+}
+
+message SearchResponse {
+  repeated FlightHit flights = 1;
+  repeated HotelHit  hotels = 2;
+  int32 flight_total = 3;
+  int32 hotel_total = 4;
+}
+
+message RecordSearchRequest {
+  string query = 1;
+  SearchKind kind = 2;
+}
+
+message GetPopularSearchesRequest { 
+    int32 limit = 1; 
+}
+
+message PopularTerm {
+  string query = 1;
+  int32  count = 2;
+}
+
+message PopularSearchesResponse { 
+    repeated PopularTerm terms = 1; 
+}
+
+message GetUserHistoryRequest { 
+    int32 limit = 1; 
+}
+
+message UserHistoryEntry {
+  string     query = 1;
+  SearchKind kind = 2;
+  int64      created_at = 3;
+}
+
+message UserHistoryResponse { 
+    repeated UserHistoryEntry entries = 1; 
+}
