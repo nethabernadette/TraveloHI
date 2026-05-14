@@ -14,6 +14,7 @@ type UserRepository interface {
 	Update(ctx context.Context, user *domain.User) error
 	FindByEmail(ctx context.Context, email string) (*domain.User, error)
 	FindByID(ctx context.Context, id string) (*domain.User, error)
+	List(ctx context.Context, emailContains string, page, pageSize int) ([]domain.User, int64, error)
 	SetBanned(ctx context.Context, id string, banned bool) error
 	SetRole(ctx context.Context, id, role string) error
 }
@@ -58,7 +59,29 @@ func (repo *userRepository) FindByID(ctx context.Context, id string) (*domain.Us
 	return &user, nil
 }
 
-func (repo *userRepository) SetBanned (ctx context.Context, id string, banned bool) error {
+func (repo *userRepository) List(ctx context.Context, emailContains string, page, pageSize int) ([]domain.User, int64, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 200 {
+		pageSize = 50
+	}
+
+	tx := repo.db.WithContext(ctx).Model(&domain.User{})
+	if emailContains != "" {
+		tx = tx.Where("email ILIKE ?", "%"+emailContains+"%")
+	}
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var out []domain.User
+	err := tx.Order("created_at ASC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&out).Error
+	return out, total, err
+}
+
+func (repo *userRepository) SetBanned(ctx context.Context, id string, banned bool) error {
 	result := repo.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", id).Update("is_banned", banned)
 
 	if result.Error != nil {
@@ -71,7 +94,7 @@ func (repo *userRepository) SetBanned (ctx context.Context, id string, banned bo
 	return nil
 }
 
-func (repo *userRepository) SetRole (ctx context.Context, id, role string) error {
+func (repo *userRepository) SetRole(ctx context.Context, id, role string) error {
 	result := repo.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", id).Update("role", role)
 
 	if result.Error != nil {

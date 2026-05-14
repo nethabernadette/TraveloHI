@@ -16,6 +16,8 @@ import (
 	"github.com/golang-jwt/jwt"
 	"github.com/google/uuid"
 	"github.com/travelohi/backend/services/auth/internal/domain"
+	emailpb "github.com/travelohi/backend/services/auth/internal/pb/email"
+	userpb "github.com/travelohi/backend/services/auth/internal/pb/user"
 	"github.com/travelohi/backend/services/auth/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -201,6 +203,7 @@ type authService struct {
 	otps       repository.OTPRepository
 	refresh    repository.RefreshTokenRepository
 	questions  repository.SecurityQuestionRepository
+	emailCli   emailpb.EmailServiceClient
 	recaptcha  *RecaptchaVerifier
 	jwtSecret  []byte
 	bcryptCost int
@@ -221,6 +224,7 @@ type Dependencies struct {
 	OTPs      repository.OTPRepository
 	Refresh   repository.RefreshTokenRepository
 	Questions repository.SecurityQuestionRepository
+	EmailCli  emailpb.EmailServiceClient
 	Recaptcha *RecaptchaVerifier
 	Logger    *slog.Logger
 }
@@ -259,6 +263,7 @@ func NewAuthService(deps Dependencies) AuthService {
 		otps:       deps.OTPs,
 		refresh:    deps.Refresh,
 		questions:  deps.Questions,
+		emailCli: 	deps.EmailCli,
 		recaptcha:  deps.Recaptcha,
 		jwtSecret:  []byte(secret),
 		bcryptCost: cost,
@@ -337,6 +342,21 @@ func (service *authService) Register(ctx context.Context, input RegisterInput) (
 		return nil, err
 	}
 
+	if service.userCli != nil {
+		if _, err := service.userCli.CreateProfile(ctx, &userpb.CreateProfileRequest{
+			UserId:                 user.ID,
+			Email:                  user.Email,
+			FirstName:              input.FirstName,
+			LastName:               input.LastName,
+			Dob:                    input.DOB,
+			Gender:                 input.Gender,
+			SubscribedToNewsletter: input.SubscribeNewsletter,
+			AvatarDataUrl:          input.AvatarDataURL,
+		}); err != nil {
+			service.logger.Warn("user-service CreateProfile failed", "err", err, "user_id", user.ID)
+		}
+	}
+
 	activationExpiry := time.Now().UTC().Add(otpValidity)
 	code, codeErr := generateNumericCode(6)
 	if codeErr == nil {
@@ -355,6 +375,17 @@ func (service *authService) Register(ctx context.Context, input RegisterInput) (
 		}
 	} else {
 		service.logger.Warn("generate activation OTP failed", "err", codeErr)
+	}
+
+	if service.emailCli != nil {
+		if _, err := service.emailCli.SendRegistrationEmail(ctx, &emailpb.SendRegistrationEmailRequest{
+			ToEmail: user.Email,
+			FirstName: input.FirstName,
+			OtpCode: code,
+			ExpiresAt: activationExpiry.Unix(),
+		}); err != nil {
+			service.logger.Warn("email-service SendRegistrationEmail failed", "err", err, "user_id", user.ID)
+		}
 	}
 
 	return &RegisterResult{UserID: user.ID, Email: user.Email}, nil

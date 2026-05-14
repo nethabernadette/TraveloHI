@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package travelohi.user;
+option go_package = "github.com/travelohi/backend/proto/user";
+
+import "common.proto";
+
+service UserService {
+    rpc Ping(travelohi.common.Empty) returns (PingResponse);
+}
+
+message PingResponse {
+  string message = 1;
+}
+
+message UploadAvatarRequest {
+  oneof payload {
+    UploadAvatarMeta meta = 1;
+    bytes            chunk = 2;
+  }
+}
