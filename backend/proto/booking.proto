@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+package travelohi.booking;
+option go_package = "github.com/travelohi/backend/proto/booking";
+
+import "common.proto";
+
+service BookingService {
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
+  rpc AddToCart(AddToCartRequest) returns (Cart);
+  rpc GetCart(travelohi.common.Empty) returns (Cart);
+  rpc UpdateCartItem(UpdateCartItemRequest) returns (Cart);
+  rpc RemoveCartItem(RemoveCartItemRequest) returns (Cart);
+
+  rpc ListPromoCodes(travelohi.common.Empty) returns (ListPromoCodesResponse);
+  rpc CreatePromoCode(CreatePromoCodeRequest) returns (PromoCode);
+  rpc UpdatePromoCode(UpdatePromoCodeRequest) returns (PromoCode);
+  rpc ApplyPromo(ApplyPromoRequest) returns (Cart);
+
+  rpc Checkout(CheckoutRequest) returns (Order);
+
+  rpc GetOrders(GetOrdersRequest) returns (OrdersPage);
+  rpc GetOrder(GetOrderRequest) returns (Order);
+}
+
+message PingResponse { string message = 1; }
+
+enum ItemKind {
+  ITEM_KIND_UNSPECIFIED = 0;
+  FLIGHT_ITEM = 1;
+  HOTEL_ITEM  = 2;
+}
+
+enum PaymentMethod {
+  PAYMENT_METHOD_UNSPECIFIED = 0;
+  WALLET = 1;
+  CARD   = 2;
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  PENDING   = 1;
+  CONFIRMED = 2;
+  EXPIRED   = 3;
+  CANCELLED = 4;
+}
+
+message CartItem {
+  string   id = 1;
+  ItemKind kind = 2;
+  string   ref_id = 3;
+  string   display_name = 4;
+  int32    quantity = 5;
+  int64    unit_price = 6;
+  string   currency = 7;
+  int64    expires_at = 8;
+  int64    added_at = 9;
+  string   check_in_date  = 10;
+  string   check_out_date = 11;
+}
+
+message Cart {
+  string user_id = 1;
+  repeated CartItem items = 2;
+  string promo_code = 3;
+  int64  discount = 4;
+  int64  subtotal = 5;
+  int64  total = 6;
+  string currency = 7;
+  bool   has_expired_items = 8;
+}
+
+message AddToCartRequest {
+  ItemKind kind = 1;
+  string   ref_id = 2;
+  int32    quantity = 3;
+  string   seat_id = 4;
+  string   luggage_addon_id = 5;
+  string   check_in_date  = 6;
+  string   check_out_date = 7;
+}
+
+message UpdateCartItemRequest {
+  string item_id = 1;
+  int32  quantity = 2;
+  string check_in_date  = 3;
+  string check_out_date = 4;
+}
+
+message RemoveCartItemRequest { 
+    string item_id = 1; 
+}
+
+message PromoCode {
+  string code = 1;
+  int64  discount_amount = 2;
+  string currency = 3;
+  int64  expires_at = 4;
+  int32  max_redemptions = 5;
+  int32  redeemed_count = 6;
+}
+
+message ListPromoCodesResponse { 
+    repeated PromoCode codes = 1; 
+}
+
+message CreatePromoCodeRequest {
+  string code = 1;
+  int64  discount_amount = 2;
+  string currency = 3;
+  int64  expires_at = 4;
+  int32  max_redemptions = 5;
+}
+
+message UpdatePromoCodeRequest {
+  string code = 1;
+  int64  discount_amount = 2;
+  int64  expires_at = 3;
+  int32  max_redemptions = 4;
+}
+
+message ApplyPromoRequest { 
+    string code = 1; 
+}
+
+message CheckoutRequest {
+  PaymentMethod payment_method = 1;
+  string idempotency_key = 2;
+  string payment_method_id = 3;
+}
+
+message OrderItem {
+  string   id = 1;
+  ItemKind kind = 2;
+  string   ref_id = 3;
+  string   display_name = 4;
+  int32    quantity = 5;
+  int64    unit_price = 6;
+}
+
+message Order {
+  string      id = 1;
+  string      user_id = 2;
+  OrderStatus status = 3;
+  PaymentMethod payment_method = 4;
+  string      promo_code = 5;
+  int64       discount = 6;
+  int64       subtotal = 7;
+  int64       total = 8;
+  string      currency = 9;
+  int64       created_at = 10;
+  repeated OrderItem items = 11;
+}
+
+message GetOrdersRequest { 
+    int32 page = 1; 
+    int32 page_size = 2; 
+}
+
+message GetOrderRequest { 
+    string id = 1; 
+}
+
+message OrdersPage {
+  repeated Order orders = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
