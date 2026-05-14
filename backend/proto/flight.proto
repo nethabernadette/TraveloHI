@@ -1,0 +1,162 @@
+syntax = "proto3";
+
+package travelohi.flight;
+option go_package = "github.com/travelohi/backend/proto/flight";
+
+import "common.proto";
+
+service FlightService {
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
+  rpc Search(SearchRequest) returns (SearchResponse);
+  rpc GetFlight(GetFlightRequest) returns (Flight);
+  rpc GetSeatMap(GetSeatMapRequest) returns (SeatMap);
+
+  rpc ListAirlines(travelohi.common.Empty) returns (ListAirlinesResponse);
+  rpc ListAirports(travelohi.common.Empty) returns (ListAirportsResponse);
+
+  rpc GetLuggageOptions(GetLuggageOptionsRequest) returns (LuggageOptionsResponse);
+  rpc GetPopularDestinations(GetPopularDestinationsRequest) returns (PopularDestinationsResponse);
+
+  rpc InsertAirline(InsertAirlineRequest) returns (Airline);
+}
+
+message InsertAirlineRequest {
+  string code = 1;
+  string name = 2;
+  string logo_url = 3;
+  bytes  logo_data         = 4;
+  string logo_content_type = 5;
+}
+
+message PingResponse {
+  string message = 1;
+}
+
+message Airline {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string logo_url = 4;
+}
+
+message Airport {
+  string id = 1;
+  string code = 2;
+  string name = 3;
+  string city = 4;
+  string country = 5;
+}
+
+message Flight {
+  string  id = 1;
+  Airline airline = 2;
+  string  flight_number = 3;
+  Airport origin = 4;
+  Airport destination = 5;
+  int64   departure_at = 6;
+  int64   arrival_at = 7;
+  int32   transit_count = 8;
+  int64   base_price = 9;
+  string  currency = 10;
+  int32   total_seats = 11;
+  int32   available_seats = 12;
+}
+
+enum SeatClass {
+  SEAT_CLASS_UNSPECIFIED = 0;
+  ECONOMY  = 1;
+  BUSINESS = 2;
+  FIRST    = 3;
+}
+
+message Seat {
+  string    id = 1;
+  string    flight_id = 2;
+  int32     row = 3;
+  string    col = 4;
+  SeatClass class = 5;
+  int64     price_addon = 6;
+  bool      is_taken = 7;
+}
+
+message SeatMap {
+  string flight_id = 1;
+  int32  rows = 2;
+  repeated string cols = 3;
+  repeated Seat seats = 4;
+}
+
+message LuggageOption {
+  string id = 1;
+  string flight_id = 2;
+  int32  weight_kg = 3;
+  int64  price = 4;
+  string currency = 5;
+}
+
+message PopularDestination {
+  Airport airport = 1;
+  int32   rank = 2;
+}
+
+enum FlightSort {
+  FLIGHT_SORT_UNSPECIFIED = 0;
+  PRICE_ASC      = 1;
+  PRICE_DESC     = 2;
+  DURATION_ASC   = 3;
+  DURATION_DESC  = 4;
+  TRANSITS_ASC   = 5;
+  DEPART_ASC     = 6;
+}
+
+message SearchRequest {
+  string origin_code = 1;
+  string destination_code = 2;
+  string departure_date = 3;
+  int32  max_transits = 4;
+  int64  min_price = 5;
+  int64  max_price = 6;
+  FlightSort sort = 7;
+  int32  page = 8;
+  int32  page_size = 9;
+}
+
+message SearchResponse {
+  repeated Flight flights = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
+
+message GetFlightRequest {
+    string id = 1;
+}
+
+message GetSeatMapRequest {
+    string flight_id = 1;
+}
+
+message GetLuggageOptionsRequest { 
+    string flight_id = 1; 
+}
+
+message GetPopularDestinationsRequest {
+    int32 limit = 1; 
+}
+
+message ListAirlinesResponse { 
+    repeated Airline airlines = 1; 
+}
+
+message ListAirportsResponse { 
+    repeated Airport airports = 1; 
+}
+
+message LuggageOptionsResponse { 
+    repeated LuggageOption options = 1; 
+}
+
+message PopularDestinationsResponse { 
+    repeated PopularDestination destinations = 1; 
+}
