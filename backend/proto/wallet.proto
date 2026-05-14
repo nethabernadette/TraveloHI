@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package travelohi.wallet;
+option go_package = "github.com/travelohi/backend/proto/wallet";
+
+import "common.proto";
+
+service WalletService {
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
+  rpc GetBalance(GetBalanceRequest) returns (Balance);
+  rpc GetLedger(GetLedgerRequest) returns (LedgerPage);
+
+  rpc GrantInitialBalance(GrantInitialBalanceRequest) returns (LedgerEntry);
+
+  rpc RedeemCoupon(RedeemCouponRequest) returns (LedgerEntry);
+  rpc Debit(DebitRequest) returns (LedgerEntry);
+  rpc Credit(CreditRequest) returns (LedgerEntry);
+}
+
+message PingResponse {
+  string message = 1;
+}
+
+message Balance {
+  string user_id = 1;
+  string currency = 2;
+  int64  amount = 3;
+}
+
+enum LedgerKind {
+  LEDGER_KIND_UNSPECIFIED = 0;
+  CREDIT = 1;
+  DEBIT  = 2;
+}
+
+enum LedgerRef {
+  LEDGER_REF_UNSPECIFIED = 0;
+  INITIAL_GRANT          = 1;
+  COUPON                 = 2;
+  BOOKING                = 3;
+  PRIZE                  = 4;
+  REFUND                 = 5;
+  ADJUSTMENT             = 6;
+}
+
+message LedgerEntry {
+  string     id = 1;
+  string     user_id = 2;
+  LedgerKind kind = 3;
+  int64      amount = 4;
+  string     currency = 5;
+  LedgerRef  ref_type = 6;
+  string     ref_id = 7;
+  string     idempotency_key = 8;
+  string     reason = 9;
+  int64      created_at = 10;
+}
+
+message GetBalanceRequest {
+  string user_id = 1;
+}
+
+message GetLedgerRequest {
+  string user_id = 1;
+  int32  page = 2;
+  int32  page_size = 3;
+}
+
+message LedgerPage {
+  repeated LedgerEntry entries = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
+
+message GrantInitialBalanceRequest {
+  string user_id = 1;
+  int64  amount = 2;
+  string currency = 3;
+}
+
+message RedeemCouponRequest {
+  string user_id = 1;
+  string code = 2;
+}
+
+message DebitRequest {
+  string user_id = 1;
+  int64  amount = 2;
+  string currency = 3;
+  LedgerRef ref_type = 4;
+  string ref_id = 5;
+  string idempotency_key = 6;
+  string reason = 7;
+}
+
+message CreditRequest {
+  string user_id = 1;
+  int64  amount = 2;
+  string currency = 3;
+  LedgerRef ref_type = 4;
+  string ref_id = 5;
+  string idempotency_key = 6;
+  string reason = 7;
+}

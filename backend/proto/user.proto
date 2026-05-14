@@ -6,7 +6,22 @@ option go_package = "github.com/travelohi/backend/proto/user";
 import "common.proto";
 
 service UserService {
-    rpc Ping(travelohi.common.Empty) returns (PingResponse);
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
+  rpc CreateProfile(CreateProfileRequest) returns (Profile);
+  rpc GetProfile(GetProfileRequest) returns (Profile);
+  rpc UpdateProfile(UpdateProfileRequest) returns (Profile);
+  rpc SetNewsletterSubscription(SetNewsletterRequest) returns (Profile);
+
+  rpc ListPaymentMethods(ListPaymentMethodsRequest) returns (ListPaymentMethodsResponse);
+  rpc AddPaymentMethod(AddPaymentMethodRequest) returns (PaymentMethod);
+  rpc RemovePaymentMethod(RemovePaymentMethodRequest) returns (travelohi.common.Empty);
+
+  rpc ListBankAccounts(ListBankAccountsRequest) returns (ListBankAccountsResponse);
+  rpc AddBankAccount(AddBankAccountRequest) returns (BankAccount);
+  rpc RemoveBankAccount(RemoveBankAccountRequest) returns (travelohi.common.Empty);
+
+  rpc LookupUsers(LookupUsersRequest) returns (LookupUsersResponse);
 }
 
 message PingResponse {
@@ -14,10 +29,7 @@ message PingResponse {
 }
 
 message UploadAvatarRequest {
-  oneof payload {
-    UploadAvatarMeta meta = 1;
-    bytes            chunk = 2;
-  }
+  bytes            chunk = 2;
 }
 
 message UploadAvatarResponse {
@@ -34,8 +46,9 @@ message Profile {
   string gender = 6;
   string phone = 7;
   string address = 8;
-  string avatar_url = 9;
-  bool   subscribed_to_newsletter = 10;
+  bytes  avatar_data = 9;
+  string avatar_content_type = 10;
+  bool   subscribed_to_newsletter = 11;
 }
 
 message CreateProfileRequest {
@@ -59,8 +72,7 @@ message UpdateProfileRequest {
   string last_name = 3;
   string phone = 4;
   string address = 5;
-  string avatar_url = 6;
-  string avatar_data_url = 7;
+  string avatar_data_url = 6;
 }
 
 message SetNewsletterRequest {
@@ -100,4 +112,50 @@ message AddPaymentMethodRequest {
 message RemovePaymentMethodRequest {
   string user_id = 1;
   string id = 2;
+}
+
+message BankAccount {
+  string id = 1;
+  string user_id = 2;
+  string bank_name = 3;
+  string holder_name = 4;
+  string account_last4 = 5;
+  int64  created_at = 6;
+}
+
+message ListBankAccountsRequest {
+  string user_id = 1;
+}
+
+message ListBankAccountsResponse {
+  repeated BankAccount accounts = 1;
+}
+
+message AddBankAccountRequest {
+  string user_id = 1;
+  string bank_name = 2;
+  string account_number = 3;
+  string holder_name = 4;
+}
+
+message RemoveBankAccountRequest {
+  string user_id = 1;
+  string id = 2;
+}
+
+message UserInfo {
+  string user_id = 1;
+  string email = 2;
+  string first_name = 3;
+  string last_name = 4;
+  bytes  avatar_data = 5;
+  string avatar_content_type = 6;
+}
+
+message LookupUsersRequest {
+  repeated string user_ids = 1;
+}
+
+message LookupUsersResponse {
+  repeated UserInfo users = 1;
 }

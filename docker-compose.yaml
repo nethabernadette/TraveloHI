@@ -7,9 +7,205 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+      - ./backend/infra/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-travelohi}"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  memcached:
+    image: memcached:1.6-alpine
+    restart: unless-stopped
+    command: ["-m", "128"]
+    ports:
+      - "11211:11211"
+  
+  envoy:
+    build: ./backend/infra/envoy
+    restart: unless-stopped
+    ports:
+      - "8080:8080"   # gRPC-Web ingress
+      - "9901:9901"   # Envoy admin
+    depends_on:
+      - auth-service
+      - user-service
+      - flight-service
+      - hotel-service
+      - booking-service
+      - wallet-service
+      - search-service
+      - chat-service
+      - game-service
+      - email-service
+      - admin-service
+
+  auth-service:
+    build: ./backend/services/auth
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9001"
+      DB_NAME: auth_db
+    ports:
+      - "9001:9001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      memcached:
+        condition: service_started
+
+  user-service:
+    build: ./backend/services/user
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9002"
+      DB_NAME: user_db
+    ports:
+      - "9002:9002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  flight-service:
+    build: ./backend/services/flight
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9003"
+      DB_NAME: flight_db
+    ports:
+      - "9003:9003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      memcached:
+        condition: service_started
+
+  hotel-service:
+    build: ./backend/services/hotel
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9004"
+      DB_NAME: hotel_db
+    ports:
+      - "9004:9004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      memcached:
+        condition: service_started
+
+  booking-service:
+    build: ./backend/services/booking
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9005"
+      DB_NAME: order_db
+    ports:
+      - "9005:9005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      memcached:
+        condition: service_started
+
+  wallet-service:
+    build: ./backend/services/wallet
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9006"
+      DB_NAME: wallet_db
+    ports:
+      - "9006:9006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      memcached:
+        condition: service_started
+
+  search-service:
+    build: ./backend/services/search
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9007"
+      DB_NAME: search_db
+    ports:
+      - "9007:9007"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      memcached:
+        condition: service_started
+
+  chat-service:
+    build: ./backend/services/chat
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9008"
+      WS_PORT:   "9108"
+      DB_NAME: chat_db
+    ports:
+      - "9008:9008"
+      - "9108:9108"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  game-service:
+    build: ./backend/services/game
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9009"
+      WS_PORT:   "9109"
+      DB_NAME: game_db
+    ports:
+      - "9009:9009"
+      - "9109:9109"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      memcached:
+        condition: service_started
+
+  email-service:
+    build: ./backend/services/email
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9010"
+    ports:
+      - "9010:9010"
+
+  admin-service:
+    build: ./backend/services/admin
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRPC_PORT: "9011"
+      DB_NAME: admin_db
+    ports:
+      - "9011:9011"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_GRPC_WEB_URL: http://localhost:8080
+    depends_on:
+      - envoy
+
+volumes:
+  pgdata:

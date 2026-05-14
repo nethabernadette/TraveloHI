@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 package travelohi.email;
-option go_package = "github.com/travelohi/proto/email";
+option go_package = "github.com/travelohi/backend/proto/email";
 
 import "common.proto";
 
@@ -11,6 +11,7 @@ service EmailService {
     rpc SendPaymentReceipt(SendPaymentReceiptRequest) returns (SendEmailResponse);
     rpc SendNewsletter(SendNewsletterRequest) returns (SendEmailResponse);
     rpc SendPasswordResetEmail(SendPasswordResetEmailRequest) returns (SendEmailResponse);
+    rpc SendLoginOtpEmail(SendLoginOtpEmailRequest) returns (SendEmailResponse);
     rpc SendAccountActivatedEmail(SendAccountActivatedEmailRequest) returns (SendEmailResponse);
 }
 
@@ -50,6 +51,13 @@ message SendPasswordResetEmailRequest {
     string first_name = 2;
     string otp_code = 3;
     int64 expires_at = 4;
+}
+
+message SendLoginOtpEmailRequest {
+  string to_email = 1;
+  string first_name = 2;
+  string otp_code = 3;
+  int64  expires_at = 4;
 }
 
 message SendEmailResponse {
