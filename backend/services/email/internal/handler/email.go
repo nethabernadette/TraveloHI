@@ -16,7 +16,7 @@ type EmailHandler struct {
 	svc service.EmailService
 }
 
-func NewEmailHandler (svc service.EmailService) *EmailHandler {
+func NewEmailHandler(svc service.EmailService) *EmailHandler {
 	return &EmailHandler{svc: svc}
 }
 
@@ -117,6 +117,25 @@ func (handler *EmailHandler) SendPasswordResetEmail(ctx context.Context, req *pb
 	id, err := handler.svc.Send(ctx, "password-reset", req.GetToEmail(), "TraveloHI password reset code", vars)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "send password reset email: %v", err)
+	}
+	return &pb.SendEmailResponse{Sent: true, MessageId: id}, nil
+}
+
+func (handler *EmailHandler) SendNewsLetter(ctx context.Context, req *pb.SendNewsletterRequest) (*pb.SendEmailResponse, error) {
+	if req.GetToEmail() == "" {
+		return nil, status.Error(codes.InvalidArgument, "to_email is required")
+	}
+	if req.GetSubject() == "" {
+		return nil, status.Error(codes.InvalidArgument, "subject is required")
+	}
+	vars := struct {
+		BodyHTML string
+	}{
+		BodyHTML: req.GetBodyHtml(),
+	}
+	id, err := handler.svc.Send(ctx, "newsletter", req.GetToEmail(), req.GetSubject(), vars)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "send newsletter: %v", err)
 	}
 	return &pb.SendEmailResponse{Sent: true, MessageId: id}, nil
 }

@@ -26,7 +26,9 @@ type ActiveSession struct {
 func (ActiveSession) TableName() string { return "active_sessions" }
 
 type BannedEmail struct {
-	Email string `gorm:"type:citext;primaryKey"`
+	Email 	  string 	`gorm:"type:citext;primaryKey"`
+	Reason    string    `gorm:"type:text"`
+	CreatedAt time.Time `gorm:"autoCreateTime"`
 }
 
 func (BannedEmail) TableName() string { return "banned_emails" }

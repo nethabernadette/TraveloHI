@@ -9,6 +9,8 @@ import (
 
 type BannedEmailRepository interface {
 	IsBanned(ctx context.Context, email string) (bool, error)
+	Add(ctx context.Context, email, reason string) error
+	Remove(ctx context.Context, email string) error
 }
 
 type bannedEmailRepository struct {
@@ -25,4 +27,14 @@ func (repo *bannedEmailRepository) IsBanned(ctx context.Context, email string) (
 		return false, err
 	}
 	return count > 0, nil
+}
+
+func (repo *bannedEmailRepository) Add(ctx context.Context, email, reason string) error {
+	row := &domain.BannedEmail{Email: email, Reason: reason}
+	
+	return repo.db.WithContext(ctx).Where("email = ?", email).Attrs(row).FirstOrCreate(row).Error
+}
+
+func (repo *bannedEmailRepository) Remove(ctx context.Context, email string) error {
+	return repo.db.WithContext(ctx).Where("email = ?", email).Delete(&domain.BannedEmail{}).Error
 }

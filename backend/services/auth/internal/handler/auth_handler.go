@@ -48,6 +48,18 @@ func (handler *AuthHandler) Register(ctx context.Context, req *authpb.RegisterRe
 	}, nil
 }
 
+func (handler *AuthHandler) Login(ctx context.Context, req *authpb.LoginRequest) (*authpb.LoginResponse, error) {
+	res, err := handler.svc.Login(ctx, service.LoginInput{
+		Email: req.GetEmail(),
+		Password: req.GetPassword(),
+		RecaptchaToken: req.GetRecaptchaToken(),
+	})
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	return loginResponse(res), nil
+}
+
 func toStatus(err error) error {
 	switch {
 	case errors.Is(err, service.ErrInvalidEmail):
@@ -82,5 +94,16 @@ func toStatus(err error) error {
 		return status.Error(codes.PermissionDenied, err.Error())
 	default:
 		return status.Error(codes.Internal, err.Error())
+	}
+}
+
+func loginResponse(res *service.LoginResult) *authpb.LoginResponse {
+	return &authpb.LoginResponse{
+		AccessToken: res.AccessToken,
+		RefreshToken: res.RefreshToken,
+		UserId: res.UserID,
+		Role: res.Role,
+		ExpiresAt: res.ExpiresAt,
+		RefreshExpiresAt: res.RefreshExpiresAt,
 	}
 }

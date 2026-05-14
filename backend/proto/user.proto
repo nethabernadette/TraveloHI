@@ -19,3 +19,85 @@ message UploadAvatarRequest {
     bytes            chunk = 2;
   }
 }
+
+message UploadAvatarResponse {
+  string avatar_url = 1;
+  int64  size_bytes = 2;
+}
+
+message Profile {
+  string user_id = 1;
+  string email = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string dob = 5;
+  string gender = 6;
+  string phone = 7;
+  string address = 8;
+  string avatar_url = 9;
+  bool   subscribed_to_newsletter = 10;
+}
+
+message CreateProfileRequest {
+  string user_id = 1;
+  string email = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string dob = 5;
+  string gender = 6;
+  bool   subscribed_to_newsletter = 7;
+  string avatar_data_url = 8;
+}
+
+message GetProfileRequest {
+  string user_id = 1;
+}
+
+message UpdateProfileRequest {
+  string user_id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string phone = 4;
+  string address = 5;
+  string avatar_url = 6;
+  string avatar_data_url = 7;
+}
+
+message SetNewsletterRequest {
+  string user_id = 1;
+  bool   subscribed = 2;
+}
+
+message PaymentMethod {
+  string id = 1;
+  string user_id = 2;
+  string brand = 3;
+  string last4 = 4;
+  string holder_name = 5;
+  int32  exp_month = 6;
+  int32  exp_year = 7;
+  string psp_token = 8;
+  int64  created_at = 9;
+}
+
+message ListPaymentMethodsRequest {
+  string user_id = 1;
+}
+
+message ListPaymentMethodsResponse {
+  repeated PaymentMethod methods = 1;
+}
+
+message AddPaymentMethodRequest {
+  string user_id = 1;
+  string card_number = 2;
+  string holder_name = 3;
+  int32  exp_month = 4;
+  int32  exp_year = 5;
+  string cvv = 6;
+}
+
+message RemovePaymentMethodRequest {
+  string user_id = 1;
+  string id = 2;
+}

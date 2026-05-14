@@ -27,6 +27,7 @@ type SMTPConfig struct {
 	From 	 string
 	User 	 string
 	Password string
+	UseTLS   bool
 }
 
 type emailService struct {
