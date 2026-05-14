@@ -1,0 +1,169 @@
+syntax = "proto3";
+
+package travelohi.hotel;
+option go_package = "github.com/travelohi/backend/proto/hotel";
+
+import "common.proto";
+
+service HotelService {
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
+  rpc Search(SearchRequest) returns (SearchResponse);
+  rpc GetHotel(GetHotelRequest) returns (Hotel);
+  rpc GetRooms(GetRoomsRequest) returns (RoomsResponse);
+  rpc GetReviews(GetReviewsRequest) returns (ReviewsResponse);
+  rpc GetAvailability(GetAvailabilityRequest) returns (AvailabilityResponse);
+  rpc GetPopularHotels(GetPopularHotelsRequest) returns (PopularHotelsResponse);
+  rpc ListFacilities(travelohi.common.Empty) returns (ListFacilitiesResponse);
+
+  rpc SubmitReview(SubmitReviewRequest) returns (Review);
+
+  rpc InsertHotel(InsertHotelRequest) returns (Hotel);
+}
+
+message InsertHotelRequest {
+  string name = 1;
+  string city = 2;
+  string country = 3;
+  string description = 4;
+  int32  star_rating = 5;
+  repeated string images = 6;
+  repeated string facility_ids = 7;
+  repeated bytes  image_data          = 8;
+  repeated string image_content_types = 9;
+}
+
+message PingResponse { string message = 1; }
+
+message Facility {
+  string id = 1;
+  string name = 2;
+  string icon = 3;
+}
+
+message Hotel {
+  string   id = 1;
+  string   name = 2;
+  string   city = 3;
+  string   country = 4;
+  string   description = 5;
+  int32    star_rating = 6;
+  repeated string images = 7;
+  repeated Facility facilities = 8;
+  double   avg_cleanliness = 9;
+  double   avg_comfort = 10;
+  double   avg_location = 11;
+  double   avg_service = 12;
+  int32    review_count = 13;
+}
+
+message RoomType {
+  string id = 1;
+  string hotel_id = 2;
+  string name = 3;
+  int32  capacity = 4;
+  int64  base_price = 5;
+  string currency = 6;
+  int32  total_rooms = 7;
+}
+
+message Review {
+  string id = 1;
+  string hotel_id = 2;
+  string user_id = 3;
+  string author_label = 4;
+  bool   anonymous = 5;
+  int32  rating_cleanliness = 6;
+  int32  rating_comfort = 7;
+  int32  rating_location = 8;
+  int32  rating_service = 9;
+  string comment = 10;
+  int64  created_at = 11;
+}
+
+message Availability {
+  string room_type_id = 1;
+  string date = 2;
+  int32  available_count = 3;
+}
+
+enum HotelSort {
+  HOTEL_SORT_UNSPECIFIED = 0;
+  RATING_DESC = 1;
+  PRICE_ASC   = 2;
+  PRICE_DESC  = 3;
+  ROOMS_DESC  = 4;
+  REVIEWS_DESC = 5;
+}
+
+message SearchRequest {
+  string city = 1;
+  int32  min_stars = 2;
+  HotelSort sort = 3;
+  int32  page = 4;
+  int32  page_size = 5;
+  repeated string facility_ids = 6;
+}
+
+message SearchResponse {
+  repeated Hotel hotels = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
+
+message GetHotelRequest {
+    string id = 1; 
+}
+
+message GetRoomsRequest    { 
+    string hotel_id = 1; 
+}
+
+message GetReviewsRequest  { 
+    string hotel_id = 1; 
+    int32 page = 2; 
+    int32 page_size = 3; 
+}
+
+message GetAvailabilityRequest {
+  string hotel_id = 1;
+  string from = 2;
+  string to = 3;
+}
+
+message GetPopularHotelsRequest {
+    int32 limit = 1; 
+}
+
+message ListFacilitiesResponse { 
+    repeated Facility facilities = 1;
+}
+
+message RoomsResponse {
+    repeated RoomType rooms = 1; 
+}
+
+message ReviewsResponse {
+  repeated Review reviews = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
+message AvailabilityResponse { 
+    repeated Availability availabilities = 1; 
+}
+
+message PopularHotelsResponse { 
+    repeated Hotel hotels = 1; 
+}
+
+message SubmitReviewRequest {
+  string hotel_id = 1;
+  bool   anonymous = 2;
+  int32  rating_cleanliness = 3;
+  int32  rating_comfort = 4;
+  int32  rating_location = 5;
+  int32  rating_service = 6;
+  string comment = 7;
+}
