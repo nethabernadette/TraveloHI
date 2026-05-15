@@ -67,17 +67,17 @@ func (repo *userRepository) List(ctx context.Context, emailContains string, page
 		pageSize = 50
 	}
 
-	tx := repo.db.WithContext(ctx).Model(&domain.User{})
+	query := repo.db.WithContext(ctx).Model(&domain.User{})
 	if emailContains != "" {
-		tx = tx.Where("email ILIKE ?", "%"+emailContains+"%")
+		query = query.Where("email ILIKE ?", "%"+emailContains+"%")
 	}
 
 	var total int64
-	if err := tx.Count(&total).Error; err != nil {
+	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	var out []domain.User
-	err := tx.Order("created_at ASC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&out).Error
+	err := query.Order("created_at ASC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&out).Error
 	return out, total, err
 }
 
