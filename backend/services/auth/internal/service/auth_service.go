@@ -192,6 +192,7 @@ type AuthService interface {
 
 	ResetPassword(ctx context.Context, input ResetPasswordInput) error
 
+	ListUsers(ctx context.Context, emailContains string, page, pageSize int) ([]domain.User, int64, error)
 	BanUser(ctx context.Context, userID, reason string) error
 	UnbanUser(ctx context.Context, userID string) error
 	SetRole(ctx context.Context, userID, role string) error
