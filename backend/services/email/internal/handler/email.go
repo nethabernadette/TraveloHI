@@ -121,6 +121,33 @@ func (handler *EmailHandler) SendPasswordResetEmail(ctx context.Context, req *pb
 	return &pb.SendEmailResponse{Sent: true, MessageId: id}, nil
 }
 
+func (h *EmailHandler) SendLoginOtpEmail(ctx context.Context, req *pb.SendLoginOtpEmailRequest) (*pb.SendEmailResponse, error) {
+	if req.GetToEmail() == "" {
+		return nil, status.Error(codes.InvalidArgument, "to_email is required")
+	}
+	if req.GetOtpCode() == "" {
+		return nil, status.Error(codes.InvalidArgument, "otp_code is required")
+	}
+	expFormatted := ""
+	if ts := req.GetExpiresAt(); ts > 0 {
+		expFormatted = time.Unix(ts, 0).UTC().Format("15:04 UTC on Jan 2, 2006")
+	}
+	vars := struct {
+		FirstName          string
+		OTPCode            string
+		ExpiresAtFormatted string
+	}{
+		FirstName:          req.GetFirstName(),
+		OTPCode:            req.GetOtpCode(),
+		ExpiresAtFormatted: expFormatted,
+	}
+	id, err := h.svc.Send(ctx, "login-otp", req.GetToEmail(), "Your TraveloHI sign-in code", vars)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "send login otp email: %v", err)
+	}
+	return &pb.SendEmailResponse{Sent: true, MessageId: id}, nil
+}
+
 func (handler *EmailHandler) SendNewsLetter(ctx context.Context, req *pb.SendNewsletterRequest) (*pb.SendEmailResponse, error) {
 	if req.GetToEmail() == "" {
 		return nil, status.Error(codes.InvalidArgument, "to_email is required")

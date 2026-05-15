@@ -74,11 +74,11 @@ func extractBearer(ctx context.Context) string {
 	if len(vals) == 0 {
 		return ""
 	}
-	v := vals[0]
-	if strings.HasPrefix(strings.ToLower(v), "bearer ") {
-		return strings.TrimSpace(v[7:])
+	val := vals[0]
+	if strings.HasPrefix(strings.ToLower(val), "bearer ") {
+		return strings.TrimSpace(val[7:])
 	}
-	return v
+	return val
 }
 
 func UserIDFrom(ctx context.Context) (string, bool) {

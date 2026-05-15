@@ -22,21 +22,21 @@ func New(address string) *Cache {
 	return &Cache{mc: mc}
 }
 
-func (c *Cache) IncrementWithTTL(key string, ttl time.Duration) (int64, error) {
-	if c == nil || c.mc == nil {
+func (cache *Cache) IncrementWithTTL(key string, ttl time.Duration) (int64, error) {
+	if cache == nil || cache.mc == nil {
 		return 0, nil
 	}
 
-	n, err := c.mc.Increment(key, 1)
+	num, err := cache.mc.Increment(key, 1)
 	if err == nil {
-		return int64(n), nil
+		return int64(num), nil
 	}
 
 	if !errors.Is(err, memcache.ErrCacheMiss) {
 		return 0, err
 	}
 
-	if err := c.mc.Set(&memcache.Item{
+	if err := cache.mc.Set(&memcache.Item{
 		Key: key,
 		Value: []byte("1"),
 		Expiration: int32(ttl.Seconds()),
@@ -47,12 +47,12 @@ func (c *Cache) IncrementWithTTL(key string, ttl time.Duration) (int64, error) {
 	return 1, nil
 }
 
-func (c *Cache) Get(key string) ([]byte, bool, error){
-	if c == nil || c.mc == nil {
+func (cache *Cache) Get(key string) ([]byte, bool, error){
+	if cache == nil || cache.mc == nil {
 		return nil, false, nil
 	}
 	
-	item, err := c.mc.Get(key)
+	item, err := cache.mc.Get(key)
 	if err != nil {
 		if errors.Is(err, memcache.ErrCacheMiss) {
 			return nil, false, nil
@@ -62,38 +62,38 @@ func (c *Cache) Get(key string) ([]byte, bool, error){
 	return item.Value, true, nil
 }
 
-func (c *Cache) Set(key string, value []byte, ttl time.Duration) error {
-	if c == nil || c.mc == nil {
+func (cache *Cache) Set(key string, value []byte, ttl time.Duration) error {
+	if cache == nil || cache.mc == nil {
 		return nil
 	}
 
-	return c.mc.Set(&memcache.Item{
+	return cache.mc.Set(&memcache.Item{
 		Key: key,
 		Value: value,
 		Expiration: int32(ttl.Seconds()),
 	})
 }
 
-func (c *Cache) Delete(key string) error {
-	if c == nil || c.mc == nil {
+func (cache *Cache) Delete(key string) error {
+	if cache == nil || cache.mc == nil {
 		return nil
 	}
 
-	if err := c.mc.Delete(key); err != nil && !errors.Is(err, memcache.ErrCacheMiss) {
+	if err := cache.mc.Delete(key); err != nil && !errors.Is(err, memcache.ErrCacheMiss) {
 		return err
 	}
 	return nil
 }
 
-func (c *Cache) GetInt(key string) (int64, bool, error) {
-	raw, ok, err := c.Get(key)
+func (cache *Cache) GetInt(key string) (int64, bool, error) {
+	raw, ok, err := cache.Get(key)
 	if err != nil || !ok {
 		return 0, ok, err
 	}
 
-	n, err := strconv.ParseInt(string(raw), 10, 64)
+	num, err := strconv.ParseInt(string(raw), 10, 64)
 	if err != nil {
 		return 0, true, err
 	}
-	return n, true, nil
+	return num, true, nil
 }

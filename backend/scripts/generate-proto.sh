@@ -8,7 +8,7 @@ SERVICES_DIR="$ROOT/services"
 
 # bikin associative array
 declare -A SERVICE_PROTOS
-SERVICE_PROTOS[auth]="common.proto auth.proto email.proto user.proto"
+SERVICE_PROTOS[auth]="common.proto auth.proto email.proto user.proto wallet.proto"
 SERVICE_PROTOS[email]="common.proto email.proto"
 SERVICE_PROTOS[user]="common.proto user.proto auth.proto"
 SERVICE_PROTOS[wallet]="common.proto wallet.proto auth.proto"

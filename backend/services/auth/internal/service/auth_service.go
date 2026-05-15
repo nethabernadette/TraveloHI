@@ -19,6 +19,7 @@ import (
 	"github.com/travelohi/backend/services/auth/internal/domain"
 	emailpb "github.com/travelohi/backend/services/auth/internal/pb/email"
 	userpb "github.com/travelohi/backend/services/auth/internal/pb/user"
+	walletpb "github.com/travelohi/backend/services/auth/internal/pb/wallet"
 	"github.com/travelohi/backend/services/auth/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
