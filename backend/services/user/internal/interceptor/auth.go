@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	// "github.com/travelohi/backend/services/auth/internal/service"
+	authpb "github.com/travelohi/backend/services/user/internal/pb/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -19,48 +19,35 @@ const (
 )
 
 var publicMethods = map[string]struct{}{
-	"/travelohi.auth.AuthService/Ping":                   {},
-	"/travelohi.auth.AuthService/Register":               {},
-	"/travelohi.auth.AuthService/Login":                  {},
-	"/travelohi.auth.AuthService/ValidateToken":          {},
-	"/travelohi.auth.AuthService/RefreshToken":           {},
-	"/travelohi.auth.AuthService/RequestOTP":             {},
-	"/travelohi.auth.AuthService/VerifyOTP":              {},
-	"/travelohi.auth.AuthService/LoginWithOTP":           {},
-	"/travelohi.auth.AuthService/ListSecurityQuestions":  {},
-	"/travelohi.auth.AuthService/LookupSecurityQuestion": {},
-	"/travelohi.auth.AuthService/ResetPassword":          {},
-	"/grpc.health.v1.Health/Check":                       {},
-	"/grpc.health.v1.Health/Watch":                       {},
-	"/grpc.reflection.v1.ServerReflection/ServerReflectionInfo":       {},
-	"/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo":  {},
+	"/travelohi.user.UserService/Ping":          {},
+	"/travelohi.user.UserService/CreateProfile": {},
+	"/grpc.health.v1.Health/Check":              {},
+	"/grpc.health.v1.Health/Watch":              {},
+	"/grpc.reflection.v1.ServerReflection/ServerReflectionInfo":      {},
+	"/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo": {},
 }
 
-var adminMethods = map[string]struct{}{
-	"/travelohi.auth.AuthService/ListUsers": {},
-	"/travelohi.auth.AuthService/BanUser":   {},
-	"/travelohi.auth.AuthService/UnbanUser": {},
-	"/travelohi.auth.AuthService/SetRole":   {},
-}
-
-func Auth(svc service.AuthService) grpc.UnaryServerInterceptor {
+func Auth(authCli authpb.AuthServiceClient) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		if _, ok := publicMethods[info.FullMethod]; ok {
 			return handler(ctx, req)
+		}
+		if authCli == nil {
+			return nil, status.Error(codes.Unavailable, "auth-service unreachable")
 		}
 		token := extractBearer(ctx)
 		if token == "" {
 			return nil, status.Error(codes.Unauthenticated, "missing bearer token")
 		}
-		res := svc.ValidateToken(ctx, token)
-		if !res.Valid {
-			return nil, status.Errorf(codes.Unauthenticated, "invalid token: %s", res.Reason)
+		res, err := authCli.ValidateToken(ctx, &authpb.ValidateTokenRequest{AccessToken: token})
+		if err != nil {
+			return nil, status.Error(codes.Unauthenticated, "validate token failed")
 		}
-		if _, adminOnly := adminMethods[info.FullMethod]; adminOnly && res.Role != "admin" {
-			return nil, status.Error(codes.PermissionDenied, "admin role required")
+		if !res.GetValid() {
+			return nil, status.Errorf(codes.Unauthenticated, "invalid token: %s", res.GetReason())
 		}
-		ctx = context.WithValue(ctx, CtxUserIDKey, res.UserID)
-		ctx = context.WithValue(ctx, CtxRoleKey, res.Role)
+		ctx = context.WithValue(ctx, CtxUserIDKey, res.GetUserId())
+		ctx = context.WithValue(ctx, CtxRoleKey, res.GetRole())
 		return handler(ctx, req)
 	}
 }
@@ -87,6 +74,6 @@ func UserIDFrom(ctx context.Context) (string, bool) {
 }
 
 func RoleFrom(ctx context.Context) (string, bool) {
-	v, ok := ctx.Value(CtxRoleKey).(string)
-	return v, ok
+	val, ok := ctx.Value(CtxRoleKey).(string)
+	return val, ok
 }
