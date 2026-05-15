@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package travelohi.chat;
+option go_package = "github.com/travelohi/backend/proto/chat";
+
+import "common.proto";
+
+service ChatService {
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
+  rpc Connect(stream ClientFrame) returns (stream ServerFrame);
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+  rpc GetMessages(GetMessagesRequest) returns (GetMessagesResponse);
+  rpc MarkSeen(MarkSeenRequest) returns (travelohi.common.Empty);
+  rpc SendMessage(SendMessageRequest) returns (Message);
+}
+
+message PingResponse { 
+    string message = 1; 
+}
+
+message ConnectInit {
+  string conversation_id = 1;
+}
+
+message SendMessage {
+  string body = 1;
+}
+
+message Typing {
+  bool is_typing = 1;
+}
+
+message ClientFrame {
+  oneof payload {
+    ConnectInit init = 1;
+    SendMessage send = 2;
+    Typing      typing = 3;
+  }
+}
+
+message Message {
+  string id = 1;
+  string conversation_id = 2;
+  string sender_id = 3;
+  string sender_role = 4;
+  string body = 5;
+  int64  created_at = 6;
+  int64  seen_at = 7;
+  string client_msg_id = 8;
+  string receiver_id = 9;
+}
+
+message TypingEvent {
+  string conversation_id = 1;
+  string from_user_id = 2;
+  string from_role = 3;
+  bool   is_typing = 4;
+  string receiver_id = 5;
+}
+
+message SeenEvent {
+  string conversation_id = 1;
+  string by_user_id = 2;
+  int64  up_to = 3;
+  string receiver_id = 4;
+}
+
+message ServerFrame {
+  oneof payload {
+    Message      message = 1;
+    TypingEvent  typing = 2;
+    SeenEvent    seen = 3;
+  }
+}
+
+message Conversation {
+  string id = 1;
+  string user_id = 2;
+  string user_email = 3;
+  int64  last_message_at = 4;
+  int32  unread_for_admin = 5;
+  int32  unread_for_user = 6;
+  string user_first_name = 7;
+  string user_last_name = 8;
+  string user_avatar_url = 9;
+  string last_message_preview = 10;
+}
+
+message ListConversationsRequest {
+  int32  page = 1;
+  int32  page_size = 2;
+  string search = 3;
+  string email_contains = 4;
+}
+
+message ListConversationsResponse {
+  repeated Conversation conversations = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
+
+message GetMessagesRequest {
+  string conversation_id = 1;
+  int32  page = 2;
+  int32  page_size = 3;
+}
+
+message GetMessagesResponse {
+  repeated Message messages = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
+
+message MarkSeenRequest {
+  string conversation_id = 1;
+  int64  up_to = 2;
+}
+
+message SendMessageRequest {
+  string conversation_id = 1;
+  string body = 2;
+  string client_msg_id = 3;
+}

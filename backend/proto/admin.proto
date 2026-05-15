@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package travelohi.admin;
+option go_package = "github.com/travelohi/backend/proto/admin";
+
+import "common.proto";
+
+service AdminService {
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc BanUser(BanUserRequest) returns (travelohi.common.Empty);
+  rpc UnbanUser(UnbanUserRequest) returns (travelohi.common.Empty);
+
+  rpc ListPromoCodes(travelohi.common.Empty) returns (ListPromoCodesResponse);
+  rpc InsertPromoCode(InsertPromoCodeRequest) returns (PromoCode);
+  rpc UpdatePromoCode(UpdatePromoCodeRequest) returns (PromoCode);
+
+  rpc InsertHotel(InsertHotelRequest) returns (InsertHotelResponse);
+  rpc InsertAirline(InsertAirlineRequest) returns (InsertAirlineResponse);
+
+  rpc SendNewsletter(SendNewsletterRequest) returns (SendNewsletterResponse);
+
+  rpc GetAuditLog(GetAuditLogRequest) returns (AuditLogPage);
+}
+
+message UpdatePromoCodeRequest {
+  string code = 1;
+  int64  discount_amount = 2;
+  int64  expires_at = 3;
+  int32  max_redemptions = 4;
+}
+
+message InsertHotelRequest {
+  string name = 1;
+  string city = 2;
+  string country = 3;
+  string description = 4;
+  int32  star_rating = 5;
+  repeated string images = 6;
+  repeated string facility_ids = 7;
+  repeated bytes  image_data          = 8;
+  repeated string image_content_types = 9;
+}
+
+message InsertHotelResponse { 
+    string hotel_id = 1; 
+    string name = 2; 
+}
+
+message InsertAirlineRequest {
+  string code = 1;
+  string name = 2;
+  string logo_url = 3;
+  bytes  logo_data         = 4;
+  string logo_content_type = 5;
+}
+message InsertAirlineResponse { 
+    string airline_id = 1; 
+    string code = 2; 
+}
+
+message PingResponse { 
+    string message = 1; 
+}
+
+message AdminUser {
+  string user_id = 1;
+  string email = 2;
+  string role = 3;
+  bool   is_banned = 4;
+  int64  created_at = 5;
+}
+
+message ListUsersRequest {
+  int32  page = 1;
+  int32  page_size = 2;
+  string email_contains = 3;
+}
+
+message ListUsersResponse {
+  repeated AdminUser users = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
+
+message BanUserRequest    { 
+    string user_id = 1; 
+    string reason = 2; 
+}
+
+message UnbanUserRequest  { 
+    string user_id = 1; 
+}
+
+message PromoCode {
+  string code = 1;
+  int64  discount_amount = 2;
+  string currency = 3;
+  int64  expires_at = 4;
+  int32  max_redemptions = 5;
+  int32  redeemed_count = 6;
+}
+
+message ListPromoCodesResponse { 
+    repeated PromoCode codes = 1; 
+}
+
+message InsertPromoCodeRequest {
+  string code = 1;
+  int64  discount_amount = 2;
+  string currency = 3;
+  int64  expires_at = 4;
+  int32  max_redemptions = 5;
+}
+
+message SendNewsletterRequest {
+  string subject = 1;
+  string body_html = 2;
+  bool   subscribers_only = 3;
+}
+
+message SendNewsletterResponse {
+  int32 sent_count = 1;
+  int32 failed_count = 2;
+}
+
+message GetAuditLogRequest { 
+    int32 page = 1; 
+    int32 page_size = 2; 
+}
+
+message AuditLogEntry {
+  string id = 1;
+  string admin_user_id = 2;
+  string action = 3;
+  string target = 4;
+  string metadata_json = 5;
+  int64  created_at = 6;
+}
+
+message AuditLogPage {
+  repeated AuditLogEntry entries = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  int32 total = 4;
+}
