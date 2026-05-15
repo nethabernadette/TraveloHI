@@ -85,3 +85,8 @@ func UserIDFrom(ctx context.Context) (string, bool) {
 	val, ok := ctx.Value(CtxUserIDKey).(string)
 	return val, ok
 }
+
+func RoleFrom(ctx context.Context) (string, bool) {
+	v, ok := ctx.Value(CtxRoleKey).(string)
+	return v, ok
+}
