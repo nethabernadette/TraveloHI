@@ -398,6 +398,74 @@ func (x *SendPasswordResetEmailRequest) GetExpiresAt() int64 {
 	return 0
 }
 
+type SendLoginOtpEmailRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ToEmail       string                 `protobuf:"bytes,1,opt,name=to_email,json=toEmail,proto3" json:"to_email,omitempty"`
+	FirstName     string                 `protobuf:"bytes,2,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
+	OtpCode       string                 `protobuf:"bytes,3,opt,name=otp_code,json=otpCode,proto3" json:"otp_code,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendLoginOtpEmailRequest) Reset() {
+	*x = SendLoginOtpEmailRequest{}
+	mi := &file_email_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendLoginOtpEmailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendLoginOtpEmailRequest) ProtoMessage() {}
+
+func (x *SendLoginOtpEmailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_email_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendLoginOtpEmailRequest.ProtoReflect.Descriptor instead.
+func (*SendLoginOtpEmailRequest) Descriptor() ([]byte, []int) {
+	return file_email_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SendLoginOtpEmailRequest) GetToEmail() string {
+	if x != nil {
+		return x.ToEmail
+	}
+	return ""
+}
+
+func (x *SendLoginOtpEmailRequest) GetFirstName() string {
+	if x != nil {
+		return x.FirstName
+	}
+	return ""
+}
+
+func (x *SendLoginOtpEmailRequest) GetOtpCode() string {
+	if x != nil {
+		return x.OtpCode
+	}
+	return ""
+}
+
+func (x *SendLoginOtpEmailRequest) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
 type SendEmailResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sent          bool                   `protobuf:"varint,1,opt,name=sent,proto3" json:"sent,omitempty"`
@@ -408,7 +476,7 @@ type SendEmailResponse struct {
 
 func (x *SendEmailResponse) Reset() {
 	*x = SendEmailResponse{}
-	mi := &file_email_proto_msgTypes[6]
+	mi := &file_email_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -420,7 +488,7 @@ func (x *SendEmailResponse) String() string {
 func (*SendEmailResponse) ProtoMessage() {}
 
 func (x *SendEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_email_proto_msgTypes[6]
+	mi := &file_email_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -433,7 +501,7 @@ func (x *SendEmailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendEmailResponse.ProtoReflect.Descriptor instead.
 func (*SendEmailResponse) Descriptor() ([]byte, []int) {
-	return file_email_proto_rawDescGZIP(), []int{6}
+	return file_email_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SendEmailResponse) GetSent() bool {
@@ -486,18 +554,26 @@ const file_email_proto_rawDesc = "" +
 	"first_name\x18\x02 \x01(\tR\tfirstName\x12\x19\n" +
 	"\botp_code\x18\x03 \x01(\tR\aotpCode\x12\x1d\n" +
 	"\n" +
+	"expires_at\x18\x04 \x01(\x03R\texpiresAt\"\x8e\x01\n" +
+	"\x18SendLoginOtpEmailRequest\x12\x19\n" +
+	"\bto_email\x18\x01 \x01(\tR\atoEmail\x12\x1d\n" +
+	"\n" +
+	"first_name\x18\x02 \x01(\tR\tfirstName\x12\x19\n" +
+	"\botp_code\x18\x03 \x01(\tR\aotpCode\x12\x1d\n" +
+	"\n" +
 	"expires_at\x18\x04 \x01(\x03R\texpiresAt\"F\n" +
 	"\x11SendEmailResponse\x12\x12\n" +
 	"\x04sent\x18\x01 \x01(\bR\x04sent\x12\x1d\n" +
 	"\n" +
-	"message_id\x18\x02 \x01(\tR\tmessageId2\xe0\x04\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId2\xc4\x05\n" +
 	"\fEmailService\x12>\n" +
 	"\x04Ping\x12\x17.travelohi.common.Empty\x1a\x1d.travelohi.email.PingResponse\x12j\n" +
 	"\x15SendRegistrationEmail\x12-.travelohi.email.SendRegistrationEmailRequest\x1a\".travelohi.email.SendEmailResponse\x12d\n" +
 	"\x12SendPaymentReceipt\x12*.travelohi.email.SendPaymentReceiptRequest\x1a\".travelohi.email.SendEmailResponse\x12\\\n" +
 	"\x0eSendNewsletter\x12&.travelohi.email.SendNewsletterRequest\x1a\".travelohi.email.SendEmailResponse\x12l\n" +
-	"\x16SendPasswordResetEmail\x12..travelohi.email.SendPasswordResetEmailRequest\x1a\".travelohi.email.SendEmailResponse\x12r\n" +
-	"\x19SendAccountActivatedEmail\x121.travelohi.email.SendAccountActivatedEmailRequest\x1a\".travelohi.email.SendEmailResponseB\"Z github.com/travelohi/proto/emailb\x06proto3"
+	"\x16SendPasswordResetEmail\x12..travelohi.email.SendPasswordResetEmailRequest\x1a\".travelohi.email.SendEmailResponse\x12b\n" +
+	"\x11SendLoginOtpEmail\x12).travelohi.email.SendLoginOtpEmailRequest\x1a\".travelohi.email.SendEmailResponse\x12r\n" +
+	"\x19SendAccountActivatedEmail\x121.travelohi.email.SendAccountActivatedEmailRequest\x1a\".travelohi.email.SendEmailResponseB*Z(github.com/travelohi/backend/proto/emailb\x06proto3"
 
 var (
 	file_email_proto_rawDescOnce sync.Once
@@ -511,7 +587,7 @@ func file_email_proto_rawDescGZIP() []byte {
 	return file_email_proto_rawDescData
 }
 
-var file_email_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_email_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_email_proto_goTypes = []any{
 	(*PingResponse)(nil),                     // 0: travelohi.email.PingResponse
 	(*SendRegistrationEmailRequest)(nil),     // 1: travelohi.email.SendRegistrationEmailRequest
@@ -519,24 +595,27 @@ var file_email_proto_goTypes = []any{
 	(*SendPaymentReceiptRequest)(nil),        // 3: travelohi.email.SendPaymentReceiptRequest
 	(*SendNewsletterRequest)(nil),            // 4: travelohi.email.SendNewsletterRequest
 	(*SendPasswordResetEmailRequest)(nil),    // 5: travelohi.email.SendPasswordResetEmailRequest
-	(*SendEmailResponse)(nil),                // 6: travelohi.email.SendEmailResponse
-	(*common.Empty)(nil),                     // 7: travelohi.common.Empty
+	(*SendLoginOtpEmailRequest)(nil),         // 6: travelohi.email.SendLoginOtpEmailRequest
+	(*SendEmailResponse)(nil),                // 7: travelohi.email.SendEmailResponse
+	(*common.Empty)(nil),                     // 8: travelohi.common.Empty
 }
 var file_email_proto_depIdxs = []int32{
-	7, // 0: travelohi.email.EmailService.Ping:input_type -> travelohi.common.Empty
+	8, // 0: travelohi.email.EmailService.Ping:input_type -> travelohi.common.Empty
 	1, // 1: travelohi.email.EmailService.SendRegistrationEmail:input_type -> travelohi.email.SendRegistrationEmailRequest
 	3, // 2: travelohi.email.EmailService.SendPaymentReceipt:input_type -> travelohi.email.SendPaymentReceiptRequest
 	4, // 3: travelohi.email.EmailService.SendNewsletter:input_type -> travelohi.email.SendNewsletterRequest
 	5, // 4: travelohi.email.EmailService.SendPasswordResetEmail:input_type -> travelohi.email.SendPasswordResetEmailRequest
-	2, // 5: travelohi.email.EmailService.SendAccountActivatedEmail:input_type -> travelohi.email.SendAccountActivatedEmailRequest
-	0, // 6: travelohi.email.EmailService.Ping:output_type -> travelohi.email.PingResponse
-	6, // 7: travelohi.email.EmailService.SendRegistrationEmail:output_type -> travelohi.email.SendEmailResponse
-	6, // 8: travelohi.email.EmailService.SendPaymentReceipt:output_type -> travelohi.email.SendEmailResponse
-	6, // 9: travelohi.email.EmailService.SendNewsletter:output_type -> travelohi.email.SendEmailResponse
-	6, // 10: travelohi.email.EmailService.SendPasswordResetEmail:output_type -> travelohi.email.SendEmailResponse
-	6, // 11: travelohi.email.EmailService.SendAccountActivatedEmail:output_type -> travelohi.email.SendEmailResponse
-	6, // [6:12] is the sub-list for method output_type
-	0, // [0:6] is the sub-list for method input_type
+	6, // 5: travelohi.email.EmailService.SendLoginOtpEmail:input_type -> travelohi.email.SendLoginOtpEmailRequest
+	2, // 6: travelohi.email.EmailService.SendAccountActivatedEmail:input_type -> travelohi.email.SendAccountActivatedEmailRequest
+	0, // 7: travelohi.email.EmailService.Ping:output_type -> travelohi.email.PingResponse
+	7, // 8: travelohi.email.EmailService.SendRegistrationEmail:output_type -> travelohi.email.SendEmailResponse
+	7, // 9: travelohi.email.EmailService.SendPaymentReceipt:output_type -> travelohi.email.SendEmailResponse
+	7, // 10: travelohi.email.EmailService.SendNewsletter:output_type -> travelohi.email.SendEmailResponse
+	7, // 11: travelohi.email.EmailService.SendPasswordResetEmail:output_type -> travelohi.email.SendEmailResponse
+	7, // 12: travelohi.email.EmailService.SendLoginOtpEmail:output_type -> travelohi.email.SendEmailResponse
+	7, // 13: travelohi.email.EmailService.SendAccountActivatedEmail:output_type -> travelohi.email.SendEmailResponse
+	7, // [7:14] is the sub-list for method output_type
+	0, // [0:7] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
@@ -553,7 +632,7 @@ func file_email_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_email_proto_rawDesc), len(file_email_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
