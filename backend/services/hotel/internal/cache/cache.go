@@ -1,4 +1,3 @@
-// Package cache wraps gomemcache for hotel-service read caches.
 package cache
 
 import (
