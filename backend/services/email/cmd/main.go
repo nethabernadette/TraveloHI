@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/travelohi/backend/services/email/internal/handler"
@@ -28,17 +27,6 @@ func env(key, def string) string {
 	return def
 }
 
-func envBool(key string, def bool) bool {
-	switch strings.ToLower(os.Getenv(key)) {
-	case "1", "true", "yes", "on":
-		return true
-	case "0", "false", "no", "off":
-		return false
-	default:
-		return def
-	}
-}
-
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	port := env("GRPC_PORT", "9010")
@@ -49,7 +37,6 @@ func main() {
 		From: env("SMTP_FROM", "no-reply@travelohi.com"),
 		User: os.Getenv("SMTP_USER"),
 		Password: os.Getenv("SMTP_PASSWORD"),
-		UseTLS: envBool("SMTP_USE_TLS", false),
 	}
 
 	templatesDir := env("EMAIL_TEMPLATES_DIR", "./templates")
@@ -59,20 +46,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	authMode := "plain"
-	if config.User != "" {
-		if config.UseTLS {
-			authMode = "tls+auth"
-		} else {
-			authMode = "starttls+auth"
-		}
+	if config.User == "" || config.Password == "" {
+		logger.Error("SMTP_USER and SMTP_PASSWORD must both be set (Gmail App Password)")
+		os.Exit(1)
 	}
+
 	logger.Info("smtp configuration loaded",
 		"host", config.Host,
 		"port", config.Port,
 		"from", config.From,
-		"user_set", config.User != "",
-		"mode", authMode,
 		"templates_dir", absTemplatesDir,
 	)
 
@@ -103,7 +85,7 @@ func main() {
 
 	reflection.Register(server)
 
-	ctx, stop := signal.NotifyContent(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	go func() {
