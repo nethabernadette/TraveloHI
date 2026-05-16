@@ -194,7 +194,7 @@ func flightToProto(flight *domain.Flight, avail int) *pb.Flight {
 		Airline:        airlineToProto(&flight.Airline),
 		FlightNumber:   flight.FlightNumber,
 		Origin:         airportToProto(&flight.Origin),
-		Destination:    airportToProto(&flight.Destination),
+		Destination:    airportToProto(&flight.Dest),
 		DepartureAt:    flight.DepartureAt.Unix(),
 		ArrivalAt:      flight.ArrivalAt.Unix(),
 		TransitCount:   int32(flight.TransitCount),
@@ -208,11 +208,11 @@ func flightToProto(flight *domain.Flight, avail int) *pb.Flight {
 func airlineToProto(airline *domain.Airline) *pb.Airline {
 	logo := airline.LogoURL
 	if len(airline.LogoData) > 0 {
-		ct := airline.LogoContentType
-		if ct == "" {
-			ct = "image/png"
+		content := airline.LogoContentType
+		if content == "" {
+			content = "image/png"
 		}
-		logo = "data:" + ct + ";base64," + base64.StdEncoding.EncodeToString(airline.LogoData)
+		logo = "data:" + content + ";base64," + base64.StdEncoding.EncodeToString(airline.LogoData)
 	}
 	return &pb.Airline{Id: airline.ID, Code: airline.Code, Name: airline.Name, LogoUrl: logo}
 }
