@@ -198,10 +198,16 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_GRPC_WEB_URL: ${VITE_GRPC_WEB_URL:-http://localhost:8080}
+        VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY:-}
+        VITE_CHAT_WS_URL: ${VITE_CHAT_WS_URL:-ws://localhost:9108}
+        VITE_GAME_WS_URL: ${VITE_GAME_WS_URL:-ws://localhost:9109}
     restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "5174:80"
     environment:
       VITE_GRPC_WEB_URL: http://localhost:8080
     depends_on:
