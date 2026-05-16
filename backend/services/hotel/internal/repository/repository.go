@@ -1,0 +1,319 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/travelohi/backend/services/hotel/internal/domain"
+	"gorm.io/gorm"
+)
+
+var ErrNotFound = errors.New("not found")
+
+type HotelStats struct {
+	HotelID      string
+	Cleanliness  float64
+	Comfort      float64
+	Location     float64
+	Service      float64
+	ReviewCount  int
+}
+
+type SearchQuery struct {
+	City string
+	Query string
+	FacilityIDs []string
+	MinStars    int
+	Sort        string
+	Page        int
+	PageSize    int
+}
+
+type HotelRepository interface {
+	FindByID(ctx context.Context, id string) (*domain.Hotel, error)
+	Search(ctx context.Context, query SearchQuery) ([]domain.Hotel, int64, error)
+	TopPopular(ctx context.Context, limit int) ([]domain.Hotel, error)
+	ImagesFor(ctx context.Context, hotelID string) ([]domain.HotelImage, error)
+	FacilitiesFor(ctx context.Context, hotelID string) ([]domain.Facility, error)
+	StatsFor(ctx context.Context, hotelIDs []string) (map[string]HotelStats, error)
+	MinPriceFor(ctx context.Context, hotelIDs []string) (map[string]int64, error)
+	Insert(ctx context.Context, hotel *domain.Hotel, images []domain.HotelImage, facilityIDs []string) (*domain.Hotel, error)
+}
+
+type RoomRepository interface {
+	ListByHotel(ctx context.Context, hotelID string) ([]domain.RoomType, error)
+	IDsByHotel(ctx context.Context, hotelID string) ([]string, error)
+}
+
+type ReviewRepository interface {
+	ListByHotel(ctx context.Context, hotelID string, page, pageSize int) ([]domain.Review, int64, error)
+	Insert(ctx context.Context, review *domain.Review) error
+}
+
+type AvailabilityRepository interface {
+	Range(ctx context.Context, hotelID string, from, to time.Time) ([]domain.Availability, error)
+}
+
+type FacilityRepository interface {
+	List(ctx context.Context) ([]domain.Facility, error)
+}
+
+type hotelRepository struct{ db *gorm.DB }
+type roomRepository struct{ db *gorm.DB }
+type reviewRepository struct{ db *gorm.DB }
+type availRepository struct{ db *gorm.DB }
+type facilityRepository struct{ db *gorm.DB }
+
+func NewHotelRepository(db *gorm.DB) HotelRepository             { return &hotelRepository{db: db} }
+func NewRoomRepository(db *gorm.DB) RoomRepository               { return &roomRepository{db: db} }
+func NewReviewRepository(db *gorm.DB) ReviewRepository           { return &reviewRepository{db: db} }
+func NewAvailabilityRepository(db *gorm.DB) AvailabilityRepository {
+	return &availRepository{db: db}
+}
+func NewFacilityRepository(db *gorm.DB) FacilityRepository { return &facilityRepository{db: db} }
+
+func (repo *hotelRepository) FindByID(ctx context.Context, id string) (*domain.Hotel, error) {
+	var hotel domain.Hotel
+	if err := repo.db.WithContext(ctx).Where("id = ?", id).First(&hotel).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &hotel, nil
+}
+
+func (repo *hotelRepository) Insert(ctx context.Context, hotel *domain.Hotel, images []domain.HotelImage, facilityIDs []string) (*domain.Hotel, error) {
+	err := repo.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(hotel).Error; err != nil {
+			return err
+		}
+		for _, fid := range facilityIDs {
+			if err := tx.Create(&domain.HotelFacility{HotelID: hotel.ID, FacilityID: fid}).Error; err != nil {
+				return err
+			}
+		}
+		for i := range images {
+			images[i].HotelID = hotel.ID
+			if images[i].Position == 0 {
+				images[i].Position = i
+			}
+			if err := tx.Create(&images[i]).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return hotel, nil
+}
+
+func (repo *hotelRepository) Search(ctx context.Context, query SearchQuery) ([]domain.Hotel, int64, error) {
+	if query.Page < 1 {
+		query.Page = 1
+	}
+	if query.PageSize < 1 || query.PageSize > 100 {
+		query.PageSize = 20
+	}
+
+	tx := repo.db.WithContext(ctx).Model(&domain.Hotel{})
+	if query.City != "" {
+		tx = tx.Where("LOWER(city) = LOWER(?)", query.City)
+	}
+	if query.Query != "" {
+		needle := "%" + query.Query + "%"
+		tx = tx.Where(
+			"name ILIKE ? OR city ILIKE ? OR country ILIKE ? OR description ILIKE ?",
+			needle, needle, needle, needle,
+		)
+	}
+	if query.MinStars > 0 {
+		tx = tx.Where("star_rating >= ?", query.MinStars)
+	}
+	for _, fid := range query.FacilityIDs {
+		if fid == "" {
+			continue
+		}
+		tx = tx.Where(
+			"EXISTS (SELECT 1 FROM hotel_facilities WHERE hotel_facilities.hotel_id = hotels.id AND hotel_facilities.facility_id = ?)",
+			fid,
+		)
+	}
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	switch query.Sort {
+	case "rating_desc":
+		tx = tx.Order("star_rating DESC, name ASC")
+	case "price_asc", "price_desc":
+		dir := "ASC"
+		if query.Sort == "price_desc" {
+			dir = "DESC"
+		}
+		tx = tx.Order("(SELECT COALESCE(MIN(base_price), 9999999999) FROM room_types WHERE room_types.hotel_id = hotels.id) " + dir + ", name ASC")
+	case "rooms_desc":
+		tx = tx.Order("(SELECT COALESCE(SUM(total_rooms), 0) FROM room_types WHERE room_types.hotel_id = hotels.id) DESC, name ASC")
+	case "reviews_desc":
+		tx = tx.Order("(SELECT COUNT(*) FROM reviews WHERE reviews.hotel_id = hotels.id) DESC, name ASC")
+	default:
+		tx = tx.Order("name ASC")
+	}
+
+	var rows []domain.Hotel
+	err := tx.Offset((query.Page - 1) * query.PageSize).Limit(query.PageSize).Find(&rows).Error
+	return rows, total, err
+}
+
+func (repo *hotelRepository) TopPopular(ctx context.Context, limit int) ([]domain.Hotel, error) {
+	if limit <= 0 {
+		limit = 5
+	}
+	var rows []domain.Hotel
+	err := repo.db.WithContext(ctx).
+		Table("hotels").
+		Select("hotels.*, COUNT(reviews.id) AS review_count").
+		Joins("LEFT JOIN reviews ON reviews.hotel_id = hotels.id").
+		Group("hotels.id").
+		Order("review_count DESC, hotels.star_rating DESC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
+}
+
+func (repo *hotelRepository) ImagesFor(ctx context.Context, hotelID string) ([]domain.HotelImage, error) {
+	var out []domain.HotelImage
+	err := repo.db.WithContext(ctx).Where("hotel_id = ?", hotelID).Order("position ASC").Find(&out).Error
+	return out, err
+}
+
+func (repo *hotelRepository) FacilitiesFor(ctx context.Context, hotelID string) ([]domain.Facility, error) {
+	var out []domain.Facility
+	err := repo.db.WithContext(ctx).
+		Table("facilities").
+		Joins("JOIN hotel_facilities ON hotel_facilities.facility_id = facilities.id").
+		Where("hotel_facilities.hotel_id = ?", hotelID).
+		Order("facilities.name ASC").
+		Find(&out).Error
+	return out, err
+}
+
+func (repo *hotelRepository) StatsFor(ctx context.Context, hotelIDs []string) (map[string]HotelStats, error) {
+	out := map[string]HotelStats{}
+	if len(hotelIDs) == 0 {
+		return out, nil
+	}
+	type row struct {
+		HotelID     string
+		Cleanliness float64
+		Comfort     float64
+		Location    float64
+		Service     float64
+		ReviewCount int
+	}
+	var rows []row
+	err := repo.db.WithContext(ctx).
+		Table("reviews").
+		Select("hotel_id, AVG(rating_cleanliness) AS cleanliness, AVG(rating_comfort) AS comfort, AVG(rating_location) AS location, AVG(rating_service) AS service, COUNT(*) AS review_count").
+		Where("hotel_id IN ?", hotelIDs).
+		Group("hotel_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.HotelID] = HotelStats{
+			HotelID:     row.HotelID,
+			Cleanliness: row.Cleanliness,
+			Comfort:     row.Comfort,
+			Location:    row.Location,
+			Service:     row.Service,
+			ReviewCount: row.ReviewCount,
+		}
+	}
+	return out, nil
+}
+
+func (repo *hotelRepository) MinPriceFor(ctx context.Context, hotelIDs []string) (map[string]int64, error) {
+	out := map[string]int64{}
+	if len(hotelIDs) == 0 {
+		return out, nil
+	}
+	type row struct {
+		HotelID string
+		Min     int64
+	}
+	var rows []row
+	err := repo.db.WithContext(ctx).
+		Table("room_types").
+		Select("hotel_id, MIN(base_price) AS min").
+		Where("hotel_id IN ?", hotelIDs).
+		Group("hotel_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.HotelID] = row.Min
+	}
+	return out, nil
+}
+
+func (repo *roomRepository) ListByHotel(ctx context.Context, hotelID string) ([]domain.RoomType, error) {
+	var out []domain.RoomType
+	err := repo.db.WithContext(ctx).Where("hotel_id = ?", hotelID).Order("base_price ASC").Find(&out).Error
+	return out, err
+}
+
+func (repo *roomRepository) IDsByHotel(ctx context.Context, hotelID string) ([]string, error) {
+	var out []string
+	err := repo.db.WithContext(ctx).Model(&domain.RoomType{}).Where("hotel_id = ?", hotelID).Pluck("id", &out).Error
+	return out, err
+}
+
+func (repo *reviewRepository) ListByHotel(ctx context.Context, hotelID string, page, pageSize int) ([]domain.Review, int64, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	var total int64
+	if err := repo.db.WithContext(ctx).Model(&domain.Review{}).Where("hotel_id = ?", hotelID).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []domain.Review
+	err := repo.db.WithContext(ctx).
+		Where("hotel_id = ?", hotelID).
+		Order("created_at DESC").
+		Offset((page - 1) * pageSize).
+		Limit(pageSize).
+		Find(&rows).Error
+	return rows, total, err
+}
+
+func (repo *reviewRepository) Insert(ctx context.Context, rev *domain.Review) error {
+	return repo.db.WithContext(ctx).Create(rev).Error
+}
+
+func (repo *availRepository) Range(ctx context.Context, hotelID string, from, to time.Time) ([]domain.Availability, error) {
+	var out []domain.Availability
+	err := repo.db.WithContext(ctx).
+		Table("availabilities").
+		Joins("JOIN room_types ON room_types.id = availabilities.room_type_id").
+		Where("room_types.hotel_id = ? AND availabilities.date BETWEEN ? AND ?", hotelID, from, to).
+		Order("availabilities.room_type_id ASC, availabilities.date ASC").
+		Find(&out).Error
+	return out, err
+}
+
+func (repo *facilityRepository) List(ctx context.Context) ([]domain.Facility, error) {
+	var out []domain.Facility
+	err := repo.db.WithContext(ctx).Order("name ASC").Find(&out).Error
+	return out, err
+}
