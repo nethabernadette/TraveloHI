@@ -3,6 +3,7 @@ module github.com/travelohi/backend/services/search
 go 1.26.2
 
 require (
+	golang.org/x/sync v0.20.0
 	google.golang.org/grpc v1.81.1
 	google.golang.org/protobuf v1.36.11
 	gorm.io/gorm v1.31.1
