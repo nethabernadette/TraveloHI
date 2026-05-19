@@ -1,0 +1,101 @@
+:root {
+  --c-brand-500: #0064d2;
+  --c-brand-600: #0057ba;
+  --c-brand-700: #003e84;
+  --c-brand-400: #2b88e6;
+  --c-brand-50:  #e6f0fb;
+
+  --c-accent: #00c6ae;
+  --c-accent-dark: #00a896;
+
+  --fs-xs:  0.75rem;
+  --fs-sm:  0.875rem;
+  --fs-md:  1rem;
+  --fs-lg:  1.25rem;
+  --fs-xl:  1.5rem;
+  --fs-2xl: 2rem;
+  --fs-3xl: 2.5rem;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  --z-toast: 100;
+  --z-overlay: 200;
+
+  --gradient-brand: linear-gradient(135deg, var(--c-brand-500) 0%, var(--c-brand-700) 100%);
+  --gradient-cta:   linear-gradient(120deg, var(--c-brand-600) 0%, var(--c-brand-400) 100%);
+  --gradient-hero:  linear-gradient(135deg, #0a4ea6 0%, #003e84 52%, #062744 100%);
+  --gradient-promo: linear-gradient(135deg, var(--c-brand-50) 0%, var(--c-bg-surface) 100%);
+  --gradient-auth-bg: linear-gradient(165deg, #e8f1fc 0%, var(--c-bg-page) 55%);
+  --gradient-glow: radial-gradient(60% 80% at 50% 0%, rgba(0, 100, 210, 0.16), transparent 70%);
+
+  --transition-fast: 0.15s ease;
+  --transition-med: 0.25s ease;
+  --transition-slow: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+
+  --c-bg-page:    #f4f6f8;
+  --c-bg-surface: #ffffff;
+  --c-bg-muted:   #f0f4fa;
+  --c-text:       #1a1a1a;
+  --c-text-muted: #6b7280;
+  --c-text-subtle: #9ca3af;
+  --c-border:     #e5e7eb;
+  --c-input-bg:   #ffffff;
+  --c-input-border: #d1d5db;
+  --c-input-focus: #0064d2;
+  --c-danger:     #dc2626;
+  --c-danger-soft: rgba(220, 38, 38, 0.08);
+  --c-success:    #16a34a;
+  --c-success-soft: rgba(22, 163, 74, 0.08);
+  --c-warning:    #d97706;
+  --c-warning-soft: rgba(217, 119, 6, 0.08);
+  --c-shadow:     0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+  --c-shadow-lg:  0 4px 6px rgba(0, 0, 0, 0.04), 0 10px 40px rgba(0, 0, 0, 0.08);
+  --c-selected-bg: var(--c-brand-50);
+}
+
+:root[data-theme="dark"] {
+  --c-brand-500: #3b8ae6;
+  --c-brand-600: #5b9eed;
+  --c-brand-400: #6cb0f0;
+  --c-brand-50:  rgba(91, 158, 237, 0.14);
+
+  --c-bg-page:    #0f1117;
+  --c-bg-surface: #1a1d27;
+  --c-bg-muted:   #252836;
+  --c-text:       #f1f5f9;
+  --c-text-muted: #94a3b8;
+  --c-text-subtle: #64748b;
+  --c-border:     #334155;
+  --c-input-bg:   #1e2130;
+  --c-input-border: #3f4560;
+  --c-input-focus: #4ea1ff;
+  --c-danger:     #f87171;
+  --c-danger-soft: rgba(248, 113, 113, 0.1);
+  --c-success:    #6bcf7f;
+  --c-success-soft: rgba(107, 207, 127, 0.1);
+  --c-warning:    #ffb84d;
+  --c-warning-soft: rgba(255, 184, 77, 0.1);
+  --c-shadow:     0 1px 3px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+  --c-shadow-lg:  0 4px 6px rgba(0, 0, 0, 0.3), 0 10px 40px rgba(0, 0, 0, 0.4);
+  --c-selected-bg: rgba(78, 161, 255, 0.18);
+
+  --gradient-hero:  linear-gradient(135deg, #15243c 0%, #0e1c30 52%, #0a1320 100%);
+  --gradient-auth-bg: linear-gradient(165deg, #141d2c 0%, var(--c-bg-page) 55%);
+  --gradient-glow: radial-gradient(60% 80% at 50% 0%, rgba(78, 161, 255, 0.12), transparent 70%);
+
+}
