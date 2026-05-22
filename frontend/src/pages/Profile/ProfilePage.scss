@@ -1,0 +1,141 @@
+@use "../../styles/breakpoints" as bp;
+
+.profile-page {
+  max-width: 720px; margin: 0 auto; padding: var(--sp-4); animation: fadeInUp .3s ease;
+  @include bp.desktop { padding: var(--sp-6); }
+  h1 { font-size: var(--fs-xl); font-weight: 700; color: var(--c-text); margin-bottom: var(--sp-6); }
+
+  &__loading { text-align: center; padding: var(--sp-16); color: var(--c-text-muted); }
+  &__toast {
+    padding: var(--sp-3) var(--sp-4); background: var(--c-success-soft); border: 1px solid rgba(22,163,74,.2);
+    border-radius: var(--r-md); color: var(--c-success); font-size: var(--fs-sm); font-weight: 600;
+    margin-bottom: var(--sp-4); animation: fadeIn .3s ease;
+  }
+
+  &__card {
+    background: var(--c-bg-surface); border: 1px solid var(--c-border); border-radius: var(--r-lg);
+    padding: var(--sp-5); margin-bottom: var(--sp-5);
+  }
+
+  &__card-header {
+    display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-5); flex-wrap: wrap;
+  }
+  &__avatar {
+    width: 56px; height: 56px; border-radius: 50%; background: var(--c-brand-500);
+    color: #fff; display: flex; align-items: center; justify-content: center; font-size: var(--fs-lg); font-weight: 700;
+    flex-shrink: 0;
+  }
+  &__card-header h2 { font-size: var(--fs-lg); font-weight: 700; color: var(--c-text); margin-bottom: 2px; }
+  &__email { font-size: var(--fs-sm); color: var(--c-text-muted); }
+  &__edit-btn { margin-left: auto; }
+
+  &__fields {
+    display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4);
+    @media (max-width: 600px) { grid-template-columns: 1fr; }
+  }
+  &__field {
+    display: flex; flex-direction: column; gap: 4px;
+    label { font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-muted); text-transform: uppercase; letter-spacing: .03em; }
+    span { font-size: var(--fs-sm); color: var(--c-text); }
+    &--full { grid-column: 1 / -1; }
+  }
+  &__toggle {
+    padding: 4px 12px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600;
+    cursor: pointer; transition: all .2s; background: rgba(239,68,68,.1); color: #ef4444;
+    &.active { background: rgba(22,163,74,.1); color: #16a34a; }
+  }
+
+  &__edit-form { display: flex; flex-direction: column; gap: var(--sp-4); }
+  &__form-row { display: flex; gap: var(--sp-3); flex-wrap: wrap;
+    > * { flex: 1; min-width: 120px; }
+  }
+  &__form-group {
+    display: flex; flex-direction: column; gap: 4px;
+    label { font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-muted); text-transform: uppercase; }
+    input, textarea {
+      height: 38px; padding: 0 12px; border: 1.5px solid var(--c-input-border); border-radius: var(--r-sm);
+      background: var(--c-input-bg); color: var(--c-text); font-size: var(--fs-sm); outline: none;
+      &:focus { border-color: var(--c-input-focus); }
+    }
+    textarea { height: auto; padding: var(--sp-3); resize: vertical; }
+  }
+
+  &__section-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-4);
+    h2 { font-size: var(--fs-md); font-weight: 700; color: var(--c-text); }
+  }
+  &__add-card {
+    padding: var(--sp-4); background: var(--c-bg-muted); border-radius: var(--r-md); margin-bottom: var(--sp-4);
+    display: flex; flex-direction: column; gap: var(--sp-3); animation: fadeIn .2s ease;
+  }
+  &__cards-list { display: flex; flex-direction: column; gap: var(--sp-3); }
+  &__payment-card {
+    display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+    border: 1px solid var(--c-border); border-radius: var(--r-md); transition: all .2s;
+    &:hover { border-color: var(--c-brand-400); }
+  }
+  &__payment-brand { font-size: 1.5rem; flex-shrink: 0; }
+  &__payment-info { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  &__payment-brand-name { font-weight: 600; font-size: var(--fs-sm); color: var(--c-text); }
+  &__payment-last4 { font-size: var(--fs-sm); color: var(--c-text-muted); font-family: monospace; }
+  &__payment-exp { font-size: var(--fs-xs); color: var(--c-text-subtle); }
+  &__remove-card {
+    padding: 6px 10px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--c-danger);
+    cursor: pointer; transition: background .2s; &:hover { background: rgba(239,68,68,.08); }
+  }
+  &__no-cards { font-size: var(--fs-sm); color: var(--c-text-subtle); padding: var(--sp-3) 0; }
+
+  &__logout {
+    margin-top: var(--sp-2); color: var(--c-danger); border-color: rgba(239,68,68,.3);
+    &:hover { background: rgba(239,68,68,.08); }
+  }
+
+  &__field-error {
+    display: block;
+    margin-top: 4px;
+    font-size: var(--fs-xs);
+    color: var(--c-danger);
+    line-height: 1.3;
+  }
+  &__field-success {
+    display: block;
+    margin-top: 4px;
+    font-size: var(--fs-xs);
+    color: var(--c-success);
+    line-height: 1.3;
+  }
+
+  &__wallet-balance {
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    color: var(--c-brand-500);
+    font-variant-numeric: tabular-nums;
+  }
+  &__wallet-hint {
+    font-size: var(--fs-sm);
+    color: var(--c-text-muted);
+    margin-bottom: var(--sp-3);
+    line-height: 1.4;
+  }
+  &__coupon-row {
+    display: flex;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+    align-items: stretch;
+
+    input {
+      flex: 1;
+      min-width: 160px;
+      height: 40px;
+      padding: 0 12px;
+      border: 1.5px solid var(--c-input-border);
+      border-radius: var(--r-sm);
+      background: var(--c-input-bg);
+      color: var(--c-text);
+      font-size: var(--fs-sm);
+      outline: none;
+      &:focus { border-color: var(--c-input-focus); }
+    }
+    button { flex-shrink: 0; min-width: 120px; }
+  }
+}
