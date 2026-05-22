@@ -1,0 +1,93 @@
+@use "../styles/breakpoints" as bp;
+
+.footer {
+  background: var(--c-bg-surface);
+  border-top: 1px solid var(--c-border);
+  margin-top: auto;
+
+  &__inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: var(--sp-10) var(--sp-4);
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--sp-8);
+
+    @include bp.tablet {
+      grid-template-columns: 1.2fr 2fr;
+    }
+  }
+
+  &__brand {
+    h3 {
+      font-size: var(--fs-xl);
+      font-weight: 800;
+      color: var(--c-brand-500);
+      margin-bottom: var(--sp-2);
+      letter-spacing: -0.02em;
+    }
+    p {
+      color: var(--c-text-muted);
+      font-size: var(--fs-sm);
+      line-height: 1.6;
+      max-width: 300px;
+    }
+  }
+
+  &__links {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--sp-6);
+
+    @include bp.tablet { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  &__col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+
+    h4 {
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      color: var(--c-text);
+      margin-bottom: var(--sp-1);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    a {
+      font-size: var(--fs-sm);
+      color: var(--c-text-muted);
+      font-weight: 400;
+      transition: color var(--transition-fast);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+
+      &:hover, &:focus-visible { color: var(--c-brand-500); outline: none; }
+      &:focus-visible { text-decoration: underline; }
+    }
+  }
+
+  // Small affordance for external links (the External wrapper appends a ↗
+  // glyph inside an aria-hidden span). Slightly faded so it reads as
+  // metadata, not as part of the link label.
+  &__external-icon {
+    font-size: 11px;
+    color: var(--c-text-subtle);
+    transition: color var(--transition-fast);
+  }
+  &__col a:hover &__external-icon { color: var(--c-brand-500); }
+
+  &__bottom {
+    border-top: 1px solid var(--c-border);
+    padding: var(--sp-4);
+    text-align: center;
+
+    p {
+      font-size: var(--fs-xs);
+      color: var(--c-text-subtle);
+    }
+  }
+}
