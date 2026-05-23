@@ -92,6 +92,7 @@ export interface Facility {
 }
 
 export interface Hotel {
+  address: string;
   id: string;
   name: string;
   city: string;
@@ -108,6 +109,7 @@ export interface Hotel {
 }
 
 export interface RoomType {
+  roomFacilities: never[];
   id: string;
   hotelId: string;
   name: string;
@@ -118,6 +120,7 @@ export interface RoomType {
 }
 
 export interface Review {
+  authorAvatarUrl: string;
   id: string;
   hotelId: string;
   userId: string;

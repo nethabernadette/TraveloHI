@@ -239,6 +239,7 @@ export interface OrderItem {
 }
 
 export interface Order {
+  reservationDate: number;
   id: string;
   userId: string;
   status: OrderStatus;

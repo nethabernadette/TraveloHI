@@ -61,6 +61,7 @@ type Order struct {
 	Total         int64  `gorm:"not null"`
 	Currency      string `gorm:"type:text;not null;default:'USD'"`
 	CreatedAt     time.Time
+	ReservationDate *time.Time
 }
 
 func (Order) TableName() string { return "orders" }

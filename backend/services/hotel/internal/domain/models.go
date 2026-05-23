@@ -7,6 +7,7 @@ type Hotel struct {
 	Name        string `gorm:"type:text;not null"`
 	City        string `gorm:"type:text;index;not null"`
 	Country     string `gorm:"type:text;not null"`
+	Address     string `gorm:"type:text;not null;default:''"`
 	Description string `gorm:"type:text"`
 	StarRating  int    `gorm:"not null;default:3"`
 	CreatedAt   time.Time
@@ -35,6 +36,7 @@ type RoomType struct {
 	BasePrice  int64  `gorm:"not null"`
 	Currency   string `gorm:"type:text;not null;default:'USD'"`
 	TotalRooms int    `gorm:"not null;default:10"`
+	RoomFacilities string `gorm:"type:text;not null;default:''"`
 }
 
 func (RoomType) TableName() string { return "room_types" }
@@ -58,6 +60,7 @@ type Review struct {
 	ID                string `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
 	HotelID           string `gorm:"type:uuid;index;not null"`
 	UserID            string `gorm:"type:uuid;index;not null"`
+	OrderItemID       string `gorm:"type:text;index"`
 	Anonymous         bool   `gorm:"not null;default:false"`
 	RatingCleanliness int    `gorm:"not null"`
 	RatingComfort     int    `gorm:"not null"`
