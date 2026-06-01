@@ -1,0 +1,171 @@
+@use "../../styles/breakpoints" as bp;
+
+.game-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+
+    h1 { margin: 0; font-size: var(--fs-xl); }
+  }
+
+  &__controls {
+    display: flex;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+
+    button {
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid var(--c-input-border);
+      border-radius: var(--r-sm);
+      background: var(--c-bg-surface);
+      color: var(--c-text);
+      font-size: var(--fs-sm);
+      cursor: pointer;
+      transition: border-color var(--transition-fast), background var(--transition-fast);
+
+      &:hover, &:focus-visible {
+        border-color: var(--c-brand-400);
+        background: var(--c-bg-muted);
+        outline: none;
+      }
+      &[aria-pressed="true"] {
+        border-color: var(--c-brand-500);
+        color: var(--c-brand-600);
+      }
+    }
+  }
+
+  &__stage {
+    position: relative;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 800px;
+  }
+
+  &__canvas {
+    display: block;
+    width: 100%;
+    max-width: 800px;
+    aspect-ratio: 2 / 1;
+    background: #1a1a2e;
+    border-radius: var(--r-md);
+    box-shadow: var(--c-shadow);
+    image-rendering: pixelated;
+    margin: 0 auto;
+  }
+
+  &__hud {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+  }
+
+  &__center {
+    text-align: center;
+    padding: var(--sp-4);
+    background: var(--c-bg-surface);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-md);
+
+    h2 { margin: 0 0 var(--sp-2) 0; }
+    p { margin: 0 0 var(--sp-3) 0; color: var(--c-text-muted); font-size: var(--fs-sm); }
+    button { min-width: 140px; }
+  }
+
+  &__overlay {
+    text-align: center;
+    padding: var(--sp-5);
+    background: linear-gradient(180deg, var(--c-brand-50, rgba(0, 100, 210, 0.08)), var(--c-bg-surface));
+    border: 1px solid var(--c-brand-400);
+    border-radius: var(--r-md);
+    animation: fadeIn .25s ease;
+
+    h2 { margin: 0 0 var(--sp-2) 0; font-size: var(--fs-xl); }
+    p { margin: 0 0 var(--sp-3) 0; color: var(--c-text-muted); font-size: var(--fs-sm); }
+    button { min-width: 160px; }
+  }
+
+  &__bars {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--sp-2);
+
+    @include bp.tablet {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  &__hp {
+    display: grid;
+    grid-template-columns: minmax(80px, auto) 1fr 60px;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 12px;
+    background: var(--c-bg-surface);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-sm);
+
+    &--right {
+      .game-page__hp-fill { float: right; }
+    }
+  }
+  &__hp-label {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--c-text);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &__hp-track {
+    height: 12px;
+    background: var(--c-bg-muted);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-pill);
+    overflow: hidden;
+  }
+  &__hp-fill {
+    height: 100%;
+    transition: width 0.12s linear, background 0.2s;
+  }
+  &__hp-value {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    text-align: right;
+    color: var(--c-text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__controls-help {
+    background: var(--c-bg-surface);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-md);
+    padding: var(--sp-3) var(--sp-4);
+
+    summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
+
+    ul { margin: var(--sp-2) 0 0 0; padding: 0 0 0 18px; font-size: var(--fs-sm); color: var(--c-text-muted); }
+    li { margin: 4px 0; }
+  }
+
+  &__mobile-hint {
+    list-style: none;
+    margin-left: -18px;
+    padding-top: var(--sp-2);
+    color: var(--c-text-subtle);
+  }
+}
