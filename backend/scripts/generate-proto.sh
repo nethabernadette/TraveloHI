@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROTO_DIR="$ROOT/proto"
 SERVICES_DIR="$ROOT/services"
+OPENAPI_OUT="$ROOT/proto/gen/openapi"
 
 # bikin associative array
 declare -A SERVICE_PROTOS
@@ -77,6 +78,20 @@ for svc in "${!SERVICE_PROTOS[@]}"; do
       "${mflags[@]}" \
       "$proto"
   done
+done
+
+echo "==> generating OpenAPI v2 docs"
+mkdir -p "$OPENAPI_OUT"
+for proto in auth.proto email.proto user.proto wallet.proto flight.proto hotel.proto search.proto booking.proto admin.proto chat.proto game.proto; do
+  echo "    $proto"
+  protoc \
+    -I "$PROTO_DIR" \
+    --openapiv2_out="$OPENAPI_OUT" \
+    --openapiv2_opt=logtostderr=true \
+    --openapiv2_opt=json_names_for_fields=true \
+    --openapiv2_opt=disable_default_errors=true \
+    --openapiv2_opt=generate_unbound_methods=true \
+    "$proto"
 done
 
 echo "done."

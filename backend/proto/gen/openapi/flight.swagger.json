@@ -1,0 +1,624 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "flight.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "FlightService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/travelohi.flight.FlightService/GetFlight": {
+      "post": {
+        "operationId": "FlightService_GetFlight",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightFlight"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/flightGetFlightRequest"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    },
+    "/travelohi.flight.FlightService/GetLuggageOptions": {
+      "post": {
+        "operationId": "FlightService_GetLuggageOptions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightLuggageOptionsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/flightGetLuggageOptionsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    },
+    "/travelohi.flight.FlightService/GetPopularDestinations": {
+      "post": {
+        "operationId": "FlightService_GetPopularDestinations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightPopularDestinationsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/flightGetPopularDestinationsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    },
+    "/travelohi.flight.FlightService/GetSeatMap": {
+      "post": {
+        "operationId": "FlightService_GetSeatMap",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightSeatMap"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/flightGetSeatMapRequest"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    },
+    "/travelohi.flight.FlightService/InsertAirline": {
+      "post": {
+        "operationId": "FlightService_InsertAirline",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightAirline"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/flightInsertAirlineRequest"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    },
+    "/travelohi.flight.FlightService/ListAirlines": {
+      "post": {
+        "operationId": "FlightService_ListAirlines",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightListAirlinesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/commonEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    },
+    "/travelohi.flight.FlightService/ListAirports": {
+      "post": {
+        "operationId": "FlightService_ListAirports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightListAirportsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/commonEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    },
+    "/travelohi.flight.FlightService/Ping": {
+      "post": {
+        "operationId": "FlightService_Ping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightPingResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/commonEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    },
+    "/travelohi.flight.FlightService/Search": {
+      "post": {
+        "operationId": "FlightService_Search",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/flightSearchResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/flightSearchRequest"
+            }
+          }
+        ],
+        "tags": [
+          "FlightService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "commonEmpty": {
+      "type": "object"
+    },
+    "flightAirline": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "logoUrl": {
+          "type": "string"
+        }
+      }
+    },
+    "flightAirport": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        }
+      }
+    },
+    "flightFlight": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "airline": {
+          "$ref": "#/definitions/flightAirline"
+        },
+        "flightNumber": {
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/definitions/flightAirport"
+        },
+        "destination": {
+          "$ref": "#/definitions/flightAirport"
+        },
+        "departureAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "arrivalAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "transitCount": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "basePrice": {
+          "type": "string",
+          "format": "int64"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "totalSeats": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "availableSeats": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "flightFlightSort": {
+      "type": "string",
+      "enum": [
+        "FLIGHT_SORT_UNSPECIFIED",
+        "PRICE_ASC",
+        "PRICE_DESC",
+        "DURATION_ASC",
+        "DURATION_DESC",
+        "TRANSITS_ASC",
+        "DEPART_ASC"
+      ],
+      "default": "FLIGHT_SORT_UNSPECIFIED"
+    },
+    "flightGetFlightRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "flightGetLuggageOptionsRequest": {
+      "type": "object",
+      "properties": {
+        "flightId": {
+          "type": "string"
+        }
+      }
+    },
+    "flightGetPopularDestinationsRequest": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "flightGetSeatMapRequest": {
+      "type": "object",
+      "properties": {
+        "flightId": {
+          "type": "string"
+        }
+      }
+    },
+    "flightInsertAirlineRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "logoUrl": {
+          "type": "string"
+        },
+        "logoData": {
+          "type": "string",
+          "format": "byte"
+        },
+        "logoContentType": {
+          "type": "string"
+        }
+      }
+    },
+    "flightListAirlinesResponse": {
+      "type": "object",
+      "properties": {
+        "airlines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/flightAirline"
+          }
+        }
+      }
+    },
+    "flightListAirportsResponse": {
+      "type": "object",
+      "properties": {
+        "airports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/flightAirport"
+          }
+        }
+      }
+    },
+    "flightLuggageOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "flightId": {
+          "type": "string"
+        },
+        "weightKg": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "price": {
+          "type": "string",
+          "format": "int64"
+        },
+        "currency": {
+          "type": "string"
+        }
+      }
+    },
+    "flightLuggageOptionsResponse": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/flightLuggageOption"
+          }
+        }
+      }
+    },
+    "flightPingResponse": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "flightPopularDestination": {
+      "type": "object",
+      "properties": {
+        "airport": {
+          "$ref": "#/definitions/flightAirport"
+        },
+        "rank": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "flightPopularDestinationsResponse": {
+      "type": "object",
+      "properties": {
+        "destinations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/flightPopularDestination"
+          }
+        }
+      }
+    },
+    "flightSearchRequest": {
+      "type": "object",
+      "properties": {
+        "originCode": {
+          "type": "string"
+        },
+        "destinationCode": {
+          "type": "string"
+        },
+        "departureDate": {
+          "type": "string"
+        },
+        "maxTransits": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "minPrice": {
+          "type": "string",
+          "format": "int64"
+        },
+        "maxPrice": {
+          "type": "string",
+          "format": "int64"
+        },
+        "sort": {
+          "$ref": "#/definitions/flightFlightSort"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "flightSearchResponse": {
+      "type": "object",
+      "properties": {
+        "flights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/flightFlight"
+          }
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "flightSeat": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "flightId": {
+          "type": "string"
+        },
+        "row": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "col": {
+          "type": "string"
+        },
+        "class": {
+          "$ref": "#/definitions/flightSeatClass"
+        },
+        "priceAddon": {
+          "type": "string",
+          "format": "int64"
+        },
+        "isTaken": {
+          "type": "boolean"
+        }
+      }
+    },
+    "flightSeatClass": {
+      "type": "string",
+      "enum": [
+        "SEAT_CLASS_UNSPECIFIED",
+        "ECONOMY",
+        "BUSINESS",
+        "FIRST"
+      ],
+      "default": "SEAT_CLASS_UNSPECIFIED"
+    },
+    "flightSeatMap": {
+      "type": "object",
+      "properties": {
+        "flightId": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "cols": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "seats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/flightSeat"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,328 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "email.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "EmailService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/travelohi.email.EmailService/Ping": {
+      "post": {
+        "operationId": "EmailService_Ping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/emailPingResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/commonEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "EmailService"
+        ]
+      }
+    },
+    "/travelohi.email.EmailService/SendAccountActivatedEmail": {
+      "post": {
+        "operationId": "EmailService_SendAccountActivatedEmail",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/emailSendEmailResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/emailSendAccountActivatedEmailRequest"
+            }
+          }
+        ],
+        "tags": [
+          "EmailService"
+        ]
+      }
+    },
+    "/travelohi.email.EmailService/SendLoginOtpEmail": {
+      "post": {
+        "operationId": "EmailService_SendLoginOtpEmail",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/emailSendEmailResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/emailSendLoginOtpEmailRequest"
+            }
+          }
+        ],
+        "tags": [
+          "EmailService"
+        ]
+      }
+    },
+    "/travelohi.email.EmailService/SendNewsletter": {
+      "post": {
+        "operationId": "EmailService_SendNewsletter",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/emailSendEmailResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/emailSendNewsletterRequest"
+            }
+          }
+        ],
+        "tags": [
+          "EmailService"
+        ]
+      }
+    },
+    "/travelohi.email.EmailService/SendPasswordResetEmail": {
+      "post": {
+        "operationId": "EmailService_SendPasswordResetEmail",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/emailSendEmailResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/emailSendPasswordResetEmailRequest"
+            }
+          }
+        ],
+        "tags": [
+          "EmailService"
+        ]
+      }
+    },
+    "/travelohi.email.EmailService/SendPaymentReceipt": {
+      "post": {
+        "operationId": "EmailService_SendPaymentReceipt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/emailSendEmailResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/emailSendPaymentReceiptRequest"
+            }
+          }
+        ],
+        "tags": [
+          "EmailService"
+        ]
+      }
+    },
+    "/travelohi.email.EmailService/SendRegistrationEmail": {
+      "post": {
+        "operationId": "EmailService_SendRegistrationEmail",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/emailSendEmailResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/emailSendRegistrationEmailRequest"
+            }
+          }
+        ],
+        "tags": [
+          "EmailService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "commonEmpty": {
+      "type": "object"
+    },
+    "emailPingResponse": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "emailSendAccountActivatedEmailRequest": {
+      "type": "object",
+      "properties": {
+        "toEmail": {
+          "type": "string"
+        },
+        "firstName": {
+          "type": "string"
+        }
+      }
+    },
+    "emailSendEmailResponse": {
+      "type": "object",
+      "properties": {
+        "sent": {
+          "type": "boolean"
+        },
+        "messageId": {
+          "type": "string"
+        }
+      }
+    },
+    "emailSendLoginOtpEmailRequest": {
+      "type": "object",
+      "properties": {
+        "toEmail": {
+          "type": "string"
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "otpCode": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "emailSendNewsletterRequest": {
+      "type": "object",
+      "properties": {
+        "toEmail": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "bodyHtml": {
+          "type": "string"
+        }
+      }
+    },
+    "emailSendPasswordResetEmailRequest": {
+      "type": "object",
+      "properties": {
+        "toEmail": {
+          "type": "string"
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "otpCode": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "emailSendPaymentReceiptRequest": {
+      "type": "object",
+      "properties": {
+        "toEmail": {
+          "type": "string"
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "orderId": {
+          "type": "string"
+        },
+        "totalAmount": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "paymentMethod": {
+          "type": "string"
+        }
+      }
+    },
+    "emailSendRegistrationEmailRequest": {
+      "type": "object",
+      "properties": {
+        "toEmail": {
+          "type": "string"
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "otpCode": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    }
+  }
+}

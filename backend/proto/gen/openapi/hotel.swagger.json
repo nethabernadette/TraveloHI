@@ -1,0 +1,719 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "hotel.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "HotelService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/travelohi.hotel.HotelService/GetAvailability": {
+      "post": {
+        "operationId": "HotelService_GetAvailability",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelAvailabilityResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/hotelGetAvailabilityRequest"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/GetHotel": {
+      "post": {
+        "operationId": "HotelService_GetHotel",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelHotel"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/hotelGetHotelRequest"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/GetPopularHotels": {
+      "post": {
+        "operationId": "HotelService_GetPopularHotels",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelPopularHotelsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/hotelGetPopularHotelsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/GetReviews": {
+      "post": {
+        "operationId": "HotelService_GetReviews",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelReviewsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/hotelGetReviewsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/GetRooms": {
+      "post": {
+        "operationId": "HotelService_GetRooms",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelRoomsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/hotelGetRoomsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/InsertHotel": {
+      "post": {
+        "operationId": "HotelService_InsertHotel",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelHotel"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/hotelInsertHotelRequest"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/ListFacilities": {
+      "post": {
+        "operationId": "HotelService_ListFacilities",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelListFacilitiesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/commonEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/Ping": {
+      "post": {
+        "operationId": "HotelService_Ping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelPingResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/commonEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/Search": {
+      "post": {
+        "operationId": "HotelService_Search",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelSearchResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/hotelSearchRequest"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    },
+    "/travelohi.hotel.HotelService/SubmitReview": {
+      "post": {
+        "operationId": "HotelService_SubmitReview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/hotelReview"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/hotelSubmitReviewRequest"
+            }
+          }
+        ],
+        "tags": [
+          "HotelService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "commonEmpty": {
+      "type": "object"
+    },
+    "hotelAvailability": {
+      "type": "object",
+      "properties": {
+        "roomTypeId": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "availableCount": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "hotelAvailabilityResponse": {
+      "type": "object",
+      "properties": {
+        "availabilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/hotelAvailability"
+          }
+        }
+      }
+    },
+    "hotelFacility": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        }
+      }
+    },
+    "hotelGetAvailabilityRequest": {
+      "type": "object",
+      "properties": {
+        "hotelId": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "hotelGetHotelRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "hotelGetPopularHotelsRequest": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "hotelGetReviewsRequest": {
+      "type": "object",
+      "properties": {
+        "hotelId": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "hotelGetRoomsRequest": {
+      "type": "object",
+      "properties": {
+        "hotelId": {
+          "type": "string"
+        }
+      }
+    },
+    "hotelHotel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "starRating": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "facilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/hotelFacility"
+          }
+        },
+        "avgCleanliness": {
+          "type": "number",
+          "format": "double"
+        },
+        "avgComfort": {
+          "type": "number",
+          "format": "double"
+        },
+        "avgLocation": {
+          "type": "number",
+          "format": "double"
+        },
+        "avgService": {
+          "type": "number",
+          "format": "double"
+        },
+        "reviewCount": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "hotelHotelSort": {
+      "type": "string",
+      "enum": [
+        "HOTEL_SORT_UNSPECIFIED",
+        "RATING_DESC",
+        "PRICE_ASC",
+        "PRICE_DESC",
+        "ROOMS_DESC",
+        "REVIEWS_DESC"
+      ],
+      "default": "HOTEL_SORT_UNSPECIFIED"
+    },
+    "hotelInsertHotelRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "starRating": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "facilityIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "imageData": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "byte"
+          }
+        },
+        "imageContentTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hotelListFacilitiesResponse": {
+      "type": "object",
+      "properties": {
+        "facilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/hotelFacility"
+          }
+        }
+      }
+    },
+    "hotelPingResponse": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "hotelPopularHotelsResponse": {
+      "type": "object",
+      "properties": {
+        "hotels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/hotelHotel"
+          }
+        }
+      }
+    },
+    "hotelReview": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "hotelId": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "authorLabel": {
+          "type": "string"
+        },
+        "anonymous": {
+          "type": "boolean"
+        },
+        "ratingCleanliness": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "ratingComfort": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "ratingLocation": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "ratingService": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "hotelReviewsResponse": {
+      "type": "object",
+      "properties": {
+        "reviews": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/hotelReview"
+          }
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "hotelRoomType": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "hotelId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "capacity": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "basePrice": {
+          "type": "string",
+          "format": "int64"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "totalRooms": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "hotelRoomsResponse": {
+      "type": "object",
+      "properties": {
+        "rooms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/hotelRoomType"
+          }
+        }
+      }
+    },
+    "hotelSearchRequest": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "minStars": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "sort": {
+          "$ref": "#/definitions/hotelHotelSort"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "facilityIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hotelSearchResponse": {
+      "type": "object",
+      "properties": {
+        "hotels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/hotelHotel"
+          }
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "hotelSubmitReviewRequest": {
+      "type": "object",
+      "properties": {
+        "hotelId": {
+          "type": "string"
+        },
+        "anonymous": {
+          "type": "boolean"
+        },
+        "ratingCleanliness": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "ratingComfort": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "ratingLocation": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "ratingService": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "comment": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

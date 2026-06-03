@@ -1,0 +1,467 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "chat.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "ChatService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/travelohi.chat.ChatService/Connect": {
+      "post": {
+        "operationId": "ChatService_Connect",
+        "responses": {
+          "200": {
+            "description": "A successful response.(streaming responses)",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/definitions/chatServerFrame"
+                }
+              },
+              "title": "Stream result of chatServerFrame"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": " (streaming inputs)",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/chatClientFrame"
+            }
+          }
+        ],
+        "tags": [
+          "ChatService"
+        ]
+      }
+    },
+    "/travelohi.chat.ChatService/GetMessages": {
+      "post": {
+        "operationId": "ChatService_GetMessages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/chatGetMessagesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/chatGetMessagesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "ChatService"
+        ]
+      }
+    },
+    "/travelohi.chat.ChatService/ListConversations": {
+      "post": {
+        "operationId": "ChatService_ListConversations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/chatListConversationsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/chatListConversationsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "ChatService"
+        ]
+      }
+    },
+    "/travelohi.chat.ChatService/MarkSeen": {
+      "post": {
+        "operationId": "ChatService_MarkSeen",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/commonEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/chatMarkSeenRequest"
+            }
+          }
+        ],
+        "tags": [
+          "ChatService"
+        ]
+      }
+    },
+    "/travelohi.chat.ChatService/Ping": {
+      "post": {
+        "operationId": "ChatService_Ping",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/chatPingResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/commonEmpty"
+            }
+          }
+        ],
+        "tags": [
+          "ChatService"
+        ]
+      }
+    },
+    "/travelohi.chat.ChatService/SendMessage": {
+      "post": {
+        "operationId": "ChatService_SendMessage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/chatMessage"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/chatSendMessageRequest"
+            }
+          }
+        ],
+        "tags": [
+          "ChatService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "chatClientFrame": {
+      "type": "object",
+      "properties": {
+        "init": {
+          "$ref": "#/definitions/chatConnectInit"
+        },
+        "send": {
+          "$ref": "#/definitions/travelohichatSendMessage"
+        },
+        "typing": {
+          "$ref": "#/definitions/chatTyping"
+        }
+      }
+    },
+    "chatConnectInit": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string"
+        }
+      }
+    },
+    "chatConversation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "userEmail": {
+          "type": "string"
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "unreadForAdmin": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "unreadForUser": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "userFirstName": {
+          "type": "string"
+        },
+        "userLastName": {
+          "type": "string"
+        },
+        "userAvatarUrl": {
+          "type": "string"
+        },
+        "lastMessagePreview": {
+          "type": "string"
+        }
+      }
+    },
+    "chatGetMessagesRequest": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "chatGetMessagesResponse": {
+      "type": "object",
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/chatMessage"
+          }
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "chatListConversationsRequest": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "search": {
+          "type": "string"
+        },
+        "emailContains": {
+          "type": "string"
+        }
+      }
+    },
+    "chatListConversationsResponse": {
+      "type": "object",
+      "properties": {
+        "conversations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/chatConversation"
+          }
+        },
+        "page": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "total": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "chatMarkSeenRequest": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string"
+        },
+        "upTo": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "chatMessage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "conversationId": {
+          "type": "string"
+        },
+        "senderId": {
+          "type": "string"
+        },
+        "senderRole": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "seenAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "clientMsgId": {
+          "type": "string"
+        },
+        "receiverId": {
+          "type": "string"
+        }
+      }
+    },
+    "chatPingResponse": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "chatSeenEvent": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string"
+        },
+        "byUserId": {
+          "type": "string"
+        },
+        "upTo": {
+          "type": "string",
+          "format": "int64"
+        },
+        "receiverId": {
+          "type": "string"
+        }
+      }
+    },
+    "chatSendMessageRequest": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "clientMsgId": {
+          "type": "string"
+        }
+      }
+    },
+    "chatServerFrame": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "$ref": "#/definitions/chatMessage"
+        },
+        "typing": {
+          "$ref": "#/definitions/chatTypingEvent"
+        },
+        "seen": {
+          "$ref": "#/definitions/chatSeenEvent"
+        }
+      }
+    },
+    "chatTyping": {
+      "type": "object",
+      "properties": {
+        "isTyping": {
+          "type": "boolean"
+        }
+      }
+    },
+    "chatTypingEvent": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string"
+        },
+        "fromUserId": {
+          "type": "string"
+        },
+        "fromRole": {
+          "type": "string"
+        },
+        "isTyping": {
+          "type": "boolean"
+        },
+        "receiverId": {
+          "type": "string"
+        }
+      }
+    },
+    "commonEmpty": {
+      "type": "object"
+    },
+    "travelohichatSendMessage": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

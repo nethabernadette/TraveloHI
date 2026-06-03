@@ -9,14 +9,14 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/travelohi/services/chat/internal/cache"
-	"github.com/travelohi/services/chat/internal/domain"
-	"github.com/travelohi/services/chat/internal/hub"
-	"github.com/travelohi/services/chat/internal/interceptor"
-	commonpb "github.com/travelohi/services/chat/internal/pb/common"
-	pb "github.com/travelohi/services/chat/internal/pb/chat"
-	userpb "github.com/travelohi/services/chat/internal/pb/user"
-	"github.com/travelohi/services/chat/internal/repository"
+	"github.com/travelohi/backend/services/chat/internal/cache"
+	"github.com/travelohi/backend/services/chat/internal/domain"
+	"github.com/travelohi/backend/services/chat/internal/hub"
+	"github.com/travelohi/backend/services/chat/internal/interceptor"
+	commonpb "github.com/travelohi/backend/services/chat/internal/pb/common"
+	pb "github.com/travelohi/backend/services/chat/internal/pb/chat"
+	userpb "github.com/travelohi/backend/services/chat/internal/pb/user"
+	"github.com/travelohi/backend/services/chat/internal/repository"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -29,7 +29,7 @@ type ChatHandler struct {
 	msgs   repository.MessageRepository
 	hub    *hub.Hub
 	cache  *cache.Cache
-	users  userpb.UserServiceClient // optional — falls back to email-only when nil
+	users  userpb.UserServiceClient
 	logger *slog.Logger
 }
 
@@ -41,11 +41,7 @@ func convListCacheKey(search string, page, pageSize int32) string {
 	return fmt.Sprintf("chat:convlist:%q:%d:%d", search, page, pageSize)
 }
 
-// invalidateListCache is fired whenever a new message lands or a MarkSeen
-// flips an unread counter. We only have a handful of cached pages at a time;
-// `Delete` on a non-existent key is a no-op.
 func (h *ChatHandler) invalidateListCache() {
-	// Conservative: drop the common pages. Production would track keys.
 	_ = h.cache.Delete(convListCacheKey("", 1, 0))
 	_ = h.cache.Delete(convListCacheKey("", 1, 50))
 }
@@ -53,10 +49,6 @@ func (h *ChatHandler) invalidateListCache() {
 func (h *ChatHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
 	return &pb.PingResponse{Message: "pong from chat-service"}, nil
 }
-
-// ---------------------------------------------------------------------------
-// Connect (bidi stream)
-// ---------------------------------------------------------------------------
 
 func (h *ChatHandler) Connect(stream pb.ChatService_ConnectServer) error {
 	ctx := stream.Context()
@@ -69,7 +61,6 @@ func (h *ChatHandler) Connect(stream pb.ChatService_ConnectServer) error {
 		role = "user"
 	}
 
-	// First frame must be ConnectInit.
 	first, err := stream.Recv()
 	if err != nil {
 		return err
@@ -79,17 +70,14 @@ func (h *ChatHandler) Connect(stream pb.ChatService_ConnectServer) error {
 		return status.Error(codes.InvalidArgument, "first frame must be ConnectInit")
 	}
 
-	// Resolve the conversation we're operating on.
 	conv, err := h.resolveConversation(ctx, uid, role, init.GetConversationId())
 	if err != nil {
 		return err
 	}
 
-	// Subscribe to the hub so we receive pushes from the other side.
 	sub := h.hub.Subscribe(conv.ID, uid, role)
 	defer h.hub.Unsubscribe(sub)
 
-	// Writer goroutine pumps hub events to the client.
 	writerErr := make(chan error, 1)
 	go func() {
 		for frame := range sub.Out {
@@ -101,7 +89,6 @@ func (h *ChatHandler) Connect(stream pb.ChatService_ConnectServer) error {
 		writerErr <- nil
 	}()
 
-	// Reader loop processes incoming frames.
 	for {
 		select {
 		case err := <-writerErr:
@@ -138,14 +125,10 @@ func (h *ChatHandler) Connect(stream pb.ChatService_ConnectServer) error {
 				}},
 			})
 		case *pb.ClientFrame_Init:
-			// Second Init is illegal but cheap to ignore.
 		}
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Non-streaming RPCs
-// ---------------------------------------------------------------------------
 
 func (h *ChatHandler) ListConversations(ctx context.Context, req *pb.ListConversationsRequest) (*pb.ListConversationsResponse, error) {
 	role, _ := interceptor.RoleFrom(ctx)
@@ -160,24 +143,16 @@ func (h *ChatHandler) ListConversations(ctx context.Context, req *pb.ListConvers
 	if pageSize == 0 {
 		pageSize = 50
 	}
-	// Two search inputs are accepted: the new `search` field (matches email,
-	// first_name, last_name) and the legacy `email_contains`. We don't cache
-	// search results — too many possible inputs and the path is admin-only,
-	// so cache pressure is low anyway.
 	search := req.GetSearch()
 	if search == "" {
 		search = req.GetEmailContains()
 	}
 
-	// Stage 1: pull the raw chat-side rows by email substring (cheap).
-	// Stage 2 (below) enriches with user-service identity and re-filters
-	// by name/email for the combined `search` semantic.
 	rows, total, err := h.convs.List(ctx, "", int(page), int(pageSize))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
-	// Batch-fetch user identities so each row gets first/last/avatar.
 	idents := h.lookupIdentities(ctx, rows)
 
 	out := &pb.ListConversationsResponse{Page: page, PageSize: pageSize}
@@ -187,9 +162,6 @@ func (h *ChatHandler) ListConversations(ctx context.Context, req *pb.ListConvers
 		preview := h.lastMessagePreview(ctx, c.ID)
 		ident := idents[c.UserID]
 
-		// Apply the combined search filter post-enrichment so we can match
-		// by first/last name as well as email — without a JOIN with the
-		// user_db schema.
 		if search != "" && !identMatchesSearch(c, ident, search) {
 			continue
 		}
@@ -220,10 +192,6 @@ func (h *ChatHandler) ListConversations(ctx context.Context, req *pb.ListConvers
 	return out, nil
 }
 
-// lookupIdentities batches a single user.LookupUsers call to enrich the
-// admin's conversation list. Returns a map keyed by user_id. Gracefully
-// returns nil on any failure — the list still renders, just without
-// first/last name + avatar (email-only display).
 func (h *ChatHandler) lookupIdentities(ctx context.Context, rows []domain.Conversation) map[string]*userpb.UserInfo {
 	if h.users == nil || len(rows) == 0 {
 		return nil
@@ -232,8 +200,7 @@ func (h *ChatHandler) lookupIdentities(ctx context.Context, rows []domain.Conver
 	for i := range rows {
 		ids = append(ids, rows[i].UserID)
 	}
-	// Forward the admin's bearer so user-service's AuthInterceptor accepts
-	// the call and its in-handler admin-role check passes.
+
 	res, err := h.users.LookupUsers(interceptor.Forward(ctx), &userpb.LookupUsersRequest{UserIds: ids})
 	if err != nil {
 		h.logger.Warn("user.LookupUsers failed; falling back to email-only display", "err", err)
@@ -246,21 +213,13 @@ func (h *ChatHandler) lookupIdentities(ctx context.Context, rows []domain.Conver
 	return out
 }
 
-// lastMessagePreview returns up to 80 chars of the most recent message body
-// for the conversation. Empty when the conversation has no messages yet.
 func (h *ChatHandler) lastMessagePreview(ctx context.Context, convID string) string {
 	rows, _, err := h.msgs.List(ctx, convID, 1, 1)
 	if err != nil || len(rows) == 0 {
 		return ""
 	}
-	// repository List orders ASC — but page=1 size=1 still returns the
-	// first row, which is oldest. We want NEWEST. Pull the count, compute
-	// last-page offset.
-	_, total, _ := h.msgs.List(ctx, convID, 1, 1) // ignored — cheap
+	_, total, _ := h.msgs.List(ctx, convID, 1, 1) 
 	_ = total
-	// Cheaper: just request page=1 size=200 and grab the last entry —
-	// average conversation is small. For unbounded lists this would be
-	// rewritten as a dedicated repo method.
 	all, _, err := h.msgs.List(ctx, convID, 1, 200)
 	if err != nil || len(all) == 0 {
 		return ""
@@ -272,8 +231,6 @@ func (h *ChatHandler) lastMessagePreview(ctx context.Context, convID string) str
 	return body
 }
 
-// identMatchesSearch tests a conversation row against the admin search input.
-// We match case-insensitively across email + first/last name.
 func identMatchesSearch(c *domain.Conversation, ident *userpb.UserInfo, search string) bool {
 	if search == "" {
 		return true
@@ -305,8 +262,6 @@ func matches(haystack, needle string) bool {
 	return contains(lowercase(haystack), needle)
 }
 
-// buildAvatarDataURL emits a `data:<mime>;base64,...` URL or "" when the
-// user has no avatar bytes set. Same shape user-service ships through GetProfile.
 func buildAvatarDataURL(data []byte, contentType string) string {
 	if len(data) == 0 || contentType == "" {
 		return ""
@@ -314,8 +269,6 @@ func buildAvatarDataURL(data []byte, contentType string) string {
 	return "data:" + contentType + ";base64," + base64.StdEncoding.EncodeToString(data)
 }
 
-// Minimal string helpers — kept inline so we don't pull in strings.* in a
-// hot path that's called per-row. (The compiler often inlines these anyway.)
 func lowercase(s string) string {
 	out := make([]byte, len(s))
 	for i := 0; i < len(s); i++ {
@@ -392,12 +345,9 @@ func (h *ChatHandler) MarkSeen(ctx context.Context, req *pb.MarkSeenRequest) (*c
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if n > 0 {
-		// Unread counts changed — invalidate the admin's list view.
+		
 		h.invalidateListCache()
-		// Tell the other side about the seen event so they can flip read
-		// receipts. When the client passes up_to=0 ("everything"), broadcast
-		// the server's now() so the receiving side's `createdAt <= upTo`
-		// check actually marks the bubbles as ✓✓.
+		
 		upTo := req.GetUpTo()
 		if upTo == 0 {
 			upTo = time.Now().Unix()
@@ -414,10 +364,6 @@ func (h *ChatHandler) MarkSeen(ctx context.Context, req *pb.MarkSeenRequest) (*c
 	return &commonpb.Empty{}, nil
 }
 
-// SendMessage is the unary fallback for clients that can't open the bidi
-// Connect stream (notably the browser via @improbable-eng/grpc-web's fetch
-// transport). Persistence + hub publish are identical to the Connect path so
-// any other side already subscribed via Connect still gets the live push.
 func (h *ChatHandler) SendMessage(ctx context.Context, req *pb.SendMessageRequest) (*pb.Message, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
@@ -444,11 +390,6 @@ func (h *ChatHandler) SendMessage(ctx context.Context, req *pb.SendMessageReques
 	return out, nil
 }
 
-// persistAndPublish is the single source of truth for "a new message lands":
-// insert row, touch the conversation's last_message_at, drop the list-cache so
-// admin views see fresh unread counts, then fan out to subscribers via the hub.
-// Both the bidi Connect loop and the unary SendMessage call it, so they stay
-// behaviour-equivalent.
 func (h *ChatHandler) persistAndPublish(ctx context.Context, convID, senderID, senderRole, body, clientMsgID string) (*domain.Message, error) {
 	msg := &domain.Message{
 		ConversationID: convID,
@@ -462,7 +403,7 @@ func (h *ChatHandler) persistAndPublish(ctx context.Context, convID, senderID, s
 	_ = h.convs.Touch(ctx, convID, time.Now().UTC())
 	h.invalidateListCache()
 	out := messageToProto(msg)
-	out.ClientMsgId = clientMsgID // echo back so optimistic client can reconcile
+	out.ClientMsgId = clientMsgID 
 	out.ReceiverId = h.receiverIDFor(ctx, convID, senderRole)
 	h.hub.Publish(convID, senderID, &pb.ServerFrame{
 		Payload: &pb.ServerFrame_Message{Message: out},
@@ -470,12 +411,6 @@ func (h *ChatHandler) persistAndPublish(ctx context.Context, convID, senderID, s
 	return msg, nil
 }
 
-// receiverIDFor returns the audience identifier for an outbound chat event:
-//   - admin → user: the conversation's user_id
-//   - user  → admin: "" (any admin reading the conversation is a valid
-//     receiver; there's no single admin owner per conversation in this
-//     model). Looked up from the conversation row; falls back to "" on any
-//     error since the field is advisory.
 func (h *ChatHandler) receiverIDFor(ctx context.Context, convID, senderRole string) string {
 	if senderRole != "admin" {
 		return ""
@@ -487,9 +422,6 @@ func (h *ChatHandler) receiverIDFor(ctx context.Context, convID, senderRole stri
 	return c.UserID
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 func (h *ChatHandler) resolveConversation(ctx context.Context, uid, role, requestedID string) (*domain.Conversation, error) {
 	if role == "admin" {
@@ -505,7 +437,6 @@ func (h *ChatHandler) resolveConversation(ctx context.Context, uid, role, reques
 		}
 		return c, nil
 	}
-	// user role: always operates on their own conversation; create lazily.
 	c, err := h.convs.FindOrCreateForUser(ctx, uid, "")
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
@@ -513,9 +444,6 @@ func (h *ChatHandler) resolveConversation(ctx context.Context, uid, role, reques
 	return c, nil
 }
 
-// typingReceiverIDFor — see receiverIDFor. Separate fn because TypingEvent
-// is published from inside Connect's read loop where we already have conv
-// in hand, avoiding the extra FindByID round-trip.
 func typingReceiverIDFor(senderRole, convUserID string) string {
 	if senderRole == "admin" {
 		return convUserID
@@ -523,9 +451,6 @@ func typingReceiverIDFor(senderRole, convUserID string) string {
 	return ""
 }
 
-// seenReceiverIDFor mirrors typingReceiverIDFor. When admin marks read,
-// the user is the audience whose bubbles should flip to ✓✓; when user
-// marks read, the audience is "any admin".
 func seenReceiverIDFor(viewerRole, convUserID string) string {
 	if viewerRole == "admin" {
 		return convUserID

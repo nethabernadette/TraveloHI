@@ -148,10 +148,6 @@ func main() {
 		}
 	}()
 
-	// WebSocket transport — see docs/websocket-migration.md. The browser
-	// can't speak gRPC bidi, so the SPA connects here instead. The handler
-	// shares the same hub + repos as the gRPC handler so a browser user and
-	// a grpcurl admin can chat with each other.
 	wsPort := env("WS_PORT", "9108")
 	wsSrv := wsserver.New(wsserver.Deps{
 		AuthClient:    authCli,
@@ -175,8 +171,6 @@ func main() {
 
 	<-ctx.Done()
 	logger.Info("shutdown signal received, gracefully stopping")
-	// Stop the WS listener first so we don't strand a browser mid-frame
-	// while the gRPC server is still draining.
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelShutdown()
 	_ = httpSrv.Shutdown(shutdownCtx)

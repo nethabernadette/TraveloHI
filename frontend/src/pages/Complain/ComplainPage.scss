@@ -1,0 +1,176 @@
+@use "../../styles/breakpoints" as bp;
+
+.complain-page {
+  height: calc(100vh - 80px);   // viewport minus NavBar
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--sp-4);
+  display: grid;
+  gap: var(--sp-4);
+
+  &--single {
+    grid-template-columns: 1fr;
+  }
+  &--admin {
+    grid-template-columns: 1fr;
+
+    @include bp.desktop {
+      grid-template-columns: 320px 1fr;
+    }
+  }
+
+  &__loading {
+    padding: var(--sp-8);
+    text-align: center;
+    color: var(--c-text-muted);
+  }
+
+  &__list {
+    background: var(--c-bg-surface);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  &__list-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: var(--sp-4); border-bottom: 1px solid var(--c-border);
+    h2 { margin: 0; font-size: var(--fs-md); }
+  }
+  &__list-search {
+    padding: var(--sp-2) var(--sp-4) var(--sp-3);
+    border-bottom: 1px solid var(--c-border);
+    input {
+      width: 100%; height: 34px; padding: 0 12px;
+      border: 1.5px solid var(--c-input-border); border-radius: var(--r-sm);
+      background: var(--c-input-bg); color: var(--c-text); font-size: var(--fs-sm); outline: none;
+      &:focus { border-color: var(--c-input-focus); }
+    }
+  }
+  &__list-items { flex: 1; list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+  &__list-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto; gap: var(--sp-3);
+    align-items: center;
+    padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--c-border);
+    cursor: pointer; transition: background var(--transition-fast);
+    &:hover { background: var(--c-bg-muted); }
+    &.active { background: var(--c-bg-muted); border-left: 3px solid var(--c-brand-500); padding-left: calc(var(--sp-4) - 3px); }
+  }
+  &__list-text { display: flex; flex-direction: column; min-width: 0; }
+  &__list-name { font-weight: 600; font-size: var(--fs-sm); color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__list-preview { font-size: var(--fs-xs); color: var(--c-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__list-email { font-weight: 600; font-size: var(--fs-sm); color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__list-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: var(--fs-xs); color: var(--c-text-muted); }
+  &__unread { background: var(--c-brand-500); color: #fff; padding: 2px 8px; border-radius: var(--r-pill); font-weight: 700; min-width: 20px; text-align: center; }
+  &__avatar-img {
+    width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
+    border: 1.5px solid var(--c-border);
+  }
+
+  &__panel {
+    background: var(--c-bg-surface);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-lg);
+    display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+    &--placeholder { align-items: center; justify-content: center; color: var(--c-text-muted); font-size: var(--fs-sm); }
+  }
+  &__panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: var(--sp-4); border-bottom: 1px solid var(--c-border);
+    h1, h2 { margin: 0; font-size: var(--fs-md); }
+  }
+  &__panel-sub { margin: 2px 0 0 0; font-size: var(--fs-xs); color: var(--c-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+  &__pill {
+    font-size: var(--fs-xs); padding: 2px 10px; border-radius: var(--r-pill);
+    background: var(--c-bg-muted); color: var(--c-text-muted); font-weight: 600;
+    &--ok { background: var(--c-success-soft); color: var(--c-success); }
+  }
+
+  &__messages {
+    flex: 1; overflow-y: auto; padding: var(--sp-4);
+    display: flex; flex-direction: column; gap: var(--sp-3);
+    background: var(--c-bg-page);
+  }
+  &__empty { padding: var(--sp-6); text-align: center; color: var(--c-text-muted); font-size: var(--fs-sm); }
+  &__bubble {
+    max-width: 70%; padding: 8px 12px; border-radius: var(--r-md);
+    font-size: var(--fs-sm); line-height: 1.45;
+    &.mine { align-self: flex-end; background: var(--c-brand-500); color: #fff; border-bottom-right-radius: 4px; }
+    &.theirs { align-self: flex-start; background: var(--c-bg-surface); color: var(--c-text); border: 1px solid var(--c-border); border-bottom-left-radius: 4px; }
+  }
+  &__bubble-body { word-wrap: break-word; overflow-wrap: break-word; }
+  &__bubble-meta { margin-top: 4px; display: flex; justify-content: flex-end; gap: 6px; font-size: 11px; opacity: 0.75; }
+  &__seen { color: #76c5fa; }
+  &__typing {
+    align-self: flex-start; padding: 6px 12px;
+    background: var(--c-bg-surface); border: 1px solid var(--c-border); border-radius: var(--r-md);
+    font-size: var(--fs-xs); color: var(--c-text-muted); font-style: italic;
+  }
+
+  // Recipient header — avatar + name + sub-label. Same shape on both user
+  // and admin sides so the chat always shows you who you're talking to.
+  &__peer {
+    display: flex; align-items: center; gap: var(--sp-3); min-width: 0;
+  }
+  &__peer-text {
+    display: flex; flex-direction: column; min-width: 0;
+    h1, h2 { margin: 0; font-size: var(--fs-md); }
+  }
+  &__avatar {
+    flex: 0 0 auto;
+    width: 40px; height: 40px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; font-weight: 700; font-size: var(--fs-sm); letter-spacing: 0.5px;
+    border: 1.5px solid var(--c-border);
+    &--brand { background: var(--c-brand-500); color: #fff; border-color: var(--c-brand-600); }
+    &--neutral { background: var(--c-bg-muted); color: var(--c-text); }
+  }
+
+  // In-page toast for incoming messages. Sits above the chat panel and fades
+  // out after a few seconds. Pure CSS animation — no library.
+  &__toast {
+    position: fixed; top: 88px; right: var(--sp-4);
+    z-index: 50;
+    max-width: 340px;
+    padding: var(--sp-3) var(--sp-4);
+    background: var(--c-bg-surface);
+    border: 1px solid var(--c-border);
+    border-left: 4px solid var(--c-brand-500);
+    border-radius: var(--r-md);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+    color: var(--c-text);
+    font-size: var(--fs-sm);
+    animation: complain-toast-in 0.2s ease-out;
+  }
+  @keyframes complain-toast-in {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  &__composer {
+    display: flex; gap: var(--sp-2); align-items: flex-end;
+    padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--c-border);
+    background: var(--c-bg-surface);
+    textarea {
+      flex: 1; min-height: 38px; max-height: 120px; padding: 8px 12px;
+      border: 1.5px solid var(--c-input-border); border-radius: var(--r-sm);
+      background: var(--c-input-bg); color: var(--c-text); font-size: var(--fs-sm); outline: none;
+      resize: none; font-family: inherit; line-height: 1.4;
+      &:focus { border-color: var(--c-input-focus); }
+    }
+    button {
+      height: 38px; padding: 0 18px; border: none; border-radius: var(--r-sm);
+      background: var(--c-brand-500); color: #fff; font-weight: 600; font-size: var(--fs-sm); cursor: pointer;
+      &:hover:not(:disabled) { background: var(--c-brand-600); }
+      &:disabled { opacity: 0.5; cursor: not-allowed; }
+    }
+  }
+
+  // Optimistic-insert bubble — slightly transparent until the server echo
+  // arrives. Visual cue that the message is in flight.
+  &__bubble.pending {
+    opacity: 0.6;
+  }
+}
