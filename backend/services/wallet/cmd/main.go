@@ -11,14 +11,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/travelohi/backend/services/wallet/internal/cache"
-	"github.com/travelohi/backend/services/wallet/internal/domain"
-	"github.com/travelohi/backend/services/wallet/internal/handler"
-	"github.com/travelohi/backend/services/wallet/internal/interceptor"
-	authpb "github.com/travelohi/backend/services/wallet/internal/pb/auth"
-	walletpb "github.com/travelohi/backend/services/wallet/internal/pb/wallet"
-	"github.com/travelohi/backend/services/wallet/internal/repository"
-	"github.com/travelohi/backend/services/wallet/internal/service"
+	"github.com/travelohi/services/wallet/internal/cache"
+	"github.com/travelohi/services/wallet/internal/domain"
+	"github.com/travelohi/services/wallet/internal/handler"
+	"github.com/travelohi/services/wallet/internal/interceptor"
+	authpb "github.com/travelohi/services/wallet/internal/pb/auth"
+	walletpb "github.com/travelohi/services/wallet/internal/pb/wallet"
+	"github.com/travelohi/services/wallet/internal/repository"
+	"github.com/travelohi/services/wallet/internal/service"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -30,15 +30,15 @@ import (
 )
 
 func env(key, def string) string {
-	if env := os.Getenv(key); env != "" {
-		return env
+	if v := os.Getenv(key); v != "" {
+		return v
 	}
 	return def
 }
 
 func dbName() string {
-	if env := os.Getenv("DB_NAME"); env != "" {
-		return env
+	if v := os.Getenv("DB_NAME"); v != "" {
+		return v
 	}
 	return env("POSTGRES_DB", "wallet_db")
 }
@@ -72,16 +72,18 @@ func dialAuth(logger *slog.Logger) authpb.AuthServiceClient {
 	return authpb.NewAuthServiceClient(cc)
 }
 
+// seedCoupons inserts a couple of demo codes so RedeemCoupon has something to
+// match in test/demo runs. Re-running is a no-op.
 func seedCoupons(db *gorm.DB, logger *slog.Logger) {
 	expires := time.Now().AddDate(1, 0, 0).UTC()
 	seed := []domain.Coupon{
 		{Code: "WELCOME50", Amount: 5_000, Currency: "USD", MaxRedemptions: 10_000, ExpiresAt: &expires},
 		{Code: "SAVE10", Amount: 1_000, Currency: "USD", MaxRedemptions: 10_000, ExpiresAt: &expires},
 	}
-	for _, coupon := range seed {
+	for _, c := range seed {
 		row := domain.Coupon{}
-		if err := db.Where(domain.Coupon{Code: coupon.Code}).Attrs(coupon).FirstOrCreate(&row).Error; err != nil {
-			logger.Warn("seed coupon failed", "code", coupon.Code, "err", err)
+		if err := db.Where(domain.Coupon{Code: c.Code}).Attrs(c).FirstOrCreate(&row).Error; err != nil {
+			logger.Warn("seed coupon failed", "code", c.Code, "err", err)
 		}
 	}
 }
@@ -108,15 +110,15 @@ func main() {
 
 	defaultCurrency := env("WALLET_DEFAULT_CURRENCY", "USD")
 	initial := int64(100_000)
-	if env := os.Getenv("WALLET_INITIAL_AMOUNT"); env != "" {
-		if n, err := strconv.ParseInt(env, 10, 64); err == nil && n > 0 {
+	if v := os.Getenv("WALLET_INITIAL_AMOUNT"); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
 			initial = n
 		}
 	}
 
 	ledgerRepo := repository.NewLedgerRepository(db)
 	couponRepo := repository.NewCouponRepository(db)
-	svc := service.NewWalletService(service.Dependencies{
+	svc := service.NewWalletService(service.Deps{
 		Ledger:          ledgerRepo,
 		Coupons:         couponRepo,
 		Cache:           cc,
@@ -143,9 +145,9 @@ func main() {
 
 	walletpb.RegisterWalletServiceServer(srv, handler.NewWalletHandler(svc, defaultCurrency))
 
-	health := health.NewServer()
-	health.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
-	healthpb.RegisterHealthServer(srv, health)
+	hs := health.NewServer()
+	hs.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+	healthpb.RegisterHealthServer(srv, hs)
 	reflection.Register(srv)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

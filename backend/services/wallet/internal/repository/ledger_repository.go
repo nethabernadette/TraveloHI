@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/travelohi/backend/services/wallet/internal/domain"
+	"github.com/travelohi/services/wallet/internal/domain"
 	"gorm.io/gorm"
 )
 
@@ -14,7 +14,7 @@ var (
 )
 
 type LedgerRepository interface {
-	Create(ctx context.Context, entry *domain.LedgerEntry) error
+	Create(ctx context.Context, e *domain.LedgerEntry) error
 	FindByIdempotencyKey(ctx context.Context, key string) (*domain.LedgerEntry, error)
 	BalanceFor(ctx context.Context, userID, currency string) (int64, error)
 	ListForUser(ctx context.Context, userID string, page, pageSize int) ([]domain.LedgerEntry, int64, error)
@@ -24,8 +24,10 @@ type ledgerRepository struct{ db *gorm.DB }
 
 func NewLedgerRepository(db *gorm.DB) LedgerRepository { return &ledgerRepository{db: db} }
 
-func (repo *ledgerRepository) Create(ctx context.Context, entry *domain.LedgerEntry) error {
-	if err := repo.db.WithContext(ctx).Create(entry).Error; err != nil {
+func (r *ledgerRepository) Create(ctx context.Context, e *domain.LedgerEntry) error {
+	if err := r.db.WithContext(ctx).Create(e).Error; err != nil {
+		// gorm-postgres surfaces unique violations as the wrapped pgconn error;
+		// matching on substring keeps us free of a direct pgconn dependency.
 		if errors.Is(err, gorm.ErrDuplicatedKey) || containsAny(err.Error(), "duplicate key", "unique constraint") {
 			return ErrDuplicate
 		}
@@ -34,31 +36,33 @@ func (repo *ledgerRepository) Create(ctx context.Context, entry *domain.LedgerEn
 	return nil
 }
 
-func (repo *ledgerRepository) FindByIdempotencyKey(ctx context.Context, key string) (*domain.LedgerEntry, error) {
-	var entry domain.LedgerEntry
-	if err := repo.db.WithContext(ctx).Where("idempotency_key = ?", key).First(&entry).Error; err != nil {
+func (r *ledgerRepository) FindByIdempotencyKey(ctx context.Context, key string) (*domain.LedgerEntry, error) {
+	var e domain.LedgerEntry
+	if err := r.db.WithContext(ctx).Where("idempotency_key = ?", key).First(&e).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
-	return &entry, nil
+	return &e, nil
 }
 
-func (repo *ledgerRepository) BalanceFor(ctx context.Context, userID, currency string) (int64, error) {
+// BalanceFor sums credits - debits for a user/currency. Returns 0 with no
+// error when the user has no entries yet.
+func (r *ledgerRepository) BalanceFor(ctx context.Context, userID, currency string) (int64, error) {
 	type row struct{ Amount int64 }
 	var out row
-	query := repo.db.WithContext(ctx).
+	q := r.db.WithContext(ctx).
 		Table("ledger_entries").
 		Select("COALESCE(SUM(CASE WHEN kind = 'CREDIT' THEN amount ELSE -amount END), 0) AS amount").
 		Where("user_id = ? AND currency = ?", userID, currency)
-	if err := query.Scan(&out).Error; err != nil {
+	if err := q.Scan(&out).Error; err != nil {
 		return 0, err
 	}
 	return out.Amount, nil
 }
 
-func (repo *ledgerRepository) ListForUser(ctx context.Context, userID string, page, pageSize int) ([]domain.LedgerEntry, int64, error) {
+func (r *ledgerRepository) ListForUser(ctx context.Context, userID string, page, pageSize int) ([]domain.LedgerEntry, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -66,11 +70,11 @@ func (repo *ledgerRepository) ListForUser(ctx context.Context, userID string, pa
 		pageSize = 50
 	}
 	var total int64
-	if err := repo.db.WithContext(ctx).Model(&domain.LedgerEntry{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
+	if err := r.db.WithContext(ctx).Model(&domain.LedgerEntry{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	var out []domain.LedgerEntry
-	err := repo.db.WithContext(ctx).
+	err := r.db.WithContext(ctx).
 		Where("user_id = ?", userID).
 		Order("created_at DESC").
 		Offset((page - 1) * pageSize).
@@ -79,19 +83,20 @@ func (repo *ledgerRepository) ListForUser(ctx context.Context, userID string, pa
 	return out, total, err
 }
 
-func containsAny(text string, subs ...string) bool {
+func containsAny(s string, subs ...string) bool {
 	for _, sub := range subs {
-		if len(sub) > 0 && indexOf(text, sub) >= 0 {
+		if len(sub) > 0 && indexOf(s, sub) >= 0 {
 			return true
 		}
 	}
 	return false
 }
 
-func indexOf(text, sub string) int {
-	n, m := len(text), len(sub)
+func indexOf(s, sub string) int {
+	// small inline strings.Index to avoid an extra import for a one-liner
+	n, m := len(s), len(sub)
 	for i := 0; i+m <= n; i++ {
-		if text[i:i+m] == sub {
+		if s[i:i+m] == sub {
 			return i
 		}
 	}

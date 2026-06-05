@@ -1,3 +1,7 @@
+// Unary chat RPCs. WebSocket (ws/chat.ts) carries everything live; this file
+// is used for the initial history load + the admin's conversation list +
+// MarkSeen on focus changes.
+
 import { chatClient, authMeta } from "./client";
 import type { Message as PbMessage, Conversation as PbConversation } from "../proto/chat";
 import type { Conversation, ChatMessage } from "../data/types";
@@ -29,6 +33,8 @@ function toMessage(m: PbMessage): ChatMessage {
   };
 }
 
+// listConversations supports a combined search input (matches email, first
+// name, last name on the backend). Empty `search` returns the full list.
 export async function listConversations(search = ""): Promise<Conversation[]> {
   const res = await chatClient.ListConversations(
     { page: 1, pageSize: 50, search, emailContains: "" },
@@ -49,6 +55,9 @@ export async function markSeen(conversationId: string): Promise<void> {
   await chatClient.MarkSeen({ conversationId, upTo: 0 }, authMeta());
 }
 
+// sendMessage is the unary fallback used by the optimistic-insert path if
+// the WS isn't connected. The clientMsgId is echoed back so the caller can
+// reconcile its optimistic row with the server-authoritative one.
 export async function sendMessage(
   conversationId: string,
   body: string,
@@ -61,6 +70,7 @@ export async function sendMessage(
   return toMessage(m);
 }
 
+// getMyConversationId — preserved for callers; the WS path doesn't need it.
 export function getMyConversationId(): string {
   return "";
 }

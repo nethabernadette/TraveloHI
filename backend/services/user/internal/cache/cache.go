@@ -1,3 +1,6 @@
+// Package cache wraps gomemcache with the one access pattern user-service
+// needs: read-through caching of full profile rows by user_id, invalidated
+// on every write. A nil *Cache means caching is disabled.
 package cache
 
 import (
@@ -20,11 +23,11 @@ func New(addr string) *Cache {
 	return &Cache{mc: mc}
 }
 
-func (cache *Cache) Get(key string) ([]byte, bool, error) {
-	if cache == nil || cache.mc == nil {
+func (c *Cache) Get(key string) ([]byte, bool, error) {
+	if c == nil || c.mc == nil {
 		return nil, false, nil
 	}
-	item, err := cache.mc.Get(key)
+	item, err := c.mc.Get(key)
 	if err != nil {
 		if errors.Is(err, memcache.ErrCacheMiss) {
 			return nil, false, nil
@@ -34,18 +37,18 @@ func (cache *Cache) Get(key string) ([]byte, bool, error) {
 	return item.Value, true, nil
 }
 
-func (cache *Cache) Set(key string, value []byte, ttl time.Duration) error {
-	if cache == nil || cache.mc == nil {
+func (c *Cache) Set(key string, value []byte, ttl time.Duration) error {
+	if c == nil || c.mc == nil {
 		return nil
 	}
-	return cache.mc.Set(&memcache.Item{Key: key, Value: value, Expiration: int32(ttl.Seconds())})
+	return c.mc.Set(&memcache.Item{Key: key, Value: value, Expiration: int32(ttl.Seconds())})
 }
 
-func (cache *Cache) Delete(key string) error {
-	if cache == nil || cache.mc == nil {
+func (c *Cache) Delete(key string) error {
+	if c == nil || c.mc == nil {
 		return nil
 	}
-	if err := cache.mc.Delete(key); err != nil && !errors.Is(err, memcache.ErrCacheMiss) {
+	if err := c.mc.Delete(key); err != nil && !errors.Is(err, memcache.ErrCacheMiss) {
 		return err
 	}
 	return nil

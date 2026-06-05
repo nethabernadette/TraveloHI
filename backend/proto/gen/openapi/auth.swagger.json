@@ -44,7 +44,7 @@
     },
     "/travelohi.auth.AuthService/ListSecurityQuestions": {
       "post": {
-        "summary": "Buat Security Question",
+        "summary": "Security questions (registration UI + password reset)",
         "operationId": "AuthService_ListSecurityQuestions",
         "responses": {
           "200": {
@@ -71,7 +71,7 @@
     },
     "/travelohi.auth.AuthService/ListUsers": {
       "post": {
-        "summary": "Admin Only",
+        "summary": "----- Admin-only (caller must present a JWT with role == \"admin\") -----",
         "operationId": "AuthService_ListUsers",
         "responses": {
           "200": {
@@ -124,6 +124,7 @@
     },
     "/travelohi.auth.AuthService/LoginWithOTP": {
       "post": {
+        "summary": "Passwordless login. Caller must first hit RequestOTP with\npurpose=OTP_PURPOSE_LOGIN and read the 6-digit code from email, then\nsubmit it here to receive a normal access+refresh token pair.",
         "operationId": "AuthService_LoginWithOTP",
         "responses": {
           "200": {
@@ -202,7 +203,6 @@
     },
     "/travelohi.auth.AuthService/Ping": {
       "post": {
-        "summary": "Tes",
         "operationId": "AuthService_Ping",
         "responses": {
           "200": {
@@ -255,7 +255,7 @@
     },
     "/travelohi.auth.AuthService/Register": {
       "post": {
-        "summary": "Basic Authentication",
+        "summary": "Core flow",
         "operationId": "AuthService_Register",
         "responses": {
           "200": {
@@ -282,7 +282,7 @@
     },
     "/travelohi.auth.AuthService/RequestOTP": {
       "post": {
-        "summary": "Buat OTP",
+        "summary": "OTP (used for activation + password reset + passwordless login)",
         "operationId": "AuthService_RequestOTP",
         "responses": {
           "200": {
@@ -309,7 +309,7 @@
     },
     "/travelohi.auth.AuthService/ResetPassword": {
       "post": {
-        "summary": "Buat Reset Password",
+        "summary": "Password reset (requires verified OTP + correct security answer)",
         "operationId": "AuthService_ResetPassword",
         "responses": {
           "200": {
@@ -459,8 +459,7 @@
           "type": "string",
           "format": "int64"
         }
-      },
-      "title": "All about Admin"
+      }
     },
     "authBanUserRequest": {
       "type": "object",
@@ -535,7 +534,8 @@
           "type": "string"
         },
         "recaptchaToken": {
-          "type": "string"
+          "type": "string",
+          "title": "optional in MVP"
         }
       }
     },
@@ -556,11 +556,13 @@
         },
         "expiresAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds (access token)"
         },
         "refreshExpiresAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds (refresh token)"
         }
       }
     },
@@ -571,10 +573,12 @@
           "type": "string"
         },
         "code": {
-          "type": "string"
+          "type": "string",
+          "title": "6-digit OTP from the login email"
         },
         "recaptchaToken": {
-          "type": "string"
+          "type": "string",
+          "title": "verified the same way as password Login"
         }
       }
     },
@@ -610,7 +614,7 @@
         "OTP_PURPOSE_LOGIN"
       ],
       "default": "OTP_PURPOSE_UNSPECIFIED",
-      "title": "All about OTP"
+      "description": " - OTP_PURPOSE_LOGIN: OTP_PURPOSE_LOGIN — single-use code issued for passwordless login.\nRequestOTP with this purpose mails a 6-digit code; LoginWithOTP\nverifies the code and issues a normal access+refresh token pair."
     },
     "authPingResponse": {
       "type": "object",
@@ -644,10 +648,12 @@
           "type": "string"
         },
         "dob": {
-          "type": "string"
+          "type": "string",
+          "title": "YYYY-MM-DD"
         },
         "gender": {
-          "type": "string"
+          "type": "string",
+          "title": "\"male\" | \"female\""
         },
         "subscribeNewsletter": {
           "type": "boolean"
@@ -660,10 +666,12 @@
           "type": "string"
         },
         "recaptchaToken": {
-          "type": "string"
+          "type": "string",
+          "title": "optional in MVP"
         },
         "avatarDataUrl": {
-          "type": "string"
+          "type": "string",
+          "title": "optional inline avatar uploaded at registration"
         }
       }
     },
@@ -697,7 +705,8 @@
         },
         "expiresAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds; clients may poll the email"
         }
       }
     },
@@ -708,16 +717,17 @@
           "type": "string"
         },
         "resetToken": {
-          "type": "string"
+          "type": "string",
+          "title": "returned by VerifyOTP"
         },
         "securityAnswer": {
-          "type": "string"
+          "type": "string",
+          "title": "must match the stored bcrypt hash"
         },
         "newPassword": {
           "type": "string"
         }
-      },
-      "title": "All about Password Reset"
+      }
     },
     "authResetPasswordResponse": {
       "type": "object",
@@ -737,8 +747,7 @@
         "text": {
           "type": "string"
         }
-      },
-      "title": "All about Security Questions"
+      }
     },
     "authSetRoleRequest": {
       "type": "object",
@@ -783,7 +792,8 @@
           "type": "string"
         },
         "reason": {
-          "type": "string"
+          "type": "string",
+          "title": "when invalid"
         }
       }
     },
@@ -808,7 +818,8 @@
           "type": "boolean"
         },
         "resetToken": {
-          "type": "string"
+          "type": "string",
+          "title": "short-lived token consumed by ResetPassword"
         }
       }
     },

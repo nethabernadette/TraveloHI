@@ -7,7 +7,7 @@
 package game
 
 import (
-	common "github.com/travelohi/backend/services/game/internal/pb/common"
+	common "github.com/travelohi/services/game/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -118,10 +118,11 @@ func (x *PingResponse) GetMessage() string {
 	return ""
 }
 
+// Player inputs are kept tiny — server reconciles, client predicts.
 type PlayerInput struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	MoveX         int32                  `protobuf:"varint,1,opt,name=move_x,json=moveX,proto3" json:"move_x,omitempty"`
-	MoveY         int32                  `protobuf:"varint,2,opt,name=move_y,json=moveY,proto3" json:"move_y,omitempty"`
+	MoveX         int32                  `protobuf:"varint,1,opt,name=move_x,json=moveX,proto3" json:"move_x,omitempty"` // -1, 0, 1
+	MoveY         int32                  `protobuf:"varint,2,opt,name=move_y,json=moveY,proto3" json:"move_y,omitempty"` // -1, 0, 1
 	Attack        bool                   `protobuf:"varint,3,opt,name=attack,proto3" json:"attack,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -251,7 +252,7 @@ type PlayerState struct {
 	X             float32                `protobuf:"fixed32,3,opt,name=x,proto3" json:"x,omitempty"`
 	Y             float32                `protobuf:"fixed32,4,opt,name=y,proto3" json:"y,omitempty"`
 	Hp            int32                  `protobuf:"varint,5,opt,name=hp,proto3" json:"hp,omitempty"`
-	Facing        int32                  `protobuf:"varint,6,opt,name=facing,proto3" json:"facing,omitempty"`
+	Facing        int32                  `protobuf:"varint,6,opt,name=facing,proto3" json:"facing,omitempty"` // -1 left, +1 right
 	Attacking     bool                   `protobuf:"varint,7,opt,name=attacking,proto3" json:"attacking,omitempty"`
 	LastInputMs   int64                  `protobuf:"varint,8,opt,name=last_input_ms,json=lastInputMs,proto3" json:"last_input_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -352,8 +353,8 @@ type GameState struct {
 	RemainingMs   int64                  `protobuf:"varint,4,opt,name=remaining_ms,json=remainingMs,proto3" json:"remaining_ms,omitempty"`
 	You           *PlayerState           `protobuf:"bytes,5,opt,name=you,proto3" json:"you,omitempty"`
 	Opponent      *PlayerState           `protobuf:"bytes,6,opt,name=opponent,proto3" json:"opponent,omitempty"`
-	WinnerUserId  string                 `protobuf:"bytes,7,opt,name=winner_user_id,json=winnerUserId,proto3" json:"winner_user_id,omitempty"`
-	PrizeAmount   int64                  `protobuf:"varint,8,opt,name=prize_amount,json=prizeAmount,proto3" json:"prize_amount,omitempty"`
+	WinnerUserId  string                 `protobuf:"bytes,7,opt,name=winner_user_id,json=winnerUserId,proto3" json:"winner_user_id,omitempty"` // set when phase=FINISHED
+	PrizeAmount   int64                  `protobuf:"varint,8,opt,name=prize_amount,json=prizeAmount,proto3" json:"prize_amount,omitempty"`     // minor units credited to the winner
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -619,7 +620,7 @@ const file_game_proto_rawDesc = "" +
 	"\vGameService\x12=\n" +
 	"\x04Ping\x12\x17.travelohi.common.Empty\x1a\x1c.travelohi.game.PingResponse\x12H\n" +
 	"\bJoinRoom\x12\x1b.travelohi.game.ClientFrame\x1a\x1b.travelohi.game.ServerFrame(\x010\x01\x12F\n" +
-	"\fGetRateLimit\x12\x17.travelohi.common.Empty\x1a\x1d.travelohi.game.RateLimitInfoB)Z'github.com/travelohi/backend/proto/gameb\x06proto3"
+	"\fGetRateLimit\x12\x17.travelohi.common.Empty\x1a\x1d.travelohi.game.RateLimitInfoB!Z\x1fgithub.com/travelohi/proto/gameb\x06proto3"
 
 var (
 	file_game_proto_rawDescOnce sync.Once

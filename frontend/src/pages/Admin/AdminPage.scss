@@ -14,6 +14,7 @@
     padding: var(--sp-6);
   }
 
+  // ---- Sidebar ------------------------------------------------------------
 
   &__sidebar {
     background: var(--c-bg-surface);
@@ -80,6 +81,7 @@
     }
   }
 
+  // ---- Main column --------------------------------------------------------
 
   &__main {
     min-width: 0;
@@ -100,6 +102,8 @@
     min-width: 0;
   }
 
+  // ---- Shared toolbar / counters / loading -------------------------------
+
   &__toolbar {
     display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-4); flex-wrap: wrap;
     input {
@@ -111,6 +115,7 @@
   &__count { font-size: var(--fs-sm); color: var(--c-text-muted); flex-shrink: 0; }
   &__loading { text-align: center; padding: var(--sp-8); color: var(--c-text-muted); }
 
+  // ---- Tables -------------------------------------------------------------
 
   &__table {
     width: 100%; border-collapse: collapse; font-size: var(--fs-sm);
@@ -140,6 +145,7 @@
   &__action-badge { font-weight: 700; font-size: var(--fs-xs); }
   &__meta-code { font-size: 11px; color: var(--c-text-subtle); word-break: break-all; }
 
+  // ---- Forms --------------------------------------------------------------
 
   &__form-card {
     background: var(--c-bg-muted); border-radius: var(--r-md); padding: var(--sp-4); margin-bottom: var(--sp-4);
@@ -170,6 +176,8 @@
     }
   }
 
+  // Inline form errors — same shape as ProfilePage's __field-error so the
+  // pattern stays consistent across forms (danger color, small, tight).
   &__field-error {
     display: block;
     margin-top: 4px;
@@ -178,6 +186,7 @@
     line-height: 1.3;
   }
 
+  // "(you)" tag next to the signed-in admin in the users table.
   &__you-tag {
     font-size: var(--fs-xs);
     color: var(--c-text-subtle);
@@ -190,6 +199,8 @@
     cursor: help;
   }
 
+  // Facility multi-select grid — checkbox chips. The native checkbox is
+  // visually hidden behind the label; clicking the label toggles it.
   &__facility-grid {
     display: flex;
     flex-wrap: wrap;
@@ -214,6 +225,7 @@
       border-color: var(--c-brand-400);
     }
     input[type="checkbox"] {
+      // Hide the native control but keep it focusable for keyboard nav.
       position: absolute;
       opacity: 0;
       pointer-events: none;
@@ -227,6 +239,7 @@
     }
   }
 
+  // Compact buttons used in promo rows (Edit / Save / Cancel).
   &__inline-input {
     height: 32px;
     padding: 0 8px;

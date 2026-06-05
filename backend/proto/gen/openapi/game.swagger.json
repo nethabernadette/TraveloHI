@@ -138,11 +138,13 @@
           "$ref": "#/definitions/gamePlayerState"
         },
         "winnerUserId": {
-          "type": "string"
+          "type": "string",
+          "title": "set when phase=FINISHED"
         },
         "prizeAmount": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units credited to the winner"
         }
       }
     },
@@ -169,16 +171,19 @@
       "properties": {
         "moveX": {
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "title": "-1, 0, 1"
         },
         "moveY": {
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "title": "-1, 0, 1"
         },
         "attack": {
           "type": "boolean"
         }
-      }
+      },
+      "description": "Player inputs are kept tiny — server reconciles, client predicts."
     },
     "gamePlayerState": {
       "type": "object",
@@ -203,7 +208,8 @@
         },
         "facing": {
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "title": "-1 left, +1 right"
         },
         "attacking": {
           "type": "boolean"

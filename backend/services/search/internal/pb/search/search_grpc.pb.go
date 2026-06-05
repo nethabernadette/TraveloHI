@@ -8,7 +8,7 @@ package search
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/search/internal/pb/common"
+	common "github.com/travelohi/services/search/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -30,6 +30,11 @@ const (
 // SearchServiceClient is the client API for SearchService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// SearchService federates the catalog services (flight + hotel) behind a
+// single browsing surface. Federation is server-side so the client doesn't
+// need to know which services exist — important for the upcoming search bar
+// + popover in the navbar.
 type SearchServiceClient interface {
 	Ping(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*PingResponse, error)
 	Search(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*SearchResponse, error)
@@ -99,6 +104,11 @@ func (c *searchServiceClient) GetUserHistory(ctx context.Context, in *GetUserHis
 // SearchServiceServer is the server API for SearchService service.
 // All implementations must embed UnimplementedSearchServiceServer
 // for forward compatibility.
+//
+// SearchService federates the catalog services (flight + hotel) behind a
+// single browsing surface. Federation is server-side so the client doesn't
+// need to know which services exist — important for the upcoming search bar
+// + popover in the navbar.
 type SearchServiceServer interface {
 	Ping(context.Context, *common.Empty) (*PingResponse, error)
 	Search(context.Context, *SearchRequest) (*SearchResponse, error)

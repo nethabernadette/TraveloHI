@@ -7,7 +7,7 @@
 package user
 
 import (
-	common "github.com/travelohi/backend/services/chat/internal/pb/common"
+	common "github.com/travelohi/services/chat/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -66,102 +66,6 @@ func (x *PingResponse) GetMessage() string {
 	return ""
 }
 
-type UploadAvatarRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Chunk         []byte                 `protobuf:"bytes,2,opt,name=chunk,proto3" json:"chunk,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UploadAvatarRequest) Reset() {
-	*x = UploadAvatarRequest{}
-	mi := &file_user_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UploadAvatarRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UploadAvatarRequest) ProtoMessage() {}
-
-func (x *UploadAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UploadAvatarRequest.ProtoReflect.Descriptor instead.
-func (*UploadAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *UploadAvatarRequest) GetChunk() []byte {
-	if x != nil {
-		return x.Chunk
-	}
-	return nil
-}
-
-type UploadAvatarResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AvatarUrl     string                 `protobuf:"bytes,1,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
-	SizeBytes     int64                  `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UploadAvatarResponse) Reset() {
-	*x = UploadAvatarResponse{}
-	mi := &file_user_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UploadAvatarResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UploadAvatarResponse) ProtoMessage() {}
-
-func (x *UploadAvatarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UploadAvatarResponse.ProtoReflect.Descriptor instead.
-func (*UploadAvatarResponse) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *UploadAvatarResponse) GetAvatarUrl() string {
-	if x != nil {
-		return x.AvatarUrl
-	}
-	return ""
-}
-
-func (x *UploadAvatarResponse) GetSizeBytes() int64 {
-	if x != nil {
-		return x.SizeBytes
-	}
-	return 0
-}
-
 type Profile struct {
 	state                  protoimpl.MessageState `protogen:"open.v1"`
 	UserId                 string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -172,16 +76,16 @@ type Profile struct {
 	Gender                 string                 `protobuf:"bytes,6,opt,name=gender,proto3" json:"gender,omitempty"`
 	Phone                  string                 `protobuf:"bytes,7,opt,name=phone,proto3" json:"phone,omitempty"`
 	Address                string                 `protobuf:"bytes,8,opt,name=address,proto3" json:"address,omitempty"`
-	AvatarData             []byte                 `protobuf:"bytes,9,opt,name=avatar_data,json=avatarData,proto3" json:"avatar_data,omitempty"`
-	AvatarContentType      string                 `protobuf:"bytes,10,opt,name=avatar_content_type,json=avatarContentType,proto3" json:"avatar_content_type,omitempty"`
-	SubscribedToNewsletter bool                   `protobuf:"varint,11,opt,name=subscribed_to_newsletter,json=subscribedToNewsletter,proto3" json:"subscribed_to_newsletter,omitempty"`
+	AvatarData             []byte                 `protobuf:"bytes,11,opt,name=avatar_data,json=avatarData,proto3" json:"avatar_data,omitempty"`
+	AvatarContentType      string                 `protobuf:"bytes,12,opt,name=avatar_content_type,json=avatarContentType,proto3" json:"avatar_content_type,omitempty"` // e.g. "image/png" — empty when no avatar
+	SubscribedToNewsletter bool                   `protobuf:"varint,10,opt,name=subscribed_to_newsletter,json=subscribedToNewsletter,proto3" json:"subscribed_to_newsletter,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
 
 func (x *Profile) Reset() {
 	*x = Profile{}
-	mi := &file_user_proto_msgTypes[3]
+	mi := &file_user_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -193,7 +97,7 @@ func (x *Profile) String() string {
 func (*Profile) ProtoMessage() {}
 
 func (x *Profile) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[3]
+	mi := &file_user_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -206,7 +110,7 @@ func (x *Profile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Profile.ProtoReflect.Descriptor instead.
 func (*Profile) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{3}
+	return file_user_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Profile) GetUserId() string {
@@ -295,14 +199,17 @@ type CreateProfileRequest struct {
 	Dob                    string                 `protobuf:"bytes,5,opt,name=dob,proto3" json:"dob,omitempty"`
 	Gender                 string                 `protobuf:"bytes,6,opt,name=gender,proto3" json:"gender,omitempty"`
 	SubscribedToNewsletter bool                   `protobuf:"varint,7,opt,name=subscribed_to_newsletter,json=subscribedToNewsletter,proto3" json:"subscribed_to_newsletter,omitempty"`
-	AvatarDataUrl          string                 `protobuf:"bytes,8,opt,name=avatar_data_url,json=avatarDataUrl,proto3" json:"avatar_data_url,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Optional inline avatar uploaded at registration time. When set, the bytes
+	// are decoded and stored in the profile row's `avatar_data` bytea column.
+	// Format: "data:image/png;base64,iVBORw0KGgo…". Empty → no avatar yet.
+	AvatarDataUrl string `protobuf:"bytes,8,opt,name=avatar_data_url,json=avatarDataUrl,proto3" json:"avatar_data_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateProfileRequest) Reset() {
 	*x = CreateProfileRequest{}
-	mi := &file_user_proto_msgTypes[4]
+	mi := &file_user_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -314,7 +221,7 @@ func (x *CreateProfileRequest) String() string {
 func (*CreateProfileRequest) ProtoMessage() {}
 
 func (x *CreateProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[4]
+	mi := &file_user_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -327,7 +234,7 @@ func (x *CreateProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProfileRequest.ProtoReflect.Descriptor instead.
 func (*CreateProfileRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{4}
+	return file_user_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CreateProfileRequest) GetUserId() string {
@@ -388,14 +295,14 @@ func (x *CreateProfileRequest) GetAvatarDataUrl() string {
 
 type GetProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // ignored when called through AuthInterceptor; sourced from JWT
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetProfileRequest) Reset() {
 	*x = GetProfileRequest{}
-	mi := &file_user_proto_msgTypes[5]
+	mi := &file_user_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -407,7 +314,7 @@ func (x *GetProfileRequest) String() string {
 func (*GetProfileRequest) ProtoMessage() {}
 
 func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[5]
+	mi := &file_user_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -420,7 +327,7 @@ func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetProfileRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{5}
+	return file_user_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetProfileRequest) GetUserId() string {
@@ -431,20 +338,23 @@ func (x *GetProfileRequest) GetUserId() string {
 }
 
 type UpdateProfileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	FirstName     string                 `protobuf:"bytes,2,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
-	LastName      string                 `protobuf:"bytes,3,opt,name=last_name,json=lastName,proto3" json:"last_name,omitempty"`
-	Phone         string                 `protobuf:"bytes,4,opt,name=phone,proto3" json:"phone,omitempty"`
-	Address       string                 `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
-	AvatarDataUrl string                 `protobuf:"bytes,6,opt,name=avatar_data_url,json=avatarDataUrl,proto3" json:"avatar_data_url,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	UserId    string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // ignored when called through AuthInterceptor; sourced from JWT
+	FirstName string                 `protobuf:"bytes,2,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
+	LastName  string                 `protobuf:"bytes,3,opt,name=last_name,json=lastName,proto3" json:"last_name,omitempty"`
+	Phone     string                 `protobuf:"bytes,4,opt,name=phone,proto3" json:"phone,omitempty"`
+	Address   string                 `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
+	// Optional inline avatar upload (data:image/...;base64,…). When set, the
+	// server decodes the bytes and stores them in the profile's `avatar_data`
+	// column. Empty → avatar untouched.
+	AvatarDataUrl string `protobuf:"bytes,7,opt,name=avatar_data_url,json=avatarDataUrl,proto3" json:"avatar_data_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateProfileRequest) Reset() {
 	*x = UpdateProfileRequest{}
-	mi := &file_user_proto_msgTypes[6]
+	mi := &file_user_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -456,7 +366,7 @@ func (x *UpdateProfileRequest) String() string {
 func (*UpdateProfileRequest) ProtoMessage() {}
 
 func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[6]
+	mi := &file_user_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -469,7 +379,7 @@ func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProfileRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{6}
+	return file_user_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UpdateProfileRequest) GetUserId() string {
@@ -516,7 +426,7 @@ func (x *UpdateProfileRequest) GetAvatarDataUrl() string {
 
 type SetNewsletterRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // ignored when called through AuthInterceptor; sourced from JWT
 	Subscribed    bool                   `protobuf:"varint,2,opt,name=subscribed,proto3" json:"subscribed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -524,7 +434,7 @@ type SetNewsletterRequest struct {
 
 func (x *SetNewsletterRequest) Reset() {
 	*x = SetNewsletterRequest{}
-	mi := &file_user_proto_msgTypes[7]
+	mi := &file_user_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -536,7 +446,7 @@ func (x *SetNewsletterRequest) String() string {
 func (*SetNewsletterRequest) ProtoMessage() {}
 
 func (x *SetNewsletterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[7]
+	mi := &file_user_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -549,7 +459,7 @@ func (x *SetNewsletterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetNewsletterRequest.ProtoReflect.Descriptor instead.
 func (*SetNewsletterRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{7}
+	return file_user_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SetNewsletterRequest) GetUserId() string {
@@ -568,22 +478,22 @@ func (x *SetNewsletterRequest) GetSubscribed() bool {
 
 type PaymentMethod struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // server-issued uuid
 	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Brand         string                 `protobuf:"bytes,3,opt,name=brand,proto3" json:"brand,omitempty"`
+	Brand         string                 `protobuf:"bytes,3,opt,name=brand,proto3" json:"brand,omitempty"` // "VISA" | "MASTERCARD" | "AMEX" | ...
 	Last4         string                 `protobuf:"bytes,4,opt,name=last4,proto3" json:"last4,omitempty"`
 	HolderName    string                 `protobuf:"bytes,5,opt,name=holder_name,json=holderName,proto3" json:"holder_name,omitempty"`
 	ExpMonth      int32                  `protobuf:"varint,6,opt,name=exp_month,json=expMonth,proto3" json:"exp_month,omitempty"`
 	ExpYear       int32                  `protobuf:"varint,7,opt,name=exp_year,json=expYear,proto3" json:"exp_year,omitempty"`
-	PspToken      string                 `protobuf:"bytes,8,opt,name=psp_token,json=pspToken,proto3" json:"psp_token,omitempty"`
-	CreatedAt     int64                  `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	PspToken      string                 `protobuf:"bytes,8,opt,name=psp_token,json=pspToken,proto3" json:"psp_token,omitempty"`     // opaque token from PSP (mock locally)
+	CreatedAt     int64                  `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // unix seconds
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PaymentMethod) Reset() {
 	*x = PaymentMethod{}
-	mi := &file_user_proto_msgTypes[8]
+	mi := &file_user_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -595,7 +505,7 @@ func (x *PaymentMethod) String() string {
 func (*PaymentMethod) ProtoMessage() {}
 
 func (x *PaymentMethod) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[8]
+	mi := &file_user_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -608,7 +518,7 @@ func (x *PaymentMethod) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentMethod.ProtoReflect.Descriptor instead.
 func (*PaymentMethod) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{8}
+	return file_user_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PaymentMethod) GetId() string {
@@ -676,14 +586,14 @@ func (x *PaymentMethod) GetCreatedAt() int64 {
 
 type ListPaymentMethodsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // ignored when called through AuthInterceptor; sourced from JWT
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListPaymentMethodsRequest) Reset() {
 	*x = ListPaymentMethodsRequest{}
-	mi := &file_user_proto_msgTypes[9]
+	mi := &file_user_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +605,7 @@ func (x *ListPaymentMethodsRequest) String() string {
 func (*ListPaymentMethodsRequest) ProtoMessage() {}
 
 func (x *ListPaymentMethodsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[9]
+	mi := &file_user_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +618,7 @@ func (x *ListPaymentMethodsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPaymentMethodsRequest.ProtoReflect.Descriptor instead.
 func (*ListPaymentMethodsRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{9}
+	return file_user_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListPaymentMethodsRequest) GetUserId() string {
@@ -727,7 +637,7 @@ type ListPaymentMethodsResponse struct {
 
 func (x *ListPaymentMethodsResponse) Reset() {
 	*x = ListPaymentMethodsResponse{}
-	mi := &file_user_proto_msgTypes[10]
+	mi := &file_user_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -739,7 +649,7 @@ func (x *ListPaymentMethodsResponse) String() string {
 func (*ListPaymentMethodsResponse) ProtoMessage() {}
 
 func (x *ListPaymentMethodsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[10]
+	mi := &file_user_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -752,7 +662,7 @@ func (x *ListPaymentMethodsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPaymentMethodsResponse.ProtoReflect.Descriptor instead.
 func (*ListPaymentMethodsResponse) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{10}
+	return file_user_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListPaymentMethodsResponse) GetMethods() []*PaymentMethod {
@@ -764,19 +674,19 @@ func (x *ListPaymentMethodsResponse) GetMethods() []*PaymentMethod {
 
 type AddPaymentMethodRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	CardNumber    string                 `protobuf:"bytes,2,opt,name=card_number,json=cardNumber,proto3" json:"card_number,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`             // ignored when called through AuthInterceptor; sourced from JWT
+	CardNumber    string                 `protobuf:"bytes,2,opt,name=card_number,json=cardNumber,proto3" json:"card_number,omitempty"` // PAN — used only to tokenize + extract brand/last4, never persisted
 	HolderName    string                 `protobuf:"bytes,3,opt,name=holder_name,json=holderName,proto3" json:"holder_name,omitempty"`
 	ExpMonth      int32                  `protobuf:"varint,4,opt,name=exp_month,json=expMonth,proto3" json:"exp_month,omitempty"`
 	ExpYear       int32                  `protobuf:"varint,5,opt,name=exp_year,json=expYear,proto3" json:"exp_year,omitempty"`
-	Cvv           string                 `protobuf:"bytes,6,opt,name=cvv,proto3" json:"cvv,omitempty"`
+	Cvv           string                 `protobuf:"bytes,6,opt,name=cvv,proto3" json:"cvv,omitempty"` // used by the PSP, never persisted by us
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AddPaymentMethodRequest) Reset() {
 	*x = AddPaymentMethodRequest{}
-	mi := &file_user_proto_msgTypes[11]
+	mi := &file_user_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -788,7 +698,7 @@ func (x *AddPaymentMethodRequest) String() string {
 func (*AddPaymentMethodRequest) ProtoMessage() {}
 
 func (x *AddPaymentMethodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[11]
+	mi := &file_user_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -801,7 +711,7 @@ func (x *AddPaymentMethodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddPaymentMethodRequest.ProtoReflect.Descriptor instead.
 func (*AddPaymentMethodRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{11}
+	return file_user_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AddPaymentMethodRequest) GetUserId() string {
@@ -848,7 +758,7 @@ func (x *AddPaymentMethodRequest) GetCvv() string {
 
 type RemovePaymentMethodRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // ignored when called through AuthInterceptor; sourced from JWT
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -856,7 +766,7 @@ type RemovePaymentMethodRequest struct {
 
 func (x *RemovePaymentMethodRequest) Reset() {
 	*x = RemovePaymentMethodRequest{}
-	mi := &file_user_proto_msgTypes[12]
+	mi := &file_user_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -868,7 +778,7 @@ func (x *RemovePaymentMethodRequest) String() string {
 func (*RemovePaymentMethodRequest) ProtoMessage() {}
 
 func (x *RemovePaymentMethodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[12]
+	mi := &file_user_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -881,7 +791,7 @@ func (x *RemovePaymentMethodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePaymentMethodRequest.ProtoReflect.Descriptor instead.
 func (*RemovePaymentMethodRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{12}
+	return file_user_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RemovePaymentMethodRequest) GetUserId() string {
@@ -904,7 +814,7 @@ type BankAccount struct {
 	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	BankName      string                 `protobuf:"bytes,3,opt,name=bank_name,json=bankName,proto3" json:"bank_name,omitempty"`
 	HolderName    string                 `protobuf:"bytes,4,opt,name=holder_name,json=holderName,proto3" json:"holder_name,omitempty"`
-	AccountLast4  string                 `protobuf:"bytes,5,opt,name=account_last4,json=accountLast4,proto3" json:"account_last4,omitempty"`
+	AccountLast4  string                 `protobuf:"bytes,5,opt,name=account_last4,json=accountLast4,proto3" json:"account_last4,omitempty"` // masked
 	CreatedAt     int64                  `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -912,7 +822,7 @@ type BankAccount struct {
 
 func (x *BankAccount) Reset() {
 	*x = BankAccount{}
-	mi := &file_user_proto_msgTypes[13]
+	mi := &file_user_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -924,7 +834,7 @@ func (x *BankAccount) String() string {
 func (*BankAccount) ProtoMessage() {}
 
 func (x *BankAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[13]
+	mi := &file_user_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -937,7 +847,7 @@ func (x *BankAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BankAccount.ProtoReflect.Descriptor instead.
 func (*BankAccount) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{13}
+	return file_user_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *BankAccount) GetId() string {
@@ -991,7 +901,7 @@ type ListBankAccountsRequest struct {
 
 func (x *ListBankAccountsRequest) Reset() {
 	*x = ListBankAccountsRequest{}
-	mi := &file_user_proto_msgTypes[14]
+	mi := &file_user_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1003,7 +913,7 @@ func (x *ListBankAccountsRequest) String() string {
 func (*ListBankAccountsRequest) ProtoMessage() {}
 
 func (x *ListBankAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[14]
+	mi := &file_user_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1016,7 +926,7 @@ func (x *ListBankAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBankAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListBankAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{14}
+	return file_user_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListBankAccountsRequest) GetUserId() string {
@@ -1035,7 +945,7 @@ type ListBankAccountsResponse struct {
 
 func (x *ListBankAccountsResponse) Reset() {
 	*x = ListBankAccountsResponse{}
-	mi := &file_user_proto_msgTypes[15]
+	mi := &file_user_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1047,7 +957,7 @@ func (x *ListBankAccountsResponse) String() string {
 func (*ListBankAccountsResponse) ProtoMessage() {}
 
 func (x *ListBankAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[15]
+	mi := &file_user_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1060,7 +970,7 @@ func (x *ListBankAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBankAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListBankAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{15}
+	return file_user_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListBankAccountsResponse) GetAccounts() []*BankAccount {
@@ -1073,8 +983,8 @@ func (x *ListBankAccountsResponse) GetAccounts() []*BankAccount {
 type AddBankAccountRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	BankName      string                 `protobuf:"bytes,2,opt,name=bank_name,json=bankName,proto3" json:"bank_name,omitempty"`
-	AccountNumber string                 `protobuf:"bytes,3,opt,name=account_number,json=accountNumber,proto3" json:"account_number,omitempty"`
+	BankName      string                 `protobuf:"bytes,2,opt,name=bank_name,json=bankName,proto3" json:"bank_name,omitempty"`                // "BCA", "Mandiri", "DBS", etc.
+	AccountNumber string                 `protobuf:"bytes,3,opt,name=account_number,json=accountNumber,proto3" json:"account_number,omitempty"` // full account number — masked server-side
 	HolderName    string                 `protobuf:"bytes,4,opt,name=holder_name,json=holderName,proto3" json:"holder_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1082,7 +992,7 @@ type AddBankAccountRequest struct {
 
 func (x *AddBankAccountRequest) Reset() {
 	*x = AddBankAccountRequest{}
-	mi := &file_user_proto_msgTypes[16]
+	mi := &file_user_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1094,7 +1004,7 @@ func (x *AddBankAccountRequest) String() string {
 func (*AddBankAccountRequest) ProtoMessage() {}
 
 func (x *AddBankAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[16]
+	mi := &file_user_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1107,7 +1017,7 @@ func (x *AddBankAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddBankAccountRequest.ProtoReflect.Descriptor instead.
 func (*AddBankAccountRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{16}
+	return file_user_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AddBankAccountRequest) GetUserId() string {
@@ -1148,7 +1058,7 @@ type RemoveBankAccountRequest struct {
 
 func (x *RemoveBankAccountRequest) Reset() {
 	*x = RemoveBankAccountRequest{}
-	mi := &file_user_proto_msgTypes[17]
+	mi := &file_user_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1160,7 +1070,7 @@ func (x *RemoveBankAccountRequest) String() string {
 func (*RemoveBankAccountRequest) ProtoMessage() {}
 
 func (x *RemoveBankAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[17]
+	mi := &file_user_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1173,7 +1083,7 @@ func (x *RemoveBankAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBankAccountRequest.ProtoReflect.Descriptor instead.
 func (*RemoveBankAccountRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{17}
+	return file_user_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RemoveBankAccountRequest) GetUserId() string {
@@ -1191,20 +1101,21 @@ func (x *RemoveBankAccountRequest) GetId() string {
 }
 
 type UserInfo struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	UserId            string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Email             string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	FirstName         string                 `protobuf:"bytes,3,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
-	LastName          string                 `protobuf:"bytes,4,opt,name=last_name,json=lastName,proto3" json:"last_name,omitempty"`
-	AvatarData        []byte                 `protobuf:"bytes,5,opt,name=avatar_data,json=avatarData,proto3" json:"avatar_data,omitempty"`
-	AvatarContentType string                 `protobuf:"bytes,6,opt,name=avatar_content_type,json=avatarContentType,proto3" json:"avatar_content_type,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	UserId    string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Email     string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	FirstName string                 `protobuf:"bytes,3,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
+	LastName  string                 `protobuf:"bytes,4,opt,name=last_name,json=lastName,proto3" json:"last_name,omitempty"`
+	// Avatar as raw bytes + content type; consumer rebuilds `data:` URL.
+	AvatarData        []byte `protobuf:"bytes,5,opt,name=avatar_data,json=avatarData,proto3" json:"avatar_data,omitempty"`
+	AvatarContentType string `protobuf:"bytes,6,opt,name=avatar_content_type,json=avatarContentType,proto3" json:"avatar_content_type,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *UserInfo) Reset() {
 	*x = UserInfo{}
-	mi := &file_user_proto_msgTypes[18]
+	mi := &file_user_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1216,7 +1127,7 @@ func (x *UserInfo) String() string {
 func (*UserInfo) ProtoMessage() {}
 
 func (x *UserInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[18]
+	mi := &file_user_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1229,7 +1140,7 @@ func (x *UserInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserInfo.ProtoReflect.Descriptor instead.
 func (*UserInfo) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{18}
+	return file_user_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UserInfo) GetUserId() string {
@@ -1283,7 +1194,7 @@ type LookupUsersRequest struct {
 
 func (x *LookupUsersRequest) Reset() {
 	*x = LookupUsersRequest{}
-	mi := &file_user_proto_msgTypes[19]
+	mi := &file_user_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1206,7 @@ func (x *LookupUsersRequest) String() string {
 func (*LookupUsersRequest) ProtoMessage() {}
 
 func (x *LookupUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[19]
+	mi := &file_user_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1219,7 @@ func (x *LookupUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupUsersRequest.ProtoReflect.Descriptor instead.
 func (*LookupUsersRequest) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{19}
+	return file_user_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *LookupUsersRequest) GetUserIds() []string {
@@ -1327,7 +1238,7 @@ type LookupUsersResponse struct {
 
 func (x *LookupUsersResponse) Reset() {
 	*x = LookupUsersResponse{}
-	mi := &file_user_proto_msgTypes[20]
+	mi := &file_user_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1250,7 @@ func (x *LookupUsersResponse) String() string {
 func (*LookupUsersResponse) ProtoMessage() {}
 
 func (x *LookupUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_proto_msgTypes[20]
+	mi := &file_user_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1263,7 @@ func (x *LookupUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupUsersResponse.ProtoReflect.Descriptor instead.
 func (*LookupUsersResponse) Descriptor() ([]byte, []int) {
-	return file_user_proto_rawDescGZIP(), []int{20}
+	return file_user_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LookupUsersResponse) GetUsers() []*UserInfo {
@@ -1369,14 +1280,7 @@ const file_user_proto_rawDesc = "" +
 	"\n" +
 	"user.proto\x12\x0etravelohi.user\x1a\fcommon.proto\"(\n" +
 	"\fPingResponse\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage\"+\n" +
-	"\x13UploadAvatarRequest\x12\x14\n" +
-	"\x05chunk\x18\x02 \x01(\fR\x05chunk\"T\n" +
-	"\x14UploadAvatarResponse\x12\x1d\n" +
-	"\n" +
-	"avatar_url\x18\x01 \x01(\tR\tavatarUrl\x12\x1d\n" +
-	"\n" +
-	"size_bytes\x18\x02 \x01(\x03R\tsizeBytes\"\xd9\x02\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\"\xeb\x02\n" +
 	"\aProfile\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1d\n" +
@@ -1387,11 +1291,13 @@ const file_user_proto_rawDesc = "" +
 	"\x06gender\x18\x06 \x01(\tR\x06gender\x12\x14\n" +
 	"\x05phone\x18\a \x01(\tR\x05phone\x12\x18\n" +
 	"\aaddress\x18\b \x01(\tR\aaddress\x12\x1f\n" +
-	"\vavatar_data\x18\t \x01(\fR\n" +
+	"\vavatar_data\x18\v \x01(\fR\n" +
 	"avatarData\x12.\n" +
-	"\x13avatar_content_type\x18\n" +
-	" \x01(\tR\x11avatarContentType\x128\n" +
-	"\x18subscribed_to_newsletter\x18\v \x01(\bR\x16subscribedToNewsletter\"\x8d\x02\n" +
+	"\x13avatar_content_type\x18\f \x01(\tR\x11avatarContentType\x128\n" +
+	"\x18subscribed_to_newsletter\x18\n" +
+	" \x01(\bR\x16subscribedToNewsletterJ\x04\b\t\x10\n" +
+	"R\n" +
+	"avatar_url\"\x8d\x02\n" +
 	"\x14CreateProfileRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1d\n" +
@@ -1403,7 +1309,7 @@ const file_user_proto_rawDesc = "" +
 	"\x18subscribed_to_newsletter\x18\a \x01(\bR\x16subscribedToNewsletter\x12&\n" +
 	"\x0favatar_data_url\x18\b \x01(\tR\ravatarDataUrl\",\n" +
 	"\x11GetProfileRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\"\xc3\x01\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"\xd5\x01\n" +
 	"\x14UpdateProfileRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
 	"\n" +
@@ -1411,7 +1317,8 @@ const file_user_proto_rawDesc = "" +
 	"\tlast_name\x18\x03 \x01(\tR\blastName\x12\x14\n" +
 	"\x05phone\x18\x04 \x01(\tR\x05phone\x12\x18\n" +
 	"\aaddress\x18\x05 \x01(\tR\aaddress\x12&\n" +
-	"\x0favatar_data_url\x18\x06 \x01(\tR\ravatarDataUrl\"O\n" +
+	"\x0favatar_data_url\x18\a \x01(\tR\ravatarDataUrlJ\x04\b\x06\x10\aR\n" +
+	"avatar_url\"O\n" +
 	"\x14SetNewsletterRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1e\n" +
 	"\n" +
@@ -1479,7 +1386,7 @@ const file_user_proto_rawDesc = "" +
 	"\x12LookupUsersRequest\x12\x19\n" +
 	"\buser_ids\x18\x01 \x03(\tR\auserIds\"E\n" +
 	"\x13LookupUsersResponse\x12.\n" +
-	"\x05users\x18\x01 \x03(\v2\x18.travelohi.user.UserInfoR\x05users2\xa4\b\n" +
+	"\x05users\x18\x01 \x03(\v2\x18.travelohi.user.UserInfoR\x05users2\x82\t\n" +
 	"\vUserService\x12=\n" +
 	"\x04Ping\x12\x17.travelohi.common.Empty\x1a\x1c.travelohi.user.PingResponse\x12N\n" +
 	"\rCreateProfile\x12$.travelohi.user.CreateProfileRequest\x1a\x17.travelohi.user.Profile\x12H\n" +
@@ -1493,7 +1400,8 @@ const file_user_proto_rawDesc = "" +
 	"\x10ListBankAccounts\x12'.travelohi.user.ListBankAccountsRequest\x1a(.travelohi.user.ListBankAccountsResponse\x12T\n" +
 	"\x0eAddBankAccount\x12%.travelohi.user.AddBankAccountRequest\x1a\x1b.travelohi.user.BankAccount\x12V\n" +
 	"\x11RemoveBankAccount\x12(.travelohi.user.RemoveBankAccountRequest\x1a\x17.travelohi.common.Empty\x12V\n" +
-	"\vLookupUsers\x12\".travelohi.user.LookupUsersRequest\x1a#.travelohi.user.LookupUsersResponseB)Z'github.com/travelohi/backend/proto/userb\x06proto3"
+	"\vLookupUsers\x12\".travelohi.user.LookupUsersRequest\x1a#.travelohi.user.LookupUsersResponse\x12\\\n" +
+	"\x11GetPublicProfiles\x12\".travelohi.user.LookupUsersRequest\x1a#.travelohi.user.LookupUsersResponseB!Z\x1fgithub.com/travelohi/proto/userb\x06proto3"
 
 var (
 	file_user_proto_rawDescOnce sync.Once
@@ -1507,61 +1415,61 @@ func file_user_proto_rawDescGZIP() []byte {
 	return file_user_proto_rawDescData
 }
 
-var file_user_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_user_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_user_proto_goTypes = []any{
 	(*PingResponse)(nil),               // 0: travelohi.user.PingResponse
-	(*UploadAvatarRequest)(nil),        // 1: travelohi.user.UploadAvatarRequest
-	(*UploadAvatarResponse)(nil),       // 2: travelohi.user.UploadAvatarResponse
-	(*Profile)(nil),                    // 3: travelohi.user.Profile
-	(*CreateProfileRequest)(nil),       // 4: travelohi.user.CreateProfileRequest
-	(*GetProfileRequest)(nil),          // 5: travelohi.user.GetProfileRequest
-	(*UpdateProfileRequest)(nil),       // 6: travelohi.user.UpdateProfileRequest
-	(*SetNewsletterRequest)(nil),       // 7: travelohi.user.SetNewsletterRequest
-	(*PaymentMethod)(nil),              // 8: travelohi.user.PaymentMethod
-	(*ListPaymentMethodsRequest)(nil),  // 9: travelohi.user.ListPaymentMethodsRequest
-	(*ListPaymentMethodsResponse)(nil), // 10: travelohi.user.ListPaymentMethodsResponse
-	(*AddPaymentMethodRequest)(nil),    // 11: travelohi.user.AddPaymentMethodRequest
-	(*RemovePaymentMethodRequest)(nil), // 12: travelohi.user.RemovePaymentMethodRequest
-	(*BankAccount)(nil),                // 13: travelohi.user.BankAccount
-	(*ListBankAccountsRequest)(nil),    // 14: travelohi.user.ListBankAccountsRequest
-	(*ListBankAccountsResponse)(nil),   // 15: travelohi.user.ListBankAccountsResponse
-	(*AddBankAccountRequest)(nil),      // 16: travelohi.user.AddBankAccountRequest
-	(*RemoveBankAccountRequest)(nil),   // 17: travelohi.user.RemoveBankAccountRequest
-	(*UserInfo)(nil),                   // 18: travelohi.user.UserInfo
-	(*LookupUsersRequest)(nil),         // 19: travelohi.user.LookupUsersRequest
-	(*LookupUsersResponse)(nil),        // 20: travelohi.user.LookupUsersResponse
-	(*common.Empty)(nil),               // 21: travelohi.common.Empty
+	(*Profile)(nil),                    // 1: travelohi.user.Profile
+	(*CreateProfileRequest)(nil),       // 2: travelohi.user.CreateProfileRequest
+	(*GetProfileRequest)(nil),          // 3: travelohi.user.GetProfileRequest
+	(*UpdateProfileRequest)(nil),       // 4: travelohi.user.UpdateProfileRequest
+	(*SetNewsletterRequest)(nil),       // 5: travelohi.user.SetNewsletterRequest
+	(*PaymentMethod)(nil),              // 6: travelohi.user.PaymentMethod
+	(*ListPaymentMethodsRequest)(nil),  // 7: travelohi.user.ListPaymentMethodsRequest
+	(*ListPaymentMethodsResponse)(nil), // 8: travelohi.user.ListPaymentMethodsResponse
+	(*AddPaymentMethodRequest)(nil),    // 9: travelohi.user.AddPaymentMethodRequest
+	(*RemovePaymentMethodRequest)(nil), // 10: travelohi.user.RemovePaymentMethodRequest
+	(*BankAccount)(nil),                // 11: travelohi.user.BankAccount
+	(*ListBankAccountsRequest)(nil),    // 12: travelohi.user.ListBankAccountsRequest
+	(*ListBankAccountsResponse)(nil),   // 13: travelohi.user.ListBankAccountsResponse
+	(*AddBankAccountRequest)(nil),      // 14: travelohi.user.AddBankAccountRequest
+	(*RemoveBankAccountRequest)(nil),   // 15: travelohi.user.RemoveBankAccountRequest
+	(*UserInfo)(nil),                   // 16: travelohi.user.UserInfo
+	(*LookupUsersRequest)(nil),         // 17: travelohi.user.LookupUsersRequest
+	(*LookupUsersResponse)(nil),        // 18: travelohi.user.LookupUsersResponse
+	(*common.Empty)(nil),               // 19: travelohi.common.Empty
 }
 var file_user_proto_depIdxs = []int32{
-	8,  // 0: travelohi.user.ListPaymentMethodsResponse.methods:type_name -> travelohi.user.PaymentMethod
-	13, // 1: travelohi.user.ListBankAccountsResponse.accounts:type_name -> travelohi.user.BankAccount
-	18, // 2: travelohi.user.LookupUsersResponse.users:type_name -> travelohi.user.UserInfo
-	21, // 3: travelohi.user.UserService.Ping:input_type -> travelohi.common.Empty
-	4,  // 4: travelohi.user.UserService.CreateProfile:input_type -> travelohi.user.CreateProfileRequest
-	5,  // 5: travelohi.user.UserService.GetProfile:input_type -> travelohi.user.GetProfileRequest
-	6,  // 6: travelohi.user.UserService.UpdateProfile:input_type -> travelohi.user.UpdateProfileRequest
-	7,  // 7: travelohi.user.UserService.SetNewsletterSubscription:input_type -> travelohi.user.SetNewsletterRequest
-	9,  // 8: travelohi.user.UserService.ListPaymentMethods:input_type -> travelohi.user.ListPaymentMethodsRequest
-	11, // 9: travelohi.user.UserService.AddPaymentMethod:input_type -> travelohi.user.AddPaymentMethodRequest
-	12, // 10: travelohi.user.UserService.RemovePaymentMethod:input_type -> travelohi.user.RemovePaymentMethodRequest
-	14, // 11: travelohi.user.UserService.ListBankAccounts:input_type -> travelohi.user.ListBankAccountsRequest
-	16, // 12: travelohi.user.UserService.AddBankAccount:input_type -> travelohi.user.AddBankAccountRequest
-	17, // 13: travelohi.user.UserService.RemoveBankAccount:input_type -> travelohi.user.RemoveBankAccountRequest
-	19, // 14: travelohi.user.UserService.LookupUsers:input_type -> travelohi.user.LookupUsersRequest
-	0,  // 15: travelohi.user.UserService.Ping:output_type -> travelohi.user.PingResponse
-	3,  // 16: travelohi.user.UserService.CreateProfile:output_type -> travelohi.user.Profile
-	3,  // 17: travelohi.user.UserService.GetProfile:output_type -> travelohi.user.Profile
-	3,  // 18: travelohi.user.UserService.UpdateProfile:output_type -> travelohi.user.Profile
-	3,  // 19: travelohi.user.UserService.SetNewsletterSubscription:output_type -> travelohi.user.Profile
-	10, // 20: travelohi.user.UserService.ListPaymentMethods:output_type -> travelohi.user.ListPaymentMethodsResponse
-	8,  // 21: travelohi.user.UserService.AddPaymentMethod:output_type -> travelohi.user.PaymentMethod
-	21, // 22: travelohi.user.UserService.RemovePaymentMethod:output_type -> travelohi.common.Empty
-	15, // 23: travelohi.user.UserService.ListBankAccounts:output_type -> travelohi.user.ListBankAccountsResponse
-	13, // 24: travelohi.user.UserService.AddBankAccount:output_type -> travelohi.user.BankAccount
-	21, // 25: travelohi.user.UserService.RemoveBankAccount:output_type -> travelohi.common.Empty
-	20, // 26: travelohi.user.UserService.LookupUsers:output_type -> travelohi.user.LookupUsersResponse
-	15, // [15:27] is the sub-list for method output_type
-	3,  // [3:15] is the sub-list for method input_type
+	6,  // 0: travelohi.user.ListPaymentMethodsResponse.methods:type_name -> travelohi.user.PaymentMethod
+	11, // 1: travelohi.user.ListBankAccountsResponse.accounts:type_name -> travelohi.user.BankAccount
+	16, // 2: travelohi.user.LookupUsersResponse.users:type_name -> travelohi.user.UserInfo
+	19, // 3: travelohi.user.UserService.Ping:input_type -> travelohi.common.Empty
+	2,  // 4: travelohi.user.UserService.CreateProfile:input_type -> travelohi.user.CreateProfileRequest
+	3,  // 5: travelohi.user.UserService.GetProfile:input_type -> travelohi.user.GetProfileRequest
+	4,  // 6: travelohi.user.UserService.UpdateProfile:input_type -> travelohi.user.UpdateProfileRequest
+	5,  // 7: travelohi.user.UserService.SetNewsletterSubscription:input_type -> travelohi.user.SetNewsletterRequest
+	7,  // 8: travelohi.user.UserService.ListPaymentMethods:input_type -> travelohi.user.ListPaymentMethodsRequest
+	9,  // 9: travelohi.user.UserService.AddPaymentMethod:input_type -> travelohi.user.AddPaymentMethodRequest
+	10, // 10: travelohi.user.UserService.RemovePaymentMethod:input_type -> travelohi.user.RemovePaymentMethodRequest
+	12, // 11: travelohi.user.UserService.ListBankAccounts:input_type -> travelohi.user.ListBankAccountsRequest
+	14, // 12: travelohi.user.UserService.AddBankAccount:input_type -> travelohi.user.AddBankAccountRequest
+	15, // 13: travelohi.user.UserService.RemoveBankAccount:input_type -> travelohi.user.RemoveBankAccountRequest
+	17, // 14: travelohi.user.UserService.LookupUsers:input_type -> travelohi.user.LookupUsersRequest
+	17, // 15: travelohi.user.UserService.GetPublicProfiles:input_type -> travelohi.user.LookupUsersRequest
+	0,  // 16: travelohi.user.UserService.Ping:output_type -> travelohi.user.PingResponse
+	1,  // 17: travelohi.user.UserService.CreateProfile:output_type -> travelohi.user.Profile
+	1,  // 18: travelohi.user.UserService.GetProfile:output_type -> travelohi.user.Profile
+	1,  // 19: travelohi.user.UserService.UpdateProfile:output_type -> travelohi.user.Profile
+	1,  // 20: travelohi.user.UserService.SetNewsletterSubscription:output_type -> travelohi.user.Profile
+	8,  // 21: travelohi.user.UserService.ListPaymentMethods:output_type -> travelohi.user.ListPaymentMethodsResponse
+	6,  // 22: travelohi.user.UserService.AddPaymentMethod:output_type -> travelohi.user.PaymentMethod
+	19, // 23: travelohi.user.UserService.RemovePaymentMethod:output_type -> travelohi.common.Empty
+	13, // 24: travelohi.user.UserService.ListBankAccounts:output_type -> travelohi.user.ListBankAccountsResponse
+	11, // 25: travelohi.user.UserService.AddBankAccount:output_type -> travelohi.user.BankAccount
+	19, // 26: travelohi.user.UserService.RemoveBankAccount:output_type -> travelohi.common.Empty
+	18, // 27: travelohi.user.UserService.LookupUsers:output_type -> travelohi.user.LookupUsersResponse
+	18, // 28: travelohi.user.UserService.GetPublicProfiles:output_type -> travelohi.user.LookupUsersResponse
+	16, // [16:29] is the sub-list for method output_type
+	3,  // [3:16] is the sub-list for method input_type
 	3,  // [3:3] is the sub-list for extension type_name
 	3,  // [3:3] is the sub-list for extension extendee
 	0,  // [0:3] is the sub-list for field type_name
@@ -1578,7 +1486,7 @@ func file_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_proto_rawDesc), len(file_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

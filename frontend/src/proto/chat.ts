@@ -19,6 +19,11 @@ export interface PingResponse {
 }
 
 export interface ConnectInit {
+  /**
+   * user_id callers leave empty (server derives from JWT). Admin callers may
+   * set conversation_id explicitly; if empty, the server picks the most
+   * recently active one.
+   */
   conversationId: string;
 }
 
@@ -40,11 +45,27 @@ export interface Message {
   id: string;
   conversationId: string;
   senderId: string;
+  /** "user" | "admin" */
   senderRole: string;
   body: string;
   createdAt: number;
+  /** 0 = unseen */
   seenAt: number;
+  /**
+   * client_msg_id is set by the sending client on outbound, echoed back
+   * verbatim on the server's authoritative copy so the client can dedupe
+   * its optimistic insert against the server-confirmed row. Never persisted.
+   */
   clientMsgId: string;
+  /**
+   * receiver_id identifies who the message is FOR within the conversation.
+   * - When sender_role="user", receiver_id is "" (any admin reading the
+   *   conversation list / lobby is a valid receiver — there is no single
+   *   admin owner per conversation).
+   * - When sender_role="admin", receiver_id is the conversation's user_id.
+   * Provided so clients can construct authoritative event payloads matching
+   * the documented WebSocket protocol.
+   */
   receiverId: string;
 }
 
@@ -53,13 +74,25 @@ export interface TypingEvent {
   fromUserId: string;
   fromRole: string;
   isTyping: boolean;
+  /**
+   * receiver_id mirrors Message.receiver_id semantics — the audience this
+   * typing notification is for. Lets the client double-check it shouldn't
+   * show "User A is typing…" in User B's chat window even if a frame
+   * mis-routes.
+   */
   receiverId: string;
 }
 
 export interface SeenEvent {
   conversationId: string;
   byUserId: string;
+  /** seen everything created_at <= up_to */
   upTo: number;
+  /**
+   * receiver_id is the user_id whose messages should flip to ✓✓. When the
+   * viewer is admin, this is the conversation's user_id; when the viewer
+   * is the user, this is "" (any admin participant).
+   */
   receiverId: string;
 }
 
@@ -72,20 +105,37 @@ export interface ServerFrame {
 export interface Conversation {
   id: string;
   userId: string;
+  /** denormalized for the admin list */
   userEmail: string;
   lastMessageAt: number;
   unreadForAdmin: number;
   unreadForUser: number;
+  /**
+   * Identity fields populated for admin consumers — fetched from user-service
+   * at list time so the admin sees the user's real name + avatar instead of
+   * an "Anonymous user" placeholder. Empty for the user's own list view.
+   */
   userFirstName: string;
   userLastName: string;
+  /** already a `data:<mime>;base64,...` URL */
   userAvatarUrl: string;
+  /**
+   * last_message_preview is the most recent message body, truncated at the
+   * server. The admin uses it for the conversation-list card without a
+   * separate GetMessages round-trip.
+   */
   lastMessagePreview: string;
 }
 
 export interface ListConversationsRequest {
   page: number;
   pageSize: number;
+  /**
+   * search matches the user's email, first_name, last_name (case-insensitive
+   * substring). Empty = no filter. Frontends should debounce ~300ms.
+   */
   search: string;
+  /** Deprecated alias kept for backwards compatibility with old clients. */
   emailContains: string;
 }
 
@@ -97,6 +147,7 @@ export interface ListConversationsResponse {
 }
 
 export interface GetMessagesRequest {
+  /** user callers may leave blank — server uses theirs */
   conversationId: string;
   page: number;
   pageSize: number;
@@ -111,12 +162,21 @@ export interface GetMessagesResponse {
 
 export interface MarkSeenRequest {
   conversationId: string;
+  /** 0 = "everything in the conversation" */
   upTo: number;
 }
 
 export interface SendMessageRequest {
+  /**
+   * User callers may leave conversation_id blank — server resolves theirs.
+   * Admin callers must supply the target conversation_id.
+   */
   conversationId: string;
   body: string;
+  /**
+   * client_msg_id is echoed back on the published Message frame so the
+   * sender can reconcile their optimistic insert. Optional.
+   */
   clientMsgId: string;
 }
 
@@ -1929,15 +1989,35 @@ export const SendMessageRequest: MessageFns<SendMessageRequest> = {
   },
 };
 
+/**
+ * ChatService backs the in-app complain page: a user has exactly one
+ * conversation with support; admins can join any conversation. Connect is a
+ * bidi stream so we get push for new messages, sent/seen, and typing events
+ * without polling.
+ */
 export interface ChatService {
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse>;
+  /**
+   * Connect opens a bidi stream. The first frame from the client must be a
+   * ConnectInit. Subsequent frames are SendMessage or Typing. The server
+   * streams Message, Typing, and Seen events.
+   */
   Connect(request: Observable<DeepPartial<ClientFrame>>, metadata?: grpc.Metadata): Observable<ServerFrame>;
+  /** Admin-only: list conversations, optionally filtered by username substring. */
   ListConversations(
     request: DeepPartial<ListConversationsRequest>,
     metadata?: grpc.Metadata,
   ): Promise<ListConversationsResponse>;
+  /** Both: paginated message history for a conversation. */
   GetMessages(request: DeepPartial<GetMessagesRequest>, metadata?: grpc.Metadata): Promise<GetMessagesResponse>;
+  /** Mark all messages in a conversation up to a given timestamp as seen. */
   MarkSeen(request: DeepPartial<MarkSeenRequest>, metadata?: grpc.Metadata): Promise<Empty>;
+  /**
+   * Unary fallback for SendMessage. Identical persistence + hub-publish
+   * semantics to the bidi Connect path; exists so grpc-web browsers (which
+   * can't open bidi streams with the default fetch transport) still have a
+   * way to post a message.
+   */
   SendMessage(request: DeepPartial<SendMessageRequest>, metadata?: grpc.Metadata): Promise<Message>;
 }
 

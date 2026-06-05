@@ -1,8 +1,15 @@
 @use "../../styles/breakpoints" as bp;
 
 .home {
+  // ---- Hero ----
+  // Solid brand-700 navy with the new booking widget as the centerpiece. The
+  // widget itself is a white card with strong shadow so it reads as a
+  // distinct surface against the navy.
   &__hero {
     position: relative;
+    // Subtle professional hero gradient (deep brand blues) with a faint radial
+    // glow for depth. White hero text stays AA-readable in both themes; the
+    // tokens swap to darker variants in dark mode.
     background: var(--gradient-glow), var(--gradient-hero);
     padding: var(--sp-10) var(--sp-4) var(--sp-12);
     text-align: center;
@@ -12,6 +19,7 @@
     @include bp.desktop { padding: var(--sp-12) var(--sp-6) var(--sp-16); }
   }
 
+  // Decorative shape markup is kept for backward-compat with any old JSX.
   &__hero-bg,
   &__hero-shape { display: none; }
 
@@ -44,6 +52,9 @@
     }
   }
 
+  // The old &__hero-search single-input bar was replaced by the new
+  // BookingWidget (see .booking-widget below). The class still ships in the
+  // stylesheet for any cached HTML that references it, but as a no-op.
   &__hero-search { display: none; }
 
   &__hero-tags {
@@ -70,6 +81,7 @@
     &:hover { background: rgba(255, 255, 255, 0.25); color: #fff; transform: translateY(-1px); }
   }
 
+  // ---- Sections ----
   &__section {
     max-width: 1280px;
     margin: 0 auto;
@@ -102,15 +114,21 @@
     &:hover { color: var(--c-brand-600); }
   }
 
+  // ---- Promo Slider ----
   &__promos {
     position: relative;
     overflow: hidden;
     border-radius: var(--r-lg);
+    // Reserve gutter so the prev/next floating buttons don't overlap the
+    // text content at narrow widths.
     @media (max-width: 599px) {
-      
+      // Mobile: tuck nav buttons against the edges instead of carving a
+      // gutter — the slide still wins by overflowing under the buttons.
     }
   }
 
+  // Prev / Next floating buttons. Circular, semi-transparent so they read on
+  // both light and dark promo gradients. Disabled when only one slide exists.
   &__promo-nav {
     position: absolute;
     top: 50%;
@@ -164,6 +182,8 @@
     font-size: var(--fs-sm);
   }
 
+  // Loading skeleton — the cards keep their layout but no content. Pulses to
+  // signal "loading" without being noisy.
   &__dest-card--skeleton,
   &__hotel-card--skeleton {
     background: var(--c-bg-muted) !important;
@@ -223,6 +243,7 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    // White icon on the colored promo gradient (inherits the slide's #fff).
     color: #fff;
     opacity: 0.95;
 
@@ -253,6 +274,7 @@
     }
   }
 
+  // ---- Why Section ----
   &__why-grid {
     display: grid;
     grid-template-columns: 1fr;
@@ -293,10 +315,14 @@
     height: 52px;
     margin: 0 auto var(--sp-3);
     border-radius: var(--r-md);
+    // Subtle brand-tinted chip behind each feature icon. --c-brand-50 flips to
+    // a translucent tint in dark mode, and the brand icon color flips brighter,
+    // so the icon stays legible in both themes.
     background: var(--c-brand-50);
     color: var(--c-brand-500);
   }
 
+  // ---- Horizontal scroll row ----
   &__scroll-row {
     display: flex;
     gap: var(--sp-4);
@@ -309,6 +335,9 @@
     &::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 2px; }
   }
 
+  // ---- Destination cards ----
+  // Flat brand surface, no animated background sheen. Hover = subtle lift,
+  // no transform-stretch.
   &__dest-card {
     min-width: 200px;
     scroll-snap-align: start;
@@ -354,6 +383,7 @@
     letter-spacing: 0.1em;
   }
 
+  // ---- Hotel cards ----
   &__hotel-card {
     min-width: 260px;
     max-width: 300px;
@@ -423,6 +453,21 @@
   }
 }
 
+// ============================================================================
+// BookingWidget — hero search panel with Hotel / Flight tabs.
+// ============================================================================
+//
+// Layout strategy:
+//   - Mobile: tabs full width, fields stack 1-per-row, submit button full
+//     width at the end.
+//   - Tablet (>= 768px): fields wrap 2-per-row, submit button bottom-right.
+//   - Desktop (>= 1024px): all fields on a single horizontal row, submit
+//     button sits at the right edge.
+//
+// Themes:
+//   - The widget itself is a white card so it reads as a distinct surface
+//     against the navy hero. In dark mode it switches to the dark surface
+//     token automatically because all colours are pulled from CSS vars.
 .booking-widget {
   width: 100%;
   max-width: 1080px;
@@ -551,9 +596,11 @@
     }
 
     &--narrow {
+      // 1-column space — keeps Guests / Rooms compact.
     }
 
     &--grow {
+      // On desktop, give the destination field extra room.
       @include bp.desktop { grid-column: span 2; }
     }
   }
@@ -565,6 +612,7 @@
     gap: 8px;
     height: 44px;
     padding: 0 var(--sp-5);
+    // Gradient CTA — this is the hero's primary action.
     background: var(--gradient-brand);
     color: #fff;
     border: none;

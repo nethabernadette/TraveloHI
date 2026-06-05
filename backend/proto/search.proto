@@ -1,10 +1,14 @@
 syntax = "proto3";
 
 package travelohi.search;
-option go_package = "github.com/travelohi/backend/proto/search";
+option go_package = "github.com/travelohi/proto/search";
 
 import "common.proto";
 
+// SearchService federates the catalog services (flight + hotel) behind a
+// single browsing surface. Federation is server-side so the client doesn't
+// need to know which services exist — important for the upcoming search bar
+// + popover in the navbar.
 service SearchService {
   rpc Ping(travelohi.common.Empty) returns (PingResponse);
 
@@ -17,6 +21,7 @@ service SearchService {
 
 message PingResponse { string message = 1; }
 
+// SearchKind tells the federator which catalogs to query. ALL fans out to both.
 enum SearchKind {
   SEARCH_KIND_UNSPECIFIED = 0;
   ALL    = 1;
@@ -30,7 +35,7 @@ message FlightHit {
   string flight_number = 3;
   string origin_code = 4;
   string destination_code = 5;
-  int64  departure_at = 6;
+  int64  departure_at = 6;       // unix seconds
   int64  base_price = 7;
   string currency = 8;
   int32  transit_count = 9;
@@ -47,9 +52,9 @@ message HotelHit {
 }
 
 message SearchRequest {
-  string     query = 1;
+  string     query = 1;            // free-text — currently matched against city/code
   SearchKind kind = 2;
-  int32      page_size = 3;
+  int32      page_size = 3;        // per-catalog cap (default 5)
 }
 
 message SearchResponse {
@@ -64,22 +69,16 @@ message RecordSearchRequest {
   SearchKind kind = 2;
 }
 
-message GetPopularSearchesRequest { 
-    int32 limit = 1; 
-}
+message GetPopularSearchesRequest { int32 limit = 1; }
 
 message PopularTerm {
   string query = 1;
   int32  count = 2;
 }
 
-message PopularSearchesResponse { 
-    repeated PopularTerm terms = 1; 
-}
+message PopularSearchesResponse { repeated PopularTerm terms = 1; }
 
-message GetUserHistoryRequest { 
-    int32 limit = 1; 
-}
+message GetUserHistoryRequest { int32 limit = 1; }
 
 message UserHistoryEntry {
   string     query = 1;
@@ -87,6 +86,4 @@ message UserHistoryEntry {
   int64      created_at = 3;
 }
 
-message UserHistoryResponse { 
-    repeated UserHistoryEntry entries = 1; 
-}
+message UserHistoryResponse { repeated UserHistoryEntry entries = 1; }

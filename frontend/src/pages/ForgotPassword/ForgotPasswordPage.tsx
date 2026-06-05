@@ -7,6 +7,10 @@ import { PasswordStrengthMeter } from "../../components/PasswordStrengthMeter";
 import { useAuth } from "../../contexts/AuthContext";
 import { isValidEmail, isValidPassword } from "../../utils/validators";
 
+// 3-step flow:
+//   email   -> RequestOTP + LookupSecurityQuestion in parallel
+//   verify  -> VerifyOTP (returns reset token)
+//   reset   -> ResetPassword with security answer + new password
 type Step = "email" | "verify" | "reset";
 
 function StepIndicator({ current }: { current: Step }) {
@@ -57,6 +61,7 @@ export function ForgotPasswordPage() {
   const [otpExpiresAt, setOtpExpiresAt] = useState(0);
   const [countdown, setCountdown] = useState(0);
 
+  // Countdown timer for OTP expiry
   useEffect(() => {
     if (otpExpiresAt <= 0) return;
     const update = () => {
@@ -138,6 +143,9 @@ export function ForgotPasswordPage() {
       setError("Passwords don't match.");
       return;
     }
+    // Backend re-checks against the stored hash; this client-side guard is
+    // best-effort but catches the obvious "I forgot, but typed the same one"
+    // case before a round-trip.
 
     setBusy(true);
     try {
@@ -181,6 +189,7 @@ export function ForgotPasswordPage() {
         </div>
       )}
 
+      {/* ---- Step 1: Email ---- */}
       {step === "email" && (
         <form
           onSubmit={onRequest}
@@ -221,6 +230,7 @@ export function ForgotPasswordPage() {
         </form>
       )}
 
+      {/* ---- Step 2: Verify OTP ---- */}
       {step === "verify" && (
         <form
           onSubmit={onVerify}
@@ -297,6 +307,7 @@ export function ForgotPasswordPage() {
         </form>
       )}
 
+      {/* ---- Step 3: New Password ---- */}
       {step === "reset" && (
         <form
           onSubmit={onReset}
@@ -322,6 +333,11 @@ export function ForgotPasswordPage() {
               </div>
             </div>
           ) : (
+            // We reach this branch when LookupSecurityQuestion returned
+            // found=false (no security question on file for this account, or
+            // the account doesn't exist). To stay anti-enumeration-friendly
+            // we don't reveal which case it is — the UI just stops short of
+            // letting the user finish the reset.
             <div className="banner banner-info" data-testid="fp-no-question">
               We couldn't load a security question for that email. Please go
               back and check the address, or contact support.

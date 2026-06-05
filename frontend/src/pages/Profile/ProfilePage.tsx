@@ -226,6 +226,9 @@ export function ProfilePage() {
     setPayments((prev) => prev.filter((p) => p.id !== id));
   };
 
+  // Avatar upload — picks a file, reads as data URL, posts inline to
+  // UpdateProfile. The server decodes + writes the bytes, then returns the
+  // refreshed profile carrying the new public avatar_url which we render.
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setAvatarError(null);
     const f = e.target.files?.[0];
@@ -286,6 +289,7 @@ export function ProfilePage() {
 
       {saveMsg && <div className="profile-page__toast" data-testid="save-toast">{saveMsg}</div>}
 
+      {/* Profile info card */}
       <div className="profile-page__card">
         <div className="profile-page__card-header">
           <div
@@ -407,6 +411,7 @@ export function ProfilePage() {
         )}
       </div>
 
+      {/* HI-Wallet + coupon redeem */}
       <div className="profile-page__card" data-testid="wallet-section">
         <div className="profile-page__section-header">
           <h2><Wallet size={20} aria-hidden="true" /> HI-Wallet</h2>
@@ -444,6 +449,7 @@ export function ProfilePage() {
         {couponMsg && <span className="profile-page__field-success" role="status" data-testid="coupon-success"><Check size={14} aria-hidden="true" /> {couponMsg}</span>}
       </div>
 
+      {/* Payment Methods */}
       <div className="profile-page__card" data-testid="payment-section">
         <div className="profile-page__section-header">
           <h2><CreditCard size={20} aria-hidden="true" /> Payment Methods</h2>
@@ -530,6 +536,7 @@ export function ProfilePage() {
         </div>
       </div>
 
+      {/* ---- Bank accounts ----------------------------------------------- */}
       <div className="profile-page__card" data-testid="bank-section">
         <div className="profile-page__section-header">
           <h2><Landmark size={20} aria-hidden="true" /> Bank Accounts</h2>
@@ -616,6 +623,8 @@ export function ProfilePage() {
 
       {saveErr && <div className="banner banner-error" data-testid="save-error">{saveErr}</div>}
 
+      {/* Logout — real one now: clears server session via authClient.Logout
+          and bounces to /login. */}
       <button className="btn btn-secondary profile-page__logout" data-testid="logout-btn" onClick={handleLogout}>
         <LogOut size={18} aria-hidden="true" /> Logout
       </button>

@@ -94,6 +94,30 @@
     background: var(--c-bg-page);
   }
   &__empty { padding: var(--sp-6); text-align: center; color: var(--c-text-muted); font-size: var(--fs-sm); }
+
+  // ---- Loading skeletons ----
+  &__skeletons {
+    display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2);
+  }
+  &__skeleton-bubble {
+    height: 38px; border-radius: var(--r-md); background: var(--c-bg-muted);
+    align-self: flex-start; animation: pulse 1.5s ease-in-out infinite;
+    &--mine { align-self: flex-end; }
+  }
+  &__list-skeletons { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2); }
+  &__skeleton-row {
+    display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3);
+  }
+  &__skeleton-avatar {
+    width: 40px; height: 40px; border-radius: 50%; background: var(--c-bg-muted);
+    flex-shrink: 0; animation: pulse 1.5s ease-in-out infinite;
+  }
+  &__skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  &__skeleton-line {
+    height: 10px; border-radius: var(--r-sm); background: var(--c-bg-muted);
+    width: 80%; animation: pulse 1.5s ease-in-out infinite;
+    &--title { width: 50%; height: 12px; }
+  }
   &__bubble {
     max-width: 70%; padding: 8px 12px; border-radius: var(--r-md);
     font-size: var(--fs-sm); line-height: 1.45;

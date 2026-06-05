@@ -7,7 +7,7 @@
 package flight
 
 import (
-	common "github.com/travelohi/backend/services/flight/internal/pb/common"
+	common "github.com/travelohi/services/flight/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -136,12 +136,15 @@ func (FlightSort) EnumDescriptor() ([]byte, []int) {
 }
 
 type InsertAirlineRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Code            string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
-	Name            string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	LogoUrl         string                 `protobuf:"bytes,3,opt,name=logo_url,json=logoUrl,proto3" json:"logo_url,omitempty"`
-	LogoData        []byte                 `protobuf:"bytes,4,opt,name=logo_data,json=logoData,proto3" json:"logo_data,omitempty"`
-	LogoContentType string                 `protobuf:"bytes,5,opt,name=logo_content_type,json=logoContentType,proto3" json:"logo_content_type,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"` // IATA, e.g. "GA"
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Legacy URL field — still honored by seed code. Admin UI sends logo_data.
+	LogoUrl string `protobuf:"bytes,3,opt,name=logo_url,json=logoUrl,proto3" json:"logo_url,omitempty"`
+	// Inline file upload. Stored as bytea + content_type on airlines; the public
+	// Airline.logo_url is rebuilt as `data:<mime>;base64,...` on read.
+	LogoData        []byte `protobuf:"bytes,4,opt,name=logo_data,json=logoData,proto3" json:"logo_data,omitempty"`
+	LogoContentType string `protobuf:"bytes,5,opt,name=logo_content_type,json=logoContentType,proto3" json:"logo_content_type,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -258,7 +261,7 @@ func (x *PingResponse) GetMessage() string {
 type Airline struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"` // IATA
 	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	LogoUrl       string                 `protobuf:"bytes,4,opt,name=logo_url,json=logoUrl,proto3" json:"logo_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -326,7 +329,7 @@ func (x *Airline) GetLogoUrl() string {
 type Airport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"` // IATA
 	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	City          string                 `protobuf:"bytes,4,opt,name=city,proto3" json:"city,omitempty"`
 	Country       string                 `protobuf:"bytes,5,opt,name=country,proto3" json:"country,omitempty"`
@@ -406,10 +409,10 @@ type Flight struct {
 	FlightNumber   string                 `protobuf:"bytes,3,opt,name=flight_number,json=flightNumber,proto3" json:"flight_number,omitempty"`
 	Origin         *Airport               `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
 	Destination    *Airport               `protobuf:"bytes,5,opt,name=destination,proto3" json:"destination,omitempty"`
-	DepartureAt    int64                  `protobuf:"varint,6,opt,name=departure_at,json=departureAt,proto3" json:"departure_at,omitempty"`
-	ArrivalAt      int64                  `protobuf:"varint,7,opt,name=arrival_at,json=arrivalAt,proto3" json:"arrival_at,omitempty"`
+	DepartureAt    int64                  `protobuf:"varint,6,opt,name=departure_at,json=departureAt,proto3" json:"departure_at,omitempty"` // unix seconds (UTC)
+	ArrivalAt      int64                  `protobuf:"varint,7,opt,name=arrival_at,json=arrivalAt,proto3" json:"arrival_at,omitempty"`       // unix seconds
 	TransitCount   int32                  `protobuf:"varint,8,opt,name=transit_count,json=transitCount,proto3" json:"transit_count,omitempty"`
-	BasePrice      int64                  `protobuf:"varint,9,opt,name=base_price,json=basePrice,proto3" json:"base_price,omitempty"`
+	BasePrice      int64                  `protobuf:"varint,9,opt,name=base_price,json=basePrice,proto3" json:"base_price,omitempty"` // minor units
 	Currency       string                 `protobuf:"bytes,10,opt,name=currency,proto3" json:"currency,omitempty"`
 	TotalSeats     int32                  `protobuf:"varint,11,opt,name=total_seats,json=totalSeats,proto3" json:"total_seats,omitempty"`
 	AvailableSeats int32                  `protobuf:"varint,12,opt,name=available_seats,json=availableSeats,proto3" json:"available_seats,omitempty"`
@@ -536,9 +539,9 @@ type Seat struct {
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	FlightId      string                 `protobuf:"bytes,2,opt,name=flight_id,json=flightId,proto3" json:"flight_id,omitempty"`
 	Row           int32                  `protobuf:"varint,3,opt,name=row,proto3" json:"row,omitempty"`
-	Col           string                 `protobuf:"bytes,4,opt,name=col,proto3" json:"col,omitempty"`
+	Col           string                 `protobuf:"bytes,4,opt,name=col,proto3" json:"col,omitempty"` // "A".."F"
 	Class         SeatClass              `protobuf:"varint,5,opt,name=class,proto3,enum=travelohi.flight.SeatClass" json:"class,omitempty"`
-	PriceAddon    int64                  `protobuf:"varint,6,opt,name=price_addon,json=priceAddon,proto3" json:"price_addon,omitempty"`
+	PriceAddon    int64                  `protobuf:"varint,6,opt,name=price_addon,json=priceAddon,proto3" json:"price_addon,omitempty"` // minor units, added to flight base price
 	IsTaken       bool                   `protobuf:"varint,7,opt,name=is_taken,json=isTaken,proto3" json:"is_taken,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -823,10 +826,10 @@ type SearchRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	OriginCode      string                 `protobuf:"bytes,1,opt,name=origin_code,json=originCode,proto3" json:"origin_code,omitempty"`
 	DestinationCode string                 `protobuf:"bytes,2,opt,name=destination_code,json=destinationCode,proto3" json:"destination_code,omitempty"`
-	DepartureDate   string                 `protobuf:"bytes,3,opt,name=departure_date,json=departureDate,proto3" json:"departure_date,omitempty"`
-	MaxTransits     int32                  `protobuf:"varint,4,opt,name=max_transits,json=maxTransits,proto3" json:"max_transits,omitempty"`
-	MinPrice        int64                  `protobuf:"varint,5,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice        int64                  `protobuf:"varint,6,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	DepartureDate   string                 `protobuf:"bytes,3,opt,name=departure_date,json=departureDate,proto3" json:"departure_date,omitempty"` // YYYY-MM-DD; matched against departure_at day (UTC)
+	MaxTransits     int32                  `protobuf:"varint,4,opt,name=max_transits,json=maxTransits,proto3" json:"max_transits,omitempty"`      // -1 means no cap
+	MinPrice        int64                  `protobuf:"varint,5,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`               // minor units; 0 = no min
+	MaxPrice        int64                  `protobuf:"varint,6,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`               // minor units; 0 = no max
 	Sort            FlightSort             `protobuf:"varint,7,opt,name=sort,proto3,enum=travelohi.flight.FlightSort" json:"sort,omitempty"`
 	Page            int32                  `protobuf:"varint,8,opt,name=page,proto3" json:"page,omitempty"`
 	PageSize        int32                  `protobuf:"varint,9,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -1469,7 +1472,7 @@ const file_flight_proto_rawDesc = "" +
 	"\fListAirports\x12\x17.travelohi.common.Empty\x1a&.travelohi.flight.ListAirportsResponse\x12i\n" +
 	"\x11GetLuggageOptions\x12*.travelohi.flight.GetLuggageOptionsRequest\x1a(.travelohi.flight.LuggageOptionsResponse\x12x\n" +
 	"\x16GetPopularDestinations\x12/.travelohi.flight.GetPopularDestinationsRequest\x1a-.travelohi.flight.PopularDestinationsResponse\x12R\n" +
-	"\rInsertAirline\x12&.travelohi.flight.InsertAirlineRequest\x1a\x19.travelohi.flight.AirlineB+Z)github.com/travelohi/backend/proto/flightb\x06proto3"
+	"\rInsertAirline\x12&.travelohi.flight.InsertAirlineRequest\x1a\x19.travelohi.flight.AirlineB#Z!github.com/travelohi/proto/flightb\x06proto3"
 
 var (
 	file_flight_proto_rawDescOnce sync.Once

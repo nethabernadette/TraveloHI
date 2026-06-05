@@ -23,7 +23,10 @@
     align-items: center;
     gap: var(--sp-3);
     padding: var(--sp-3) var(--sp-4);
-    
+    // min-width: 0 on the flex container's children is the standard fix for
+    // text-truncating items inside flex; we apply it to every direct child
+    // so a long user-email or running search popover can't push siblings
+    // off-screen.
     > * { min-width: 0; }
 
     @include bp.desktop { padding: var(--sp-3) var(--sp-6); gap: var(--sp-4); }
@@ -43,6 +46,11 @@
     &:hover { color: var(--c-brand-600); }
   }
 
+  // Search wrapper with popover
+  // The search bar is the navbar's primary element: it's the only flex-grow
+  // child (the actions are flex-shrink:0), so it takes all the leftover room.
+  // Restored to a comfortable, generous width now that the actions are compact
+  // icon buttons rather than wide text+emoji chips.
   &__search-wrapper {
     flex: 1 1 auto;
     max-width: 560px;
@@ -88,6 +96,7 @@
     }
   }
 
+  // Search popover
   &__popover {
     position: absolute;
     top: calc(100% + 6px);
@@ -104,6 +113,9 @@
     overflow-y: auto;
   }
 
+  // Category toggle at the top of the popover (All / Flights / Hotels).
+  // Three segmented buttons sharing a single capsule. Looks like a Material
+  // segmented button without pulling in a library.
   &__popover-toggle {
     display: flex;
     gap: 4px;
@@ -196,6 +208,8 @@
     margin-left: auto;
     flex-wrap: nowrap;
 
+    // Every action is fixed-size — only the search bar flexes. This is what
+    // stops nav items (esp. Flights/Hotels) from shrinking awkwardly.
     > * { flex-shrink: 0; }
 
     @include bp.tablet { display: flex; }
@@ -216,6 +230,8 @@
     &:focus-visible { box-shadow: 0 0 0 2px var(--c-brand-400); }
   }
 
+  // Flights / Hotels — icon + label nav links. Icon always shows; the label
+  // shows on desktop and collapses to icon-only on the tighter tablet width.
   &__link--nav {
     display: inline-flex;
     align-items: center;
@@ -227,6 +243,8 @@
     @media (max-width: 1023px) { display: none; }
   }
 
+  // Square icon button used for cart, tickets, payment, theme, and the
+  // currency/avatar triggers. Consistent 40px target; icon inherits color.
   &__icon-btn {
     position: relative;
     display: inline-flex;
@@ -241,12 +259,16 @@
 
     &:hover, &:focus-visible { color: var(--c-text); background: var(--c-bg-muted); outline: none; }
     &:focus-visible { box-shadow: 0 0 0 2px var(--c-brand-400); }
+
+    // Count badge floats at the top-right corner of the icon.
     &--badged .navbar__count-badge {
       position: absolute;
       top: 3px;
       right: 3px;
     }
   }
+
+  // Circular avatar trigger — the ONLY profile element in the bar (no email).
   &__avatar-btn {
     display: inline-flex;
     padding: 0;
@@ -261,6 +283,10 @@
     }
   }
 
+  // Count chip on a nav link / icon button. Pill, appears only when count > 0
+  // (rendered conditionally in JSX). Default = brand (cart items). The
+  // --ongoing modifier uses the success color so the cart count and the
+  // ongoing-reservation count are visually distinguishable at a glance.
   &__count-badge {
     display: inline-flex;
     align-items: center;
@@ -278,6 +304,7 @@
     &--ongoing { background: var(--c-success); }
   }
 
+  // Wallet badge
   &__wallet {
     display: flex;
     align-items: center;
@@ -347,6 +374,7 @@
     &:hover { color: var(--c-danger); }
   }
 
+  // ---- Mobile Hamburger ----
   &__hamburger {
     display: flex;
     flex-direction: column;
@@ -447,6 +475,7 @@
     }
   }
 
+  // ---- Generic chip / dropdown for currency, payment, user menu ----
   &__menu-wrap {
     position: relative;
   }
@@ -467,6 +496,8 @@
 
     &:hover { background: var(--c-border); }
 
+    // Read-only indicator (language). Not interactive — no pointer cursor,
+    // no hover change, not focusable.
     &--static {
       cursor: default;
       &:hover { background: var(--c-bg-muted); }
@@ -489,11 +520,18 @@
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--c-text);
+    // clamp() gives the email a viewport-aware ceiling: never wider than
+    // 160px on desktop, never narrower than 80px on tablet, scales with
+    // viewport width in between. Combined with truncation it absorbs long
+    // emails without crowding the bar.
     max-width: clamp(80px, 12vw, 160px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  // Hide the email until the bar is wide (≥1280) — the avatar + caret still
+  // convey "user menu", and the email is the single widest action item, so
+  // dropping it on mid-size desktops is what keeps the search bar usable.
   @media (max-width: 1279px) {
     &__user-email { display: none; }
   }
@@ -508,6 +546,9 @@
     top: calc(100% + 6px);
     right: 0;
     min-width: 180px;
+    // Cap to the viewport so a chip near the right edge can't push the
+    // dropdown off-screen at narrow widths. `100vw - sp-4 × 2` matches the
+    // navbar's horizontal padding so the dropdown stays visually framed.
     max-width: calc(100vw - var(--sp-4) * 2);
     background: var(--c-bg-surface);
     border: 1px solid var(--c-border);
@@ -520,6 +561,8 @@
     &--wide { min-width: 260px; }
   }
 
+  // Account header inside the profile dropdown — shows the avatar + email that
+  // we deliberately keep OUT of the navbar itself.
   &__dropdown-account {
     display: flex;
     align-items: center;

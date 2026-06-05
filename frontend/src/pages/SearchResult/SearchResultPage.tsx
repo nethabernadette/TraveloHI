@@ -7,8 +7,9 @@
 // flights; hotel filters only apply to hotels). Main panel = results +
 // pagination. Each tab maintains its own page state.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Plane, Hotel as HotelIcon, RotateCcw, ArrowRight, ArrowLeft } from "lucide-react";
 import { StarRating } from "../../components/StarRating";
 import type { FlightSearchParams, HotelSearchParams } from "../../data/api";
 import { searchFlights, listAirports, listAirlines } from "../../api/flights";
@@ -234,14 +235,14 @@ export function SearchResultPage() {
           onClick={() => setTab("flight")}
           data-testid="tab-flights"
         >
-          ✈️ Flights <span className="search__tab-count">({flightTotal})</span>
+          <Plane size={18} aria-hidden="true" /> Flights <span className="search__tab-count">({flightTotal})</span>
         </button>
         <button
           className={`search__tab ${tab === "hotel" ? "active" : ""}`}
           onClick={() => setTab("hotel")}
           data-testid="tab-hotels"
         >
-          🏨 Hotels <span className="search__tab-count">({hotelTotal})</span>
+          <HotelIcon size={18} aria-hidden="true" /> Hotels <span className="search__tab-count">({hotelTotal})</span>
         </button>
       </div>
 
@@ -257,7 +258,7 @@ export function SearchResultPage() {
               data-testid="reset-filters"
               title="Clear all filters on this tab"
             >
-              ↺ Reset
+              <RotateCcw size={14} aria-hidden="true" /> Reset
             </button>
           </div>
 
@@ -430,7 +431,7 @@ export function SearchResultPage() {
           {/* Empty state with cross-category nudge */}
           {!loading && tab === "flight" && flightResults.length === 0 && (
             <EmptyState
-              icon="✈️"
+              icon={<Plane size={28} aria-hidden="true" />}
               title={query ? `No flights found for “${query}”.` : "No flights found."}
               other={hotelTotal > 0 ? {
                 kind: "hotel",
@@ -445,7 +446,7 @@ export function SearchResultPage() {
 
           {!loading && tab === "hotel" && hotelResults.length === 0 && (
             <EmptyState
-              icon="🏨"
+              icon={<HotelIcon size={28} aria-hidden="true" />}
               title={query ? `No hotels found for “${query}”.` : "No hotels found."}
               other={flightTotal > 0 ? {
                 kind: "flight",
@@ -489,7 +490,7 @@ export function SearchResultPage() {
               <div className="search__card-right">
                 <span className="search__price">{formatPrice(f.basePrice)}</span>
                 <span className="search__seats">{f.availableSeats} seats left</span>
-                <span className="search__cta">View →</span>
+                <span className="search__cta">View <ArrowRight size={14} aria-hidden="true" /></span>
               </div>
             </Link>
           ))}
@@ -523,7 +524,7 @@ export function SearchResultPage() {
                     <span className="search__price-unit">/night</span>
                   </>
                 )}
-                <span className="search__cta">View →</span>
+                <span className="search__cta">View <ArrowRight size={14} aria-hidden="true" /></span>
               </div>
             </Link>
           ))}
@@ -531,9 +532,9 @@ export function SearchResultPage() {
           {/* Pagination — only for the active tab */}
           {!loading && totalPages > 1 && (
             <div className="search__pagination" data-testid="pagination">
-              <button disabled={activePage <= 1} onClick={() => setActivePage(activePage - 1)}>← Prev</button>
+              <button disabled={activePage <= 1} onClick={() => setActivePage(activePage - 1)}><ArrowLeft size={14} aria-hidden="true" /> Prev</button>
               <span>Page {activePage} of {totalPages}</span>
-              <button disabled={activePage >= totalPages} onClick={() => setActivePage(activePage + 1)}>Next →</button>
+              <button disabled={activePage >= totalPages} onClick={() => setActivePage(activePage + 1)}>Next <ArrowRight size={14} aria-hidden="true" /></button>
             </div>
           )}
         </div>
@@ -550,7 +551,7 @@ function EmptyState({
   title,
   other,
 }: {
-  icon: string;
+  icon: ReactNode;
   title: string;
   other: { kind: "flight" | "hotel"; blurb: string; count: number; onClick: () => void } | null;
 }) {
@@ -567,7 +568,7 @@ function EmptyState({
             onClick={other.onClick}
             data-testid={`empty-switch-to-${other.kind}`}
           >
-            {other.kind === "hotel" ? "🏨" : "✈️"} View {other.kind === "hotel" ? "hotel" : "flight"} results ({other.count})
+            {other.kind === "hotel" ? <HotelIcon size={16} aria-hidden="true" /> : <Plane size={16} aria-hidden="true" />} View {other.kind === "hotel" ? "hotel" : "flight"} results ({other.count})
           </button>
         </>
       ) : (

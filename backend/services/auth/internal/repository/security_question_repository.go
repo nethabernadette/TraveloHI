@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"github.com/travelohi/backend/services/auth/internal/domain"
+	"github.com/travelohi/services/auth/internal/domain"
 	"gorm.io/gorm"
 )
 
@@ -20,20 +20,18 @@ func NewSecurityQuestionRepository(db *gorm.DB) SecurityQuestionRepository {
 	return &securityQuestionRepository{db: db}
 }
 
-func (repo *securityQuestionRepository) List(ctx context.Context) ([]domain.SecurityQuestion, error) {
+func (r *securityQuestionRepository) List(ctx context.Context) ([]domain.SecurityQuestion, error) {
 	var out []domain.SecurityQuestion
-	if err := repo.db.WithContext(ctx).Order("id ASC").Find(&out).Error;
-	err != nil {
+	if err := r.db.WithContext(ctx).Order("id ASC").Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (repo *securityQuestionRepository) FindByID(ctx context.Context, id int) (*domain.SecurityQuestion, error) {
-	var question domain.SecurityQuestion
-	if err := repo.db.WithContext(ctx).Where("id = ?", id).First(&question).Error; err != nil {
+func (r *securityQuestionRepository) FindByID(ctx context.Context, id int) (*domain.SecurityQuestion, error) {
+	var q domain.SecurityQuestion
+	if err := r.db.WithContext(ctx).Where("id = ?", id).First(&q).Error; err != nil {
 		return nil, err
 	}
-	return &question, nil
+	return &q, nil
 }
-

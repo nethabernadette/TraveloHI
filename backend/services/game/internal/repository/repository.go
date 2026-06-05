@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/travelohi/backend/services/game/internal/domain"
+	"github.com/travelohi/services/game/internal/domain"
 	"gorm.io/gorm"
 )
 

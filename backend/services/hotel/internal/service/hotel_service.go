@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/travelohi/backend/services/hotel/internal/cache"
-	"github.com/travelohi/backend/services/hotel/internal/domain"
-	"github.com/travelohi/backend/services/hotel/internal/repository"
+	"github.com/travelohi/services/hotel/internal/cache"
+	"github.com/travelohi/services/hotel/internal/domain"
+	"github.com/travelohi/services/hotel/internal/repository"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -19,8 +19,23 @@ const (
 	popularCacheKey  = "hotel:popular:"
 	facilityCacheKey = "hotel:facilities:list"
 	staticTTL        = 10 * time.Minute
+
+	// Per-image upload guardrails for admin hotel photos. Mirrors the
+	// allowlist + size cap the user-service enforces on avatars. Defense in
+	// depth: the admin UI also checks these, but the server is the authority.
+	maxHotelImageBytes = 5 * 1024 * 1024 // 5 MB per image
 )
 
+// allowedImageTypes is the MIME allowlist shared by hotel (and conceptually
+// matching airline/profile) uploads.
+var allowedImageTypes = map[string]bool{
+	"image/png":  true,
+	"image/jpeg": true,
+	"image/webp": true,
+}
+
+// HotelView packs a Hotel domain row with its computed extras (images, facilities,
+// rating averages, review count). Used by GetHotel + Search + GetPopularHotels.
 type HotelView struct {
 	Hotel       domain.Hotel
 	Images      []domain.HotelImage
@@ -33,15 +48,15 @@ type HotelView struct {
 }
 
 type HotelService interface {
-	Search(ctx context.Context, query repository.SearchQuery) ([]HotelView, int64, error)
+	Search(ctx context.Context, q repository.SearchQuery) ([]HotelView, int64, error)
 	GetHotel(ctx context.Context, id string) (*HotelView, error)
 	GetRooms(ctx context.Context, hotelID string) ([]domain.RoomType, error)
 	GetReviews(ctx context.Context, hotelID string, page, pageSize int) ([]domain.Review, int64, error)
 	GetAvailability(ctx context.Context, hotelID, from, to string) ([]domain.Availability, error)
 	GetPopularHotels(ctx context.Context, limit int) ([]HotelView, error)
 	ListFacilities(ctx context.Context) ([]domain.Facility, error)
-	SubmitReview(ctx context.Context, userID string, input SubmitReviewInput) (*domain.Review, error)
-	InsertHotel(ctx context.Context, input InsertHotelInput) (*HotelView, error)
+	SubmitReview(ctx context.Context, userID string, in SubmitReviewInput) (*domain.Review, error)
+	InsertHotel(ctx context.Context, in InsertHotelInput) (*HotelView, error)
 }
 
 type InsertHotelInput struct {
@@ -50,7 +65,12 @@ type InsertHotelInput struct {
 	Country     string
 	Description string
 	StarRating  int
+	// Images is the legacy URL list — kept so seed code & older clients still
+	// work. Each entry becomes one hotel_images row with only URL populated.
 	Images []string
+	// ImageBlobs is the admin-upload path. Each blob arrives with its own
+	// content type and ends up as one hotel_images row with bytea + ContentType
+	// populated and URL left empty.
 	ImageBlobs  []InsertImageBlob
 	FacilityIDs []string
 }
@@ -62,6 +82,7 @@ type InsertImageBlob struct {
 
 type SubmitReviewInput struct {
 	HotelID           string
+	OrderItemID       string // booking item this review is tied to (already verified by the handler)
 	Anonymous         bool
 	RatingCleanliness int
 	RatingComfort     int
@@ -80,7 +101,7 @@ type hotelService struct {
 	logger   *slog.Logger
 }
 
-type Dependencies struct {
+type Deps struct {
 	Hotels   repository.HotelRepository
 	Rooms    repository.RoomRepository
 	Reviews  repository.ReviewRepository
@@ -90,47 +111,47 @@ type Dependencies struct {
 	Logger   *slog.Logger
 }
 
-func NewHotelService(deps Dependencies) HotelService {
+func NewHotelService(d Deps) HotelService {
 	return &hotelService{
-		hotels: deps.Hotels, rooms: deps.Rooms, reviews: deps.Reviews,
-		avail: deps.Avail, facility: deps.Facility,
-		cache: deps.Cache, logger: deps.Logger,
+		hotels: d.Hotels, rooms: d.Rooms, reviews: d.Reviews,
+		avail: d.Avail, facility: d.Facility,
+		cache: d.Cache, logger: d.Logger,
 	}
 }
 
-func (service *hotelService) Search(ctx context.Context, query repository.SearchQuery) ([]HotelView, int64, error) {
-	hotels, total, err := service.hotels.Search(ctx, query)
+func (s *hotelService) Search(ctx context.Context, q repository.SearchQuery) ([]HotelView, int64, error) {
+	hotels, total, err := s.hotels.Search(ctx, q)
 	if err != nil {
 		return nil, 0, status.Error(codes.Internal, err.Error())
 	}
-	views, err := service.fanOut(ctx, hotels)
+	views, err := s.fanOut(ctx, hotels)
 	return views, total, err
 }
 
-func (service *hotelService) GetHotel(ctx context.Context, id string) (*HotelView, error) {
-	h, err := service.hotels.FindByID(ctx, id)
+func (s *hotelService) GetHotel(ctx context.Context, id string) (*HotelView, error) {
+	h, err := s.hotels.FindByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "hotel not found")
 		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	views, err := service.fanOut(ctx, []domain.Hotel{*h})
+	views, err := s.fanOut(ctx, []domain.Hotel{*h})
 	if err != nil {
 		return nil, err
 	}
 	return &views[0], nil
 }
 
-func (service *hotelService) GetRooms(ctx context.Context, hotelID string) ([]domain.RoomType, error) {
-	return service.rooms.ListByHotel(ctx, hotelID)
+func (s *hotelService) GetRooms(ctx context.Context, hotelID string) ([]domain.RoomType, error) {
+	return s.rooms.ListByHotel(ctx, hotelID)
 }
 
-func (service *hotelService) GetReviews(ctx context.Context, hotelID string, page, pageSize int) ([]domain.Review, int64, error) {
-	return service.reviews.ListByHotel(ctx, hotelID, page, pageSize)
+func (s *hotelService) GetReviews(ctx context.Context, hotelID string, page, pageSize int) ([]domain.Review, int64, error) {
+	return s.reviews.ListByHotel(ctx, hotelID, page, pageSize)
 }
 
-func (service *hotelService) GetAvailability(ctx context.Context, hotelID, from, to string) ([]domain.Availability, error) {
+func (s *hotelService) GetAvailability(ctx context.Context, hotelID, from, to string) ([]domain.Availability, error) {
 	if hotelID == "" || from == "" || to == "" {
 		return nil, status.Error(codes.InvalidArgument, "hotel_id, from, to are required")
 	}
@@ -145,29 +166,29 @@ func (service *hotelService) GetAvailability(ctx context.Context, hotelID, from,
 	if toT.Before(fromT) {
 		return nil, status.Error(codes.InvalidArgument, "to must be >= from")
 	}
-	return service.avail.Range(ctx, hotelID, fromT, toT)
+	return s.avail.Range(ctx, hotelID, fromT, toT)
 }
 
-func (service *hotelService) GetPopularHotels(ctx context.Context, limit int) ([]HotelView, error) {
+func (s *hotelService) GetPopularHotels(ctx context.Context, limit int) ([]HotelView, error) {
 	if limit <= 0 {
 		limit = 5
 	}
 	key := popularCacheKey + strconv.Itoa(limit)
-	if raw, ok, _ := service.cache.Get(key); ok {
+	if raw, ok, _ := s.cache.Get(key); ok {
 		var ids []string
 		if err := json.Unmarshal(raw, &ids); err == nil {
 			hotels := make([]domain.Hotel, 0, len(ids))
 			for _, id := range ids {
-				if h, err := service.hotels.FindByID(ctx, id); err == nil {
+				if h, err := s.hotels.FindByID(ctx, id); err == nil {
 					hotels = append(hotels, *h)
 				}
 			}
 			if len(hotels) > 0 {
-				return service.fanOut(ctx, hotels)
+				return s.fanOut(ctx, hotels)
 			}
 		}
 	}
-	hotels, err := service.hotels.TopPopular(ctx, limit)
+	hotels, err := s.hotels.TopPopular(ctx, limit)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -176,29 +197,29 @@ func (service *hotelService) GetPopularHotels(ctx context.Context, limit int) ([
 		ids[i] = h.ID
 	}
 	if raw, err := json.Marshal(ids); err == nil {
-		_ = service.cache.Set(key, raw, staticTTL)
+		_ = s.cache.Set(key, raw, staticTTL)
 	}
-	return service.fanOut(ctx, hotels)
+	return s.fanOut(ctx, hotels)
 }
 
-func (service *hotelService) ListFacilities(ctx context.Context) ([]domain.Facility, error) {
-	if raw, ok, _ := service.cache.Get(facilityCacheKey); ok {
+func (s *hotelService) ListFacilities(ctx context.Context) ([]domain.Facility, error) {
+	if raw, ok, _ := s.cache.Get(facilityCacheKey); ok {
 		var out []domain.Facility
 		if err := json.Unmarshal(raw, &out); err == nil {
 			return out, nil
 		}
 	}
-	out, err := service.facility.List(ctx)
+	out, err := s.facility.List(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if raw, err := json.Marshal(out); err == nil {
-		_ = service.cache.Set(facilityCacheKey, raw, staticTTL)
+		_ = s.cache.Set(facilityCacheKey, raw, staticTTL)
 	}
 	return out, nil
 }
 
-func (service *hotelService) SubmitReview(ctx context.Context, userID string, in SubmitReviewInput) (*domain.Review, error) {
+func (s *hotelService) SubmitReview(ctx context.Context, userID string, in SubmitReviewInput) (*domain.Review, error) {
 	if userID == "" {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
@@ -210,15 +231,26 @@ func (service *hotelService) SubmitReview(ctx context.Context, userID string, in
 			return nil, status.Error(codes.InvalidArgument, "ratings must be between 1 and 5")
 		}
 	}
-	if _, err := service.hotels.FindByID(ctx, in.HotelID); err != nil {
+	if in.OrderItemID == "" {
+		return nil, status.Error(codes.InvalidArgument, "order_item_id is required")
+	}
+	if _, err := s.hotels.FindByID(ctx, in.HotelID); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "hotel not found")
 		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
+	// One review per booked stay. Friendly pre-check; the unique index on
+	// reviews.order_item_id is the hard backstop against races.
+	if exists, err := s.reviews.ExistsByOrderItem(ctx, in.OrderItemID); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	} else if exists {
+		return nil, status.Error(codes.AlreadyExists, "you have already reviewed this booking")
+	}
 	rev := &domain.Review{
 		HotelID:           in.HotelID,
 		UserID:            userID,
+		OrderItemID:       in.OrderItemID,
 		Anonymous:         in.Anonymous,
 		RatingCleanliness: in.RatingCleanliness,
 		RatingComfort:     in.RatingComfort,
@@ -226,21 +258,23 @@ func (service *hotelService) SubmitReview(ctx context.Context, userID string, in
 		RatingService:     in.RatingService,
 		Comment:           in.Comment,
 	}
-	if err := service.reviews.Insert(ctx, rev); err != nil {
+	if err := s.reviews.Insert(ctx, rev); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	
-	_ = service.cache.Delete(popularCacheKey + "5")
+	// Invalidate popular cache since review counts shifted.
+	_ = s.cache.Delete(popularCacheKey + "5")
 	return rev, nil
 }
 
-func (service *hotelService) InsertHotel(ctx context.Context, in InsertHotelInput) (*HotelView, error) {
+func (s *hotelService) InsertHotel(ctx context.Context, in InsertHotelInput) (*HotelView, error) {
 	if in.Name == "" || in.City == "" || in.Country == "" {
 		return nil, status.Error(codes.InvalidArgument, "name, city, country are required")
 	}
 	if in.StarRating < 1 || in.StarRating > 5 {
 		return nil, status.Error(codes.InvalidArgument, "star_rating must be 1..5")
 	}
+	// Merge URL-only and bytea-bearing images into a single slice; the
+	// repository persists each as one row in insertion order.
 	images := make([]domain.HotelImage, 0, len(in.Images)+len(in.ImageBlobs))
 	for _, url := range in.Images {
 		if url == "" {
@@ -256,9 +290,17 @@ func (service *hotelService) InsertHotel(ctx context.Context, in InsertHotelInpu
 		if ct == "" {
 			ct = "image/jpeg"
 		}
+		// Validate type + size server-side. Reject the whole insert with a
+		// clear message rather than silently dropping a bad image.
+		if !allowedImageTypes[ct] {
+			return nil, status.Errorf(codes.InvalidArgument, "unsupported image type %q — use PNG, JPEG, or WebP", ct)
+		}
+		if len(blob.Data) > maxHotelImageBytes {
+			return nil, status.Errorf(codes.InvalidArgument, "image exceeds %d MB limit", maxHotelImageBytes/(1024*1024))
+		}
 		images = append(images, domain.HotelImage{Data: blob.Data, ContentType: ct})
 	}
-	h, err := service.hotels.Insert(ctx, &domain.Hotel{
+	h, err := s.hotels.Insert(ctx, &domain.Hotel{
 		Name:        in.Name,
 		City:        in.City,
 		Country:     in.Country,
@@ -268,32 +310,34 @@ func (service *hotelService) InsertHotel(ctx context.Context, in InsertHotelInpu
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	_ = service.cache.Delete(popularCacheKey + "5")
-	views, err := service.fanOut(ctx, []domain.Hotel{*h})
+	_ = s.cache.Delete(popularCacheKey + "5")
+	views, err := s.fanOut(ctx, []domain.Hotel{*h})
 	if err != nil {
 		return nil, err
 	}
 	return &views[0], nil
 }
 
-func (service *hotelService) fanOut(ctx context.Context, hotels []domain.Hotel) ([]HotelView, error) {
+// fanOut hydrates a slice of hotels with images, facilities, and stat averages
+// in three batched queries instead of N+1 per-hotel calls.
+func (s *hotelService) fanOut(ctx context.Context, hotels []domain.Hotel) ([]HotelView, error) {
 	if len(hotels) == 0 {
 		return nil, nil
 	}
 	ids := make([]string, len(hotels))
-	for i, hotel := range hotels {
-		ids[i] = hotel.ID
+	for i, h := range hotels {
+		ids[i] = h.ID
 	}
-	stats, err := service.hotels.StatsFor(ctx, ids)
+	stats, err := s.hotels.StatsFor(ctx, ids)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	out := make([]HotelView, len(hotels))
-	for i, hotel := range hotels {
-		images, _ := service.hotels.ImagesFor(ctx, hotel.ID)
-		facs, _ := service.hotels.FacilitiesFor(ctx, hotel.ID)
-		view := HotelView{Hotel: hotel, Images: images, Facilities: facs}
-		if st, ok := stats[hotel.ID]; ok {
+	for i, h := range hotels {
+		images, _ := s.hotels.ImagesFor(ctx, h.ID)
+		facs, _ := s.hotels.FacilitiesFor(ctx, h.ID)
+		view := HotelView{Hotel: h, Images: images, Facilities: facs}
+		if st, ok := stats[h.ID]; ok {
 			view.Cleanliness = st.Cleanliness
 			view.Comfort = st.Comfort
 			view.Location = st.Location

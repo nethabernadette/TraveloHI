@@ -8,7 +8,7 @@ package booking
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/booking/internal/pb/common"
+	common "github.com/travelohi/services/booking/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -39,15 +39,19 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type BookingServiceClient interface {
 	Ping(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*PingResponse, error)
+	// Cart
 	AddToCart(ctx context.Context, in *AddToCartRequest, opts ...grpc.CallOption) (*Cart, error)
 	GetCart(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*Cart, error)
 	UpdateCartItem(ctx context.Context, in *UpdateCartItemRequest, opts ...grpc.CallOption) (*Cart, error)
 	RemoveCartItem(ctx context.Context, in *RemoveCartItemRequest, opts ...grpc.CallOption) (*Cart, error)
+	// Promos
 	ListPromoCodes(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*ListPromoCodesResponse, error)
 	CreatePromoCode(ctx context.Context, in *CreatePromoCodeRequest, opts ...grpc.CallOption) (*PromoCode, error)
 	UpdatePromoCode(ctx context.Context, in *UpdatePromoCodeRequest, opts ...grpc.CallOption) (*PromoCode, error)
 	ApplyPromo(ctx context.Context, in *ApplyPromoRequest, opts ...grpc.CallOption) (*Cart, error)
+	// Checkout
 	Checkout(ctx context.Context, in *CheckoutRequest, opts ...grpc.CallOption) (*Order, error)
+	// History / tickets
 	GetOrders(ctx context.Context, in *GetOrdersRequest, opts ...grpc.CallOption) (*OrdersPage, error)
 	GetOrder(ctx context.Context, in *GetOrderRequest, opts ...grpc.CallOption) (*Order, error)
 }
@@ -185,15 +189,19 @@ func (c *bookingServiceClient) GetOrder(ctx context.Context, in *GetOrderRequest
 // for forward compatibility.
 type BookingServiceServer interface {
 	Ping(context.Context, *common.Empty) (*PingResponse, error)
+	// Cart
 	AddToCart(context.Context, *AddToCartRequest) (*Cart, error)
 	GetCart(context.Context, *common.Empty) (*Cart, error)
 	UpdateCartItem(context.Context, *UpdateCartItemRequest) (*Cart, error)
 	RemoveCartItem(context.Context, *RemoveCartItemRequest) (*Cart, error)
+	// Promos
 	ListPromoCodes(context.Context, *common.Empty) (*ListPromoCodesResponse, error)
 	CreatePromoCode(context.Context, *CreatePromoCodeRequest) (*PromoCode, error)
 	UpdatePromoCode(context.Context, *UpdatePromoCodeRequest) (*PromoCode, error)
 	ApplyPromo(context.Context, *ApplyPromoRequest) (*Cart, error)
+	// Checkout
 	Checkout(context.Context, *CheckoutRequest) (*Order, error)
+	// History / tickets
 	GetOrders(context.Context, *GetOrdersRequest) (*OrdersPage, error)
 	GetOrder(context.Context, *GetOrderRequest) (*Order, error)
 	mustEmbedUnimplementedBookingServiceServer()

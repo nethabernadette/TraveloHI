@@ -2,6 +2,10 @@ package domain
 
 import "time"
 
+// LedgerEntry is the canonical, append-only record of every wallet movement.
+// Balance is *derived* via SUM(credits) - SUM(debits) per user — there is no
+// mutable "balance" column, so the system cannot drift out of sync with its
+// audit trail.
 type LedgerEntry struct {
 	ID             string `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
 	UserID         string `gorm:"type:uuid;index;not null"`
@@ -17,6 +21,7 @@ type LedgerEntry struct {
 
 func (LedgerEntry) TableName() string { return "ledger_entries" }
 
+// Coupon is a redeemable code; one redemption per (code, user_id).
 type Coupon struct {
 	Code           string `gorm:"primaryKey;type:text"`
 	Amount         int64  `gorm:"not null"`
@@ -29,6 +34,8 @@ type Coupon struct {
 
 func (Coupon) TableName() string { return "coupons" }
 
+// CouponRedemption gives us the UNIQUE(code, user_id) guarantee the plan
+// calls out — booking-service uses the same shape for promo_redemptions.
 type CouponRedemption struct {
 	Code      string    `gorm:"type:text;primaryKey"`
 	UserID    string    `gorm:"type:uuid;primaryKey"`

@@ -7,7 +7,7 @@
 package admin
 
 import (
-	common "github.com/travelohi/backend/services/admin/internal/pb/common"
+	common "github.com/travelohi/services/admin/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -91,16 +91,18 @@ func (x *UpdatePromoCodeRequest) GetMaxRedemptions() int32 {
 }
 
 type InsertHotelRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Name              string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	City              string                 `protobuf:"bytes,2,opt,name=city,proto3" json:"city,omitempty"`
-	Country           string                 `protobuf:"bytes,3,opt,name=country,proto3" json:"country,omitempty"`
-	Description       string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	StarRating        int32                  `protobuf:"varint,5,opt,name=star_rating,json=starRating,proto3" json:"star_rating,omitempty"`
-	Images            []string               `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
-	FacilityIds       []string               `protobuf:"bytes,7,rep,name=facility_ids,json=facilityIds,proto3" json:"facility_ids,omitempty"`
-	ImageData         [][]byte               `protobuf:"bytes,8,rep,name=image_data,json=imageData,proto3" json:"image_data,omitempty"`
-	ImageContentTypes []string               `protobuf:"bytes,9,rep,name=image_content_types,json=imageContentTypes,proto3" json:"image_content_types,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	City        string                 `protobuf:"bytes,2,opt,name=city,proto3" json:"city,omitempty"`
+	Country     string                 `protobuf:"bytes,3,opt,name=country,proto3" json:"country,omitempty"`
+	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	StarRating  int32                  `protobuf:"varint,5,opt,name=star_rating,json=starRating,proto3" json:"star_rating,omitempty"`
+	// Legacy: external URLs. Admin UI uploads use image_data + image_content_types.
+	Images      []string `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
+	FacilityIds []string `protobuf:"bytes,7,rep,name=facility_ids,json=facilityIds,proto3" json:"facility_ids,omitempty"`
+	// Multi-file upload: byte payloads + their MIME types. Stored as bytea.
+	ImageData         [][]byte `protobuf:"bytes,8,rep,name=image_data,json=imageData,proto3" json:"image_data,omitempty"`
+	ImageContentTypes []string `protobuf:"bytes,9,rep,name=image_content_types,json=imageContentTypes,proto3" json:"image_content_types,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -251,12 +253,15 @@ func (x *InsertHotelResponse) GetName() string {
 }
 
 type InsertAirlineRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Code            string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
-	Name            string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	LogoUrl         string                 `protobuf:"bytes,3,opt,name=logo_url,json=logoUrl,proto3" json:"logo_url,omitempty"`
-	LogoData        []byte                 `protobuf:"bytes,4,opt,name=logo_data,json=logoData,proto3" json:"logo_data,omitempty"`
-	LogoContentType string                 `protobuf:"bytes,5,opt,name=logo_content_type,json=logoContentType,proto3" json:"logo_content_type,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Legacy: kept for seed data. Admin UI uses logo_data instead.
+	LogoUrl string `protobuf:"bytes,3,opt,name=logo_url,json=logoUrl,proto3" json:"logo_url,omitempty"`
+	// Single-file upload — the airline logo. Server stores bytea + content_type
+	// and serves it back as a `data:` URL through the Airline.logo_url field.
+	LogoData        []byte `protobuf:"bytes,4,opt,name=logo_data,json=logoData,proto3" json:"logo_data,omitempty"`
+	LogoContentType string `protobuf:"bytes,5,opt,name=logo_content_type,json=logoContentType,proto3" json:"logo_content_type,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -502,7 +507,7 @@ type ListUsersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Page          int32                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
 	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	EmailContains string                 `protobuf:"bytes,3,opt,name=email_contains,json=emailContains,proto3" json:"email_contains,omitempty"`
+	EmailContains string                 `protobuf:"bytes,3,opt,name=email_contains,json=emailContains,proto3" json:"email_contains,omitempty"` // case-insensitive substring filter
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -930,7 +935,7 @@ type SendNewsletterRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Subject         string                 `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
 	BodyHtml        string                 `protobuf:"bytes,2,opt,name=body_html,json=bodyHtml,proto3" json:"body_html,omitempty"`
-	SubscribersOnly bool                   `protobuf:"varint,3,opt,name=subscribers_only,json=subscribersOnly,proto3" json:"subscribers_only,omitempty"`
+	SubscribersOnly bool                   `protobuf:"varint,3,opt,name=subscribers_only,json=subscribersOnly,proto3" json:"subscribers_only,omitempty"` // true filters to user.subscribed_to_newsletter
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1094,9 +1099,9 @@ type AuditLogEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	AdminUserId   string                 `protobuf:"bytes,2,opt,name=admin_user_id,json=adminUserId,proto3" json:"admin_user_id,omitempty"`
-	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
-	Target        string                 `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
-	MetadataJson  string                 `protobuf:"bytes,5,opt,name=metadata_json,json=metadataJson,proto3" json:"metadata_json,omitempty"`
+	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`                                 // e.g. "BAN_USER", "INSERT_PROMO", "SEND_NEWSLETTER"
+	Target        string                 `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`                                 // user_id or promo_code or ""
+	MetadataJson  string                 `protobuf:"bytes,5,opt,name=metadata_json,json=metadataJson,proto3" json:"metadata_json,omitempty"` // free-form payload
 	CreatedAt     int64                  `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1353,7 +1358,7 @@ const file_admin_proto_rawDesc = "" +
 	"\vInsertHotel\x12#.travelohi.admin.InsertHotelRequest\x1a$.travelohi.admin.InsertHotelResponse\x12^\n" +
 	"\rInsertAirline\x12%.travelohi.admin.InsertAirlineRequest\x1a&.travelohi.admin.InsertAirlineResponse\x12a\n" +
 	"\x0eSendNewsletter\x12&.travelohi.admin.SendNewsletterRequest\x1a'.travelohi.admin.SendNewsletterResponse\x12Q\n" +
-	"\vGetAuditLog\x12#.travelohi.admin.GetAuditLogRequest\x1a\x1d.travelohi.admin.AuditLogPageB*Z(github.com/travelohi/backend/proto/adminb\x06proto3"
+	"\vGetAuditLog\x12#.travelohi.admin.GetAuditLogRequest\x1a\x1d.travelohi.admin.AuditLogPageB\"Z github.com/travelohi/proto/adminb\x06proto3"
 
 var (
 	file_admin_proto_rawDescOnce sync.Once

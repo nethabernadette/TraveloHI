@@ -1,5 +1,5 @@
 interface Props {
-  rating: number;
+  rating: number; // 0-5 (fractional ok)
   max?: number;
   size?: number;
 }

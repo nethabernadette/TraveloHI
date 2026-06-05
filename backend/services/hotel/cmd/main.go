@@ -9,15 +9,17 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/travelohi/backend/services/hotel/internal/cache"
-	"github.com/travelohi/backend/services/hotel/internal/domain"
-	"github.com/travelohi/backend/services/hotel/internal/handler"
-	"github.com/travelohi/backend/services/hotel/internal/interceptor"
-	authpb "github.com/travelohi/backend/services/hotel/internal/pb/auth"
-	pb "github.com/travelohi/backend/services/hotel/internal/pb/hotel"
-	"github.com/travelohi/backend/services/hotel/internal/repository"
-	"github.com/travelohi/backend/services/hotel/internal/seed"
-	"github.com/travelohi/backend/services/hotel/internal/service"
+	"github.com/travelohi/services/hotel/internal/cache"
+	"github.com/travelohi/services/hotel/internal/domain"
+	"github.com/travelohi/services/hotel/internal/handler"
+	"github.com/travelohi/services/hotel/internal/interceptor"
+	authpb "github.com/travelohi/services/hotel/internal/pb/auth"
+	bookingpb "github.com/travelohi/services/hotel/internal/pb/booking"
+	pb "github.com/travelohi/services/hotel/internal/pb/hotel"
+	userpb "github.com/travelohi/services/hotel/internal/pb/user"
+	"github.com/travelohi/services/hotel/internal/repository"
+	"github.com/travelohi/services/hotel/internal/seed"
+	"github.com/travelohi/services/hotel/internal/service"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -29,15 +31,15 @@ import (
 )
 
 func env(key, def string) string {
-	if env := os.Getenv(key); env != "" {
-		return env
+	if v := os.Getenv(key); v != "" {
+		return v
 	}
 	return def
 }
 
 func dbName() string {
-	if env := os.Getenv("DB_NAME"); env != "" {
-		return env
+	if v := os.Getenv("DB_NAME"); v != "" {
+		return v
 	}
 	return env("POSTGRES_DB", "hotel_db")
 }
@@ -51,6 +53,34 @@ func dialAuth(logger *slog.Logger) authpb.AuthServiceClient {
 	}
 	logger.Info("auth-service client configured", "addr", addr)
 	return authpb.NewAuthServiceClient(cc)
+}
+
+// dialUser connects to user-service so reviews can be enriched with the
+// reviewer's name + avatar (GetPublicProfiles). Best-effort: on failure we
+// return nil and reviews still render with a fallback label.
+func dialUser(logger *slog.Logger) userpb.UserServiceClient {
+	addr := env("USER_SERVICE_ADDR", "user-service:9002")
+	cc, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		logger.Warn("user-service dial failed", "addr", addr, "err", err)
+		return nil
+	}
+	logger.Info("user-service client configured", "addr", addr)
+	return userpb.NewUserServiceClient(cc)
+}
+
+// dialBooking connects to booking-service so a review can be verified against
+// the caller's own paid + completed hotel booking (GetOrder). On failure the
+// client is nil and SubmitReview returns Unavailable (reviews require it).
+func dialBooking(logger *slog.Logger) bookingpb.BookingServiceClient {
+	addr := env("BOOKING_SERVICE_ADDR", "booking-service:9005")
+	cc, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		logger.Warn("booking-service dial failed", "addr", addr, "err", err)
+		return nil
+	}
+	logger.Info("booking-service client configured", "addr", addr)
+	return bookingpb.NewBookingServiceClient(cc)
 }
 
 func main() {
@@ -85,6 +115,13 @@ func main() {
 		logger.Error("auto-migrate failed", "err", err)
 		os.Exit(1)
 	}
+	// Partial unique index: one review per booked order item. Partial (WHERE
+	// order_item_id <> '') so the many seed/legacy reviews with an empty
+	// order_item_id don't collide. This is the hard backstop behind the
+	// service-level duplicate check.
+	if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uniq_reviews_order_item ON reviews (order_item_id) WHERE order_item_id <> ''`).Error; err != nil {
+		logger.Warn("reviews order_item_id unique index setup skipped", "err", err)
+	}
 	seed.Run(db, logger)
 
 	mcAddr := env("MEMCACHED_HOST", "memcached") + ":" + env("MEMCACHED_PORT", "11211")
@@ -92,13 +129,15 @@ func main() {
 	logger.Info("memcached configured", "addr", mcAddr)
 
 	authCli := dialAuth(logger)
+	userCli := dialUser(logger)
+	bookingCli := dialBooking(logger)
 
 	hotelRepo := repository.NewHotelRepository(db)
 	roomRepo := repository.NewRoomRepository(db)
 	reviewRepo := repository.NewReviewRepository(db)
 	availRepo := repository.NewAvailabilityRepository(db)
 	facilityRepo := repository.NewFacilityRepository(db)
-	svc := service.NewHotelService(service.Dependencies{
+	svc := service.NewHotelService(service.Deps{
 		Hotels:   hotelRepo,
 		Rooms:    roomRepo,
 		Reviews:  reviewRepo,
@@ -122,7 +161,7 @@ func main() {
 		),
 	)
 
-	pb.RegisterHotelServiceServer(srv, handler.NewHotelHandler(svc))
+	pb.RegisterHotelServiceServer(srv, handler.NewHotelHandler(svc, userCli, bookingCli))
 
 	hs := health.NewServer()
 	hs.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)

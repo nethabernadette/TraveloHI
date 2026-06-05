@@ -4,6 +4,11 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  // Soft TraveloHI blue tint instead of plain white/gray. Subtle enough to
+  // stay clean and professional while clearly differentiating the auth flow
+  // from the rest of the app. In dark mode the brand-tinted radial reads as
+  // a muddy halo against the dark surface — drop it entirely there and let
+  // the flat page background stand on its own.
   background:
     radial-gradient(ellipse 60% 40% at 50% 0%, var(--c-brand-50) 0%, transparent 70%),
     var(--c-bg-page);
@@ -12,6 +17,8 @@
     background: var(--c-bg-page);
   }
 
+  // The logo is an <img>. We size it generously so the brand reads at a
+  // glance, then clip with object-fit so non-square assets behave.
   &__logo {
     width: auto;
     height: 44px;
@@ -49,6 +56,8 @@
     &:hover { color: var(--c-text); }
   }
 
+  // Bigger, more tappable theme toggle. Padded pill that reads as an action,
+  // not as decoration. Matches the new logo scale.
   &__theme {
     display: inline-flex;
     align-items: center;
@@ -93,6 +102,7 @@
 
   &__card {
     width: 100%;
+    // Default width for short forms (Login, ForgotPassword, Activate).
     max-width: 540px;
     background: var(--c-bg-surface);
     border: 1px solid var(--c-border);
@@ -105,6 +115,7 @@
       padding: var(--sp-8);
     }
 
+    // Ensure every form-control descendant respects the card's content width.
     input,
     select,
     textarea,
@@ -126,10 +137,17 @@
       }
     }
 
-  &--wide {
+    // `wide` modifier — Register page sets it because the form has many
+    // sections (security question, profile picture, newsletter…) and the
+    // 540 default cramps the two-column name row.
+    &--wide {
       max-width: 680px;
     }
 
+    // Left-align the reCAPTCHA so it reads as part of the form's left rail,
+    // matching where the field labels start. The standalone global
+    // `.recaptcha-wrap` rule centers it; this rule overrides only inside
+    // the auth card.
     .recaptcha-wrap {
       justify-content: flex-start;
     }

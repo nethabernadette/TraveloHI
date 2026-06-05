@@ -118,9 +118,12 @@ export interface PingResponse {
   message: string;
 }
 
+/** Balance amounts are integer minor units (cents) for the active currency. */
 export interface Balance {
   userId: string;
+  /** "USD" */
   currency: string;
+  /** sum(credits) - sum(debits) */
   amount: number;
 }
 
@@ -128,20 +131,25 @@ export interface LedgerEntry {
   id: string;
   userId: string;
   kind: LedgerKind;
+  /** positive value in minor units */
   amount: number;
   currency: string;
   refType: LedgerRef;
+  /** e.g. order_id, coupon_code, match_id */
   refId: string;
   idempotencyKey: string;
   reason: string;
+  /** unix seconds */
   createdAt: number;
 }
 
 export interface GetBalanceRequest {
+  /** ignored when called via AuthInterceptor */
   userId: string;
 }
 
 export interface GetLedgerRequest {
+  /** ignored when called via AuthInterceptor */
   userId: string;
   page: number;
   pageSize: number;
@@ -155,7 +163,9 @@ export interface LedgerPage {
 }
 
 export interface GrantInitialBalanceRequest {
+  /** server-to-server: trusts the caller */
   userId: string;
+  /** minor units; 0 means use server default */
   amount: number;
   currency: string;
 }
@@ -171,6 +181,7 @@ export interface DebitRequest {
   currency: string;
   refType: LedgerRef;
   refId: string;
+  /** required for safe retries */
   idempotencyKey: string;
   reason: string;
 }
@@ -1372,9 +1383,12 @@ export const CreditRequest: MessageFns<CreditRequest> = {
 
 export interface WalletService {
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse>;
+  /** Read */
   GetBalance(request: DeepPartial<GetBalanceRequest>, metadata?: grpc.Metadata): Promise<Balance>;
   GetLedger(request: DeepPartial<GetLedgerRequest>, metadata?: grpc.Metadata): Promise<LedgerPage>;
+  /** Lifecycle */
   GrantInitialBalance(request: DeepPartial<GrantInitialBalanceRequest>, metadata?: grpc.Metadata): Promise<LedgerEntry>;
+  /** Mutations */
   RedeemCoupon(request: DeepPartial<RedeemCouponRequest>, metadata?: grpc.Metadata): Promise<LedgerEntry>;
   Debit(request: DeepPartial<DebitRequest>, metadata?: grpc.Metadata): Promise<LedgerEntry>;
   Credit(request: DeepPartial<CreditRequest>, metadata?: grpc.Metadata): Promise<LedgerEntry>;

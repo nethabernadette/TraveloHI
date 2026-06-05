@@ -9,6 +9,10 @@ import {
 import { authClient, authMeta, session } from "../api/client";
 import { OTPPurpose } from "../proto/auth";
 
+// AuthContext is the single source of truth for "am I logged in?". Backed by
+// auth-service.ValidateToken so a stale localStorage token gets discarded on
+// hydration.
+
 export type AuthStatus = "loading" | "anonymous" | "authed";
 
 export interface AuthUser {
@@ -55,6 +59,8 @@ interface RegisterInput {
   securityQuestionId: number;
   securityQuestionAnswer: string;
   recaptchaToken: string;
+  // Optional profile picture uploaded inline. Format: "data:image/...;base64,…".
+  // Empty when the user didn't pick a file.
   avatarDataUrl?: string;
 }
 
@@ -71,6 +77,8 @@ interface AuthContextValue {
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
   requestOtp: (email: string) => Promise<{ expiresAt: number; sent: boolean }>;
+  // requestLoginOtp asks the server to mail a 6-digit code with
+  // purpose=OTP_PURPOSE_LOGIN. Pair with loginWithOtp to complete sign-in.
   requestLoginOtp: (email: string) => Promise<{ expiresAt: number; sent: boolean }>;
   loginWithOtp: (email: string, code: string, recaptchaToken: string) => Promise<{ role: string }>;
   verifyOtp: (email: string, code: string) => Promise<string>;
@@ -81,6 +89,20 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// `unknown` here covers grpc-web error envelopes (which expose `.message` and
+// sometimes `.metadata`). We just want a readable message for banners.
+// Backend auth-service emits stable English error strings via gRPC status
+// (see services/auth/internal/service/errors.go). We map the substrings to
+// friendly UI text so:
+//   - Each failure mode has a specific, recognizable message.
+//   - Banned vs non-activated vs wrong-password vs captcha are clearly
+//     distinguishable in the UI (the QA checklist demands this).
+//   - We keep the original message as a fallback so unfamiliar errors still
+//     surface something.
+//
+// Matching is by case-insensitive substring of the raw message so a wrapper
+// like "rpc error: code = ... desc = user is banned" is normalized just as
+// cleanly as the bare "user is banned".
 function errorMessage(err: unknown): string {
   if (!err || typeof err !== "object") {
     return "Something went wrong. Please try again.";
@@ -91,6 +113,7 @@ function errorMessage(err: unknown): string {
   }
   const lower = raw.toLowerCase();
 
+  // Order matters: more-specific phrases first.
   if (lower.includes("email is banned") || lower.includes("user is banned")) {
     return "This account has been banned. Please contact support if you believe this is a mistake.";
   }
@@ -106,6 +129,10 @@ function errorMessage(err: unknown): string {
   if (lower.includes("invalid or expired") || lower.includes("invalid otp") || lower.includes("otp expired")) {
     return "That code is invalid or has expired. Request a new one.";
   }
+  // Backend phrasing is "new password must be different from the current
+  // password" (services/auth/internal/service/errors.go: ErrSamePassword).
+  // Match the canonical phrase plus a couple of common variants so future
+  // copy tweaks don't silently fall through to the raw message.
   if (
     lower.includes("different from the current") ||
     lower.includes("must be different") ||
@@ -124,6 +151,7 @@ function errorMessage(err: unknown): string {
   if (lower.includes("invalid email")) {
     return "Invalid email format — must look like name@example.com.";
   }
+  // Registration-specific surfaces.
   if (lower.includes("user already exists") || lower.includes("already exists")) {
     return "An account with this email already exists. Try signing in instead.";
   }
@@ -142,11 +170,19 @@ function errorMessage(err: unknown): string {
   if (lower.includes("invalid security question")) {
     return "Please choose a security question.";
   }
+  // Unknown error — show the server's text so the user has something to
+  // act on rather than a generic "something went wrong".
   return raw;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initial);
+
+  // On mount: if we have a stored token, ask auth-service to validate it. If
+  // it's stale we clear localStorage and land on anonymous. The 4s watchdog
+  // guarantees the page leaves the "loading" placeholder even when
+  // auth-service is down — without it, the ProtectedRoute placeholder would
+  // stick forever and the user would never reach /login.
   useEffect(() => {
     const stored = session.read();
     if (!stored.accessToken) {
@@ -163,6 +199,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "HYDRATED", user });
     };
     const watchdog = window.setTimeout(() => {
+      // ValidateToken hasn't replied in 4 s — treat as anonymous and let the
+      // user log in fresh. Clearing the bearer prevents a stuck "I think I'm
+      // authed but the server disagrees" state on every subsequent request.
       settle(null);
     }, 4_000);
 
@@ -180,13 +219,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(watchdog);
   }, []);
 
+  // Global auth-expiry listener. Anywhere in the app, if an RPC returns
+  // session_superseded / invalid token / no_active_session, the api/client
+  // layer dispatches `auth:expired`. We clear local state, clear storage,
+  // and hard-navigate to /login so the next render is clean (no stale data
+  // in any page-level state). The query param lets LoginPage surface a
+  // "you were signed out elsewhere" banner.
   useEffect(() => {
     const onExpired = (e: Event) => {
+      // Don't recursively trigger during the bootstrap path or while already
+      // anonymous — both common race windows.
       const stored = session.read();
       if (!stored.accessToken) return;
       session.clear();
       dispatch({ type: "LOGGED_OUT" });
       const reason = (e as CustomEvent<{ reason?: string }>).detail?.reason ?? "expired";
+      // Use a hard redirect rather than navigate(): the event can fire from
+      // anywhere, including outside the Router context.
       const next = encodeURIComponent(window.location.pathname + window.location.search);
       window.location.replace(`/login?reason=${reason}&next=${next}`);
     };
@@ -233,9 +282,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      // Logout is auth-gated server-side; forward the current bearer.
       await authClient.Logout({}, authMeta());
     } catch {
-      
+      // Server may already have rotated the session; clearing locally is fine.
     } finally {
       session.clear();
       dispatch({ type: "LOGGED_OUT" });

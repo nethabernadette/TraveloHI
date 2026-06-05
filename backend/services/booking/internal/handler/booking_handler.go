@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/travelohi/backend/services/booking/internal/domain"
-	"github.com/travelohi/backend/services/booking/internal/interceptor"
-	commonpb "github.com/travelohi/backend/services/booking/internal/pb/common"
-	pb "github.com/travelohi/backend/services/booking/internal/pb/booking"
-	"github.com/travelohi/backend/services/booking/internal/service"
+	"github.com/travelohi/services/booking/internal/domain"
+	"github.com/travelohi/services/booking/internal/interceptor"
+	commonpb "github.com/travelohi/services/booking/internal/pb/common"
+	pb "github.com/travelohi/services/booking/internal/pb/booking"
+	"github.com/travelohi/services/booking/internal/service"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -20,16 +20,20 @@ type BookingHandler struct {
 
 func NewBookingHandler(svc service.BookingService) *BookingHandler { return &BookingHandler{svc: svc} }
 
-func (handler *BookingHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
+func (h *BookingHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
 	return &pb.PingResponse{Message: "pong from booking-service"}, nil
 }
 
-func (handler *BookingHandler) AddToCart(ctx context.Context, req *pb.AddToCartRequest) (*pb.Cart, error) {
+// ---------------------------------------------------------------------------
+// Cart
+// ---------------------------------------------------------------------------
+
+func (h *BookingHandler) AddToCart(ctx context.Context, req *pb.AddToCartRequest) (*pb.Cart, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	view, err := handler.svc.AddToCart(ctx, uid, service.AddInput{
+	view, err := h.svc.AddToCart(ctx, uid, service.AddInput{
 		Kind:           itemKindToString(req.GetKind()),
 		RefID:          req.GetRefId(),
 		Quantity:       int(req.GetQuantity()),
@@ -44,24 +48,24 @@ func (handler *BookingHandler) AddToCart(ctx context.Context, req *pb.AddToCartR
 	return cartViewToProto(view), nil
 }
 
-func (handler *BookingHandler) GetCart(ctx context.Context, _ *commonpb.Empty) (*pb.Cart, error) {
+func (h *BookingHandler) GetCart(ctx context.Context, _ *commonpb.Empty) (*pb.Cart, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	view, err := handler.svc.GetCart(ctx, uid)
+	view, err := h.svc.GetCart(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
 	return cartViewToProto(view), nil
 }
 
-func (handler *BookingHandler) UpdateCartItem(ctx context.Context, req *pb.UpdateCartItemRequest) (*pb.Cart, error) {
+func (h *BookingHandler) UpdateCartItem(ctx context.Context, req *pb.UpdateCartItemRequest) (*pb.Cart, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	view, err := handler.svc.UpdateCartItem(ctx, uid, req.GetItemId(), service.UpdateInput{
+	view, err := h.svc.UpdateCartItem(ctx, uid, req.GetItemId(), service.UpdateInput{
 		Quantity:     int(req.GetQuantity()),
 		CheckInDate:  req.GetCheckInDate(),
 		CheckOutDate: req.GetCheckOutDate(),
@@ -72,32 +76,36 @@ func (handler *BookingHandler) UpdateCartItem(ctx context.Context, req *pb.Updat
 	return cartViewToProto(view), nil
 }
 
-func (handler *BookingHandler) RemoveCartItem(ctx context.Context, req *pb.RemoveCartItemRequest) (*pb.Cart, error) {
+func (h *BookingHandler) RemoveCartItem(ctx context.Context, req *pb.RemoveCartItemRequest) (*pb.Cart, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	view, err := handler.svc.RemoveCartItem(ctx, uid, req.GetItemId())
+	view, err := h.svc.RemoveCartItem(ctx, uid, req.GetItemId())
 	if err != nil {
 		return nil, err
 	}
 	return cartViewToProto(view), nil
 }
 
-func (handler *BookingHandler) ApplyPromo(ctx context.Context, req *pb.ApplyPromoRequest) (*pb.Cart, error) {
+func (h *BookingHandler) ApplyPromo(ctx context.Context, req *pb.ApplyPromoRequest) (*pb.Cart, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	view, err := handler.svc.ApplyPromo(ctx, uid, req.GetCode())
+	view, err := h.svc.ApplyPromo(ctx, uid, req.GetCode())
 	if err != nil {
 		return nil, err
 	}
 	return cartViewToProto(view), nil
 }
 
-func (handler *BookingHandler) ListPromoCodes(ctx context.Context, _ *commonpb.Empty) (*pb.ListPromoCodesResponse, error) {
-	rows, err := handler.svc.ListPromoCodes(ctx)
+// ---------------------------------------------------------------------------
+// Promos
+// ---------------------------------------------------------------------------
+
+func (h *BookingHandler) ListPromoCodes(ctx context.Context, _ *commonpb.Empty) (*pb.ListPromoCodesResponse, error) {
+	rows, err := h.svc.ListPromoCodes(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -108,7 +116,9 @@ func (handler *BookingHandler) ListPromoCodes(ctx context.Context, _ *commonpb.E
 	return out, nil
 }
 
-func (handler *BookingHandler) CreatePromoCode(ctx context.Context, req *pb.CreatePromoCodeRequest) (*pb.PromoCode, error) {
+// CreatePromoCode is admin-only; admin-service forwards a JWT with role=admin.
+// The role check lives here so a stolen user-JWT can't escalate.
+func (h *BookingHandler) CreatePromoCode(ctx context.Context, req *pb.CreatePromoCodeRequest) (*pb.PromoCode, error) {
 	role, _ := interceptor.RoleFrom(ctx)
 	if role != "admin" {
 		return nil, status.Error(codes.PermissionDenied, "admin role required")
@@ -125,30 +135,36 @@ func (handler *BookingHandler) CreatePromoCode(ctx context.Context, req *pb.Crea
 		ExpiresAt:      expires,
 		MaxRedemptions: int(req.GetMaxRedemptions()),
 	}
-	if err := handler.svc.CreatePromoCode(ctx, p); err != nil {
+	if err := h.svc.CreatePromoCode(ctx, p); err != nil {
 		return nil, err
 	}
 	return promoToProto(p), nil
 }
 
-func (handler *BookingHandler) UpdatePromoCode(ctx context.Context, req *pb.UpdatePromoCodeRequest) (*pb.PromoCode, error) {
+// UpdatePromoCode adjusts a live promo's discount / expiry / cap. Same admin
+// gate as Create; the code is the primary key so we look it up first.
+func (h *BookingHandler) UpdatePromoCode(ctx context.Context, req *pb.UpdatePromoCodeRequest) (*pb.PromoCode, error) {
 	role, _ := interceptor.RoleFrom(ctx)
 	if role != "admin" {
 		return nil, status.Error(codes.PermissionDenied, "admin role required")
 	}
 	var expires *time.Time
 	if req.GetExpiresAt() > 0 {
-		time := time.Unix(req.GetExpiresAt(), 0).UTC()
-		expires = &time
+		t := time.Unix(req.GetExpiresAt(), 0).UTC()
+		expires = &t
 	}
-	promo, err := handler.svc.UpdatePromoCode(ctx, req.GetCode(), req.GetDiscountAmount(), expires, int(req.GetMaxRedemptions()))
+	p, err := h.svc.UpdatePromoCode(ctx, req.GetCode(), req.GetDiscountAmount(), expires, int(req.GetMaxRedemptions()))
 	if err != nil {
 		return nil, err
 	}
-	return promoToProto(promo), nil
+	return promoToProto(p), nil
 }
 
-func (handler *BookingHandler) Checkout(ctx context.Context, req *pb.CheckoutRequest) (*pb.Order, error) {
+// ---------------------------------------------------------------------------
+// Checkout / history
+// ---------------------------------------------------------------------------
+
+func (h *BookingHandler) Checkout(ctx context.Context, req *pb.CheckoutRequest) (*pb.Order, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
@@ -157,7 +173,7 @@ func (handler *BookingHandler) Checkout(ctx context.Context, req *pb.CheckoutReq
 	if pm == "" {
 		return nil, status.Error(codes.InvalidArgument, "payment_method required")
 	}
-	o, items, err := handler.svc.Checkout(ctx, service.CheckoutInput{
+	o, items, err := h.svc.Checkout(ctx, service.CheckoutInput{
 		UserID:          uid,
 		PaymentMethod:   pm,
 		IdempotencyKey:  req.GetIdempotencyKey(),
@@ -169,7 +185,7 @@ func (handler *BookingHandler) Checkout(ctx context.Context, req *pb.CheckoutReq
 	return orderToProto(o, items), nil
 }
 
-func (handler *BookingHandler) GetOrders(ctx context.Context, req *pb.GetOrdersRequest) (*pb.OrdersPage, error) {
+func (h *BookingHandler) GetOrders(ctx context.Context, req *pb.GetOrdersRequest) (*pb.OrdersPage, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
@@ -182,41 +198,56 @@ func (handler *BookingHandler) GetOrders(ctx context.Context, req *pb.GetOrdersR
 	if pageSize == 0 {
 		pageSize = 20
 	}
-	rows, total, err := handler.svc.GetOrders(ctx, uid, page, pageSize)
+	rows, total, err := h.svc.GetOrders(ctx, uid, page, pageSize)
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	// Attach each order's line items so the client can show them and filter
+	// flights vs hotels. Without this the list returned orders with empty
+	// items, which made the My Tickets Flights/Hotels filters show nothing.
+	orderIDs := make([]string, len(rows))
+	for i := range rows {
+		orderIDs[i] = rows[i].ID
+	}
+	itemsByOrder, err := h.svc.GetOrderItems(ctx, orderIDs)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	out := &pb.OrdersPage{Page: int32(page), PageSize: int32(pageSize), Total: int32(total)}
 	for i := range rows {
-		out.Orders = append(out.Orders, orderToProto(&rows[i], nil))
+		out.Orders = append(out.Orders, orderToProto(&rows[i], itemsByOrder[rows[i].ID]))
 	}
 	return out, nil
 }
 
-func (handler *BookingHandler) GetOrder(ctx context.Context, req *pb.GetOrderRequest) (*pb.Order, error) {
+func (h *BookingHandler) GetOrder(ctx context.Context, req *pb.GetOrderRequest) (*pb.Order, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	o, items, err := handler.svc.GetOrder(ctx, uid, req.GetId())
+	o, items, err := h.svc.GetOrder(ctx, uid, req.GetId())
 	if err != nil {
 		return nil, err
 	}
 	return orderToProto(o, items), nil
 }
 
-func cartViewToProto(view *service.CartView) *pb.Cart {
+// ---------------------------------------------------------------------------
+// glue
+// ---------------------------------------------------------------------------
+
+func cartViewToProto(v *service.CartView) *pb.Cart {
 	out := &pb.Cart{
-		UserId:          view.Cart.UserID,
-		PromoCode:       view.Cart.PromoCode,
-		Discount:        view.Discount,
-		Subtotal:        view.Subtotal,
-		Total:           view.Total,
-		Currency:        view.Cart.Currency,
-		HasExpiredItems: view.HasExpiredItems,
+		UserId:          v.Cart.UserID,
+		PromoCode:       v.Cart.PromoCode,
+		Discount:        v.Discount,
+		Subtotal:        v.Subtotal,
+		Total:           v.Total,
+		Currency:        v.Cart.Currency,
+		HasExpiredItems: v.HasExpiredItems,
 	}
-	for i := range view.Items {
-		it := &view.Items[i]
+	for i := range v.Items {
+		it := &v.Items[i]
 		exp := int64(0)
 		if it.ExpiresAt != nil {
 			exp = it.ExpiresAt.Unix()
@@ -246,41 +277,44 @@ func cartViewToProto(view *service.CartView) *pb.Cart {
 	return out
 }
 
-func promoToProto(promo *domain.PromoCode) *pb.PromoCode {
+func promoToProto(p *domain.PromoCode) *pb.PromoCode {
 	exp := int64(0)
-	if promo.ExpiresAt != nil {
-		exp = promo.ExpiresAt.Unix()
+	if p.ExpiresAt != nil {
+		exp = p.ExpiresAt.Unix()
 	}
 	return &pb.PromoCode{
-		Code: promo.Code, DiscountAmount: promo.DiscountAmount, Currency: promo.Currency,
-		ExpiresAt: exp, MaxRedemptions: int32(promo.MaxRedemptions), RedeemedCount: int32(promo.RedeemedCount),
+		Code: p.Code, DiscountAmount: p.DiscountAmount, Currency: p.Currency,
+		ExpiresAt: exp, MaxRedemptions: int32(p.MaxRedemptions), RedeemedCount: int32(p.RedeemedCount),
 	}
 }
 
-func orderToProto(order *domain.Order, items []domain.OrderItem) *pb.Order {
+func orderToProto(o *domain.Order, items []domain.OrderItem) *pb.Order {
 	out := &pb.Order{
-		Id: order.ID, UserId: order.UserID,
-		Status:        orderStatusToProto(order.Status),
-		PaymentMethod: paymentMethodToProto(order.PaymentMethod),
-		PromoCode:     order.PromoCode,
-		Discount:      order.Discount,
-		Subtotal:      order.Subtotal,
-		Total:         order.Total,
-		Currency:      order.Currency,
-		CreatedAt:     order.CreatedAt.Unix(),
+		Id: o.ID, UserId: o.UserID,
+		Status:        orderStatusToProto(o.Status),
+		PaymentMethod: paymentMethodToProto(o.PaymentMethod),
+		PromoCode:     o.PromoCode,
+		Discount:      o.Discount,
+		Subtotal:      o.Subtotal,
+		Total:         o.Total,
+		Currency:      o.Currency,
+		CreatedAt:     o.CreatedAt.Unix(),
+	}
+	if o.ReservationDate != nil {
+		out.ReservationDate = o.ReservationDate.Unix()
 	}
 	for i := range items {
-		item := &items[i]
+		it := &items[i]
 		out.Items = append(out.Items, &pb.OrderItem{
-			Id: item.ID, Kind: kindFromString(item.Kind), RefId: item.RefID,
-			DisplayName: item.DisplayName, Quantity: int32(item.Quantity), UnitPrice: item.UnitPrice,
+			Id: it.ID, Kind: kindFromString(it.Kind), RefId: it.RefID,
+			DisplayName: it.DisplayName, Quantity: int32(it.Quantity), UnitPrice: it.UnitPrice,
 		})
 	}
 	return out
 }
 
-func itemKindToString(kind pb.ItemKind) string {
-	switch kind {
+func itemKindToString(k pb.ItemKind) string {
+	switch k {
 	case pb.ItemKind_FLIGHT_ITEM:
 		return "FLIGHT"
 	case pb.ItemKind_HOTEL_ITEM:
@@ -290,8 +324,8 @@ func itemKindToString(kind pb.ItemKind) string {
 	}
 }
 
-func kindFromString(text string) pb.ItemKind {
-	switch text {
+func kindFromString(s string) pb.ItemKind {
+	switch s {
 	case "FLIGHT":
 		return pb.ItemKind_FLIGHT_ITEM
 	case "HOTEL":
@@ -301,8 +335,8 @@ func kindFromString(text string) pb.ItemKind {
 	}
 }
 
-func paymentMethodToString(payment pb.PaymentMethod) string {
-	switch payment {
+func paymentMethodToString(p pb.PaymentMethod) string {
+	switch p {
 	case pb.PaymentMethod_WALLET:
 		return "WALLET"
 	case pb.PaymentMethod_CARD:
@@ -312,8 +346,8 @@ func paymentMethodToString(payment pb.PaymentMethod) string {
 	}
 }
 
-func paymentMethodToProto(text string) pb.PaymentMethod {
-	switch text {
+func paymentMethodToProto(s string) pb.PaymentMethod {
+	switch s {
 	case "WALLET":
 		return pb.PaymentMethod_WALLET
 	case "CARD":
@@ -323,8 +357,8 @@ func paymentMethodToProto(text string) pb.PaymentMethod {
 	}
 }
 
-func orderStatusToProto(status string) pb.OrderStatus {
-	switch status {
+func orderStatusToProto(s string) pb.OrderStatus {
+	switch s {
 	case "PENDING":
 		return pb.OrderStatus_PENDING
 	case "CONFIRMED":

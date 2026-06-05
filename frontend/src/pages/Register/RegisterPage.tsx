@@ -13,9 +13,14 @@ import {
   isValidPassword,
 } from "../../utils/validators";
 
+// Profile-picture upload caps. Anything bigger gets rejected client-side with
+// a clear message; the server enforces 2 MB regardless.
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
+// reCAPTCHA gate — only enforce client-side when a site key is configured.
+// Mirrors the LoginPage convention so dev runs with VITE_RECAPTCHA_SITE_KEY=""
+// don't get stuck unable to submit.
 const RECAPTCHA_REQUIRED = !!(import.meta as { env?: { VITE_RECAPTCHA_SITE_KEY?: string } }).env?.VITE_RECAPTCHA_SITE_KEY;
 
 export function RegisterPage() {
@@ -31,13 +36,21 @@ export function RegisterPage() {
     firstName: "",
     lastName: "",
     dob: "",
+    // Empty by default — see errors.gender below; submit is gated on a real
+    // selection so we never send "" to the server.
     gender: "" as "" | "male" | "female",
     subscribeNewsletter: true,
     securityQuestionId: 0,
     securityQuestionAnswer: "",
   });
+  // Profile picture lives outside `form` because it's a File/dataURL, not a
+  // serializable form field. avatarDataURL is what gets sent to the server.
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarDataURL, setAvatarDataURL] = useState<string>("");
+  // Avatar errors are rendered inline next to the file input so they stay
+  // close to the source — using the global error banner for "wrong file
+  // type" was confusing because it visually sat at the top of the form,
+  // far away from the file picker.
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +65,7 @@ export function RegisterPage() {
       .catch((err) => setError((err as Error).message));
   }, [listSecurityQuestions]);
 
+  // ---- Per-field validation ----
   const errors: Record<string, string | null> = {
     email: !form.email
       ? "Email is required"
@@ -94,9 +108,13 @@ export function RegisterPage() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    // Hard double-submit guard. The button is `disabled={busy}` too, but a
+    // quick double-click can land both clicks before React commits the state
+    // update — refuse the second one explicitly.
     if (busy) return;
     setError(null);
 
+    // Touch all fields
     const allTouched: Record<string, boolean> = {};
     Object.keys(errors).forEach((k) => (allTouched[k] = true));
     setTouched(allTouched);
@@ -107,6 +125,8 @@ export function RegisterPage() {
       return;
     }
     if (avatarError) {
+      // Avatar errors are sticky until the user picks a valid file or clears
+      // the input — surface to the banner too so submit isn't silently no-op.
       setError(avatarError);
       return;
     }
@@ -125,6 +145,8 @@ export function RegisterPage() {
         firstName: form.firstName,
         lastName: form.lastName,
         dob: form.dob,
+        // form.gender is "" only when validation slipped through; safe at this
+        // point because hasErrors guard ran above.
         gender: form.gender || "male",
         subscribeNewsletter: form.subscribeNewsletter,
         securityQuestionId: form.securityQuestionId,
@@ -132,6 +154,9 @@ export function RegisterPage() {
         recaptchaToken,
         avatarDataUrl: avatarDataURL,
       });
+      // Account is created in IsActivated=false state and an OTP code is
+      // emailed. Bounce to /activate with the email pre-filled so the user
+      // can paste the code from their inbox.
       navigate("/activate", {
         replace: true,
         state: { email: form.email },
@@ -144,6 +169,8 @@ export function RegisterPage() {
     }
   };
 
+  // Read the chosen file as a data URL we can ship to the server. Strict
+  // type/size checks fail fast so the user gets a useful error before submit.
   const onAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
     setAvatarError(null);
@@ -209,6 +236,7 @@ export function RegisterPage() {
           </div>
         )}
 
+        {/* ---- Email ---- */}
         <div className="field">
           <label htmlFor="reg-email">Email</label>
           <input
@@ -230,6 +258,7 @@ export function RegisterPage() {
           )}
         </div>
 
+        {/* ---- Names ---- */}
         <div className="grid-row-2">
           <div className="field">
             <label htmlFor="reg-first">First name</label>
@@ -265,6 +294,7 @@ export function RegisterPage() {
           </div>
         </div>
 
+        {/* ---- Date of birth ---- */}
         <div className="field">
           <label htmlFor="reg-dob">Date of birth</label>
           <input
@@ -284,6 +314,7 @@ export function RegisterPage() {
           )}
         </div>
 
+        {/* ---- Gender (radio buttons; empty by default — must be picked) ---- */}
         <div className="field">
           <label>Gender</label>
           <div className="radio-group" data-testid="register-gender">
@@ -323,6 +354,7 @@ export function RegisterPage() {
           )}
         </div>
 
+        {/* ---- Profile picture (optional, uploaded inline as data URL) ---- */}
         <div className="field">
           <label htmlFor="reg-avatar">Profile picture <span style={{ color: "var(--c-text-muted)", fontWeight: "normal" }}>(optional)</span></label>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -353,6 +385,8 @@ export function RegisterPage() {
                 data-testid="register-avatar"
                 style={{
                   width: "100%",
+                  // Native file inputs default to the file's intrinsic width,
+                  // which can punch through the parent. Cap and clip.
                   maxWidth: "100%",
                   boxSizing: "border-box",
                   fontSize: "0.85rem",
@@ -394,6 +428,7 @@ export function RegisterPage() {
 
         <div className="divider">Account Security</div>
 
+        {/* ---- Password ---- */}
         <div className="field">
           <label htmlFor="reg-password">Password</label>
           <PasswordInput
@@ -413,6 +448,7 @@ export function RegisterPage() {
           )}
         </div>
 
+        {/* ---- Confirm Password ---- */}
         <div className="field">
           <label htmlFor="reg-confirm">Confirm password</label>
           <PasswordInput
@@ -436,6 +472,7 @@ export function RegisterPage() {
             )}
         </div>
 
+        {/* ---- Security Question ---- */}
         <div className="field">
           <label htmlFor="reg-sq">Security question</label>
           <select
@@ -480,6 +517,7 @@ export function RegisterPage() {
           )}
         </div>
 
+        {/* ---- Newsletter ---- */}
         <div className="checkbox-row">
           <input
             id="reg-newsletter"
@@ -491,6 +529,7 @@ export function RegisterPage() {
           <label htmlFor="reg-newsletter">Send me travel deals by email</label>
         </div>
 
+        {/* ---- reCAPTCHA ---- */}
         <div className="field" style={{ marginTop: 8 }}>
           <Recaptcha ref={captchaRef} />
         </div>

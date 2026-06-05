@@ -226,7 +226,7 @@ const file_common_proto_rawDesc = "" +
 	"\rSortDirection\x12\x1e\n" +
 	"\x1aSORT_DIRECTION_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03ASC\x10\x01\x12\b\n" +
-	"\x04DESC\x10\x02B+Z)github.com/travelohi/backend/proto/commonb\x06proto3"
+	"\x04DESC\x10\x02B#Z!github.com/travelohi/proto/commonb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

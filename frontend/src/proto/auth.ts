@@ -12,11 +12,15 @@ import { Empty } from "./common";
 
 export const protobufPackage = "travelohi.auth";
 
-/** All about OTP */
 export enum OTPPurpose {
   OTP_PURPOSE_UNSPECIFIED = 0,
   OTP_PURPOSE_PASSWORD_RESET = 1,
   OTP_PURPOSE_ACTIVATION = 2,
+  /**
+   * OTP_PURPOSE_LOGIN - OTP_PURPOSE_LOGIN — single-use code issued for passwordless login.
+   * RequestOTP with this purpose mails a 6-digit code; LoginWithOTP
+   * verifies the code and issues a normal access+refresh token pair.
+   */
   OTP_PURPOSE_LOGIN = 3,
   UNRECOGNIZED = -1,
 }
@@ -67,12 +71,16 @@ export interface RegisterRequest {
   password: string;
   firstName: string;
   lastName: string;
+  /** YYYY-MM-DD */
   dob: string;
+  /** "male" | "female" */
   gender: string;
   subscribeNewsletter: boolean;
   securityQuestionId: number;
   securityQuestionAnswer: string;
+  /** optional in MVP */
   recaptchaToken: string;
+  /** optional inline avatar uploaded at registration */
   avatarDataUrl: string;
 }
 
@@ -84,6 +92,7 @@ export interface RegisterResponse {
 export interface LoginRequest {
   email: string;
   password: string;
+  /** optional in MVP */
   recaptchaToken: string;
 }
 
@@ -92,7 +101,9 @@ export interface LoginResponse {
   refreshToken: string;
   userId: string;
   role: string;
+  /** unix seconds (access token) */
   expiresAt: number;
+  /** unix seconds (refresh token) */
   refreshExpiresAt: number;
 }
 
@@ -105,6 +116,7 @@ export interface ValidateTokenResponse {
   userId: string;
   role: string;
   jti: string;
+  /** when invalid */
   reason: string;
 }
 
@@ -119,6 +131,7 @@ export interface RequestOTPRequest {
 
 export interface RequestOTPResponse {
   sent: boolean;
+  /** unix seconds; clients may poll the email */
   expiresAt: number;
 }
 
@@ -130,16 +143,18 @@ export interface VerifyOTPRequest {
 
 export interface VerifyOTPResponse {
   verified: boolean;
+  /** short-lived token consumed by ResetPassword */
   resetToken: string;
 }
 
 export interface LoginWithOTPRequest {
   email: string;
+  /** 6-digit OTP from the login email */
   code: string;
+  /** verified the same way as password Login */
   recaptchaToken: string;
 }
 
-/** All about Security Questions */
 export interface SecurityQuestion {
   id: number;
   text: string;
@@ -159,10 +174,11 @@ export interface LookupSecurityQuestionResponse {
   questionText: string;
 }
 
-/** All about Password Reset */
 export interface ResetPasswordRequest {
   email: string;
+  /** returned by VerifyOTP */
   resetToken: string;
+  /** must match the stored bcrypt hash */
   securityAnswer: string;
   newPassword: string;
 }
@@ -171,7 +187,6 @@ export interface ResetPasswordResponse {
   changed: boolean;
 }
 
-/** All about Admin */
 export interface AdminUserView {
   userId: string;
   email: string;
@@ -2588,27 +2603,31 @@ export const SetRoleRequest: MessageFns<SetRoleRequest> = {
 };
 
 export interface AuthService {
-  /** Tes */
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse>;
-  /** Basic Authentication */
+  /** Core flow */
   Register(request: DeepPartial<RegisterRequest>, metadata?: grpc.Metadata): Promise<RegisterResponse>;
   Login(request: DeepPartial<LoginRequest>, metadata?: grpc.Metadata): Promise<LoginResponse>;
   Logout(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<Empty>;
   ValidateToken(request: DeepPartial<ValidateTokenRequest>, metadata?: grpc.Metadata): Promise<ValidateTokenResponse>;
   RefreshToken(request: DeepPartial<RefreshTokenRequest>, metadata?: grpc.Metadata): Promise<LoginResponse>;
-  /** Buat OTP */
+  /** OTP (used for activation + password reset + passwordless login) */
   RequestOTP(request: DeepPartial<RequestOTPRequest>, metadata?: grpc.Metadata): Promise<RequestOTPResponse>;
   VerifyOTP(request: DeepPartial<VerifyOTPRequest>, metadata?: grpc.Metadata): Promise<VerifyOTPResponse>;
+  /**
+   * Passwordless login. Caller must first hit RequestOTP with
+   * purpose=OTP_PURPOSE_LOGIN and read the 6-digit code from email, then
+   * submit it here to receive a normal access+refresh token pair.
+   */
   LoginWithOTP(request: DeepPartial<LoginWithOTPRequest>, metadata?: grpc.Metadata): Promise<LoginResponse>;
-  /** Buat Security Question */
+  /** Security questions (registration UI + password reset) */
   ListSecurityQuestions(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<ListSecurityQuestionsResponse>;
   LookupSecurityQuestion(
     request: DeepPartial<LookupSecurityQuestionRequest>,
     metadata?: grpc.Metadata,
   ): Promise<LookupSecurityQuestionResponse>;
-  /** Buat Reset Password */
+  /** Password reset (requires verified OTP + correct security answer) */
   ResetPassword(request: DeepPartial<ResetPasswordRequest>, metadata?: grpc.Metadata): Promise<ResetPasswordResponse>;
-  /** Admin Only */
+  /** ----- Admin-only (caller must present a JWT with role == "admin") ----- */
   ListUsers(request: DeepPartial<ListUsersRequest>, metadata?: grpc.Metadata): Promise<ListUsersResponse>;
   BanUser(request: DeepPartial<BanUserRequest>, metadata?: grpc.Metadata): Promise<Empty>;
   UnbanUser(request: DeepPartial<UnbanUserRequest>, metadata?: grpc.Metadata): Promise<Empty>;

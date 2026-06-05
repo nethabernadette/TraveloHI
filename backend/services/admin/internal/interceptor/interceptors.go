@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	authpb "github.com/travelohi/backend/services/admin/internal/pb/auth"
+	authpb "github.com/travelohi/services/admin/internal/pb/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -38,10 +38,10 @@ func Logging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
 		defer func() {
-			if recovered := recover(); recovered != nil {
+			if r := recover(); r != nil {
 				logger.Error("panic recovered",
 					"method", info.FullMethod,
-					"panic", recovered,
+					"panic", r,
 					"stack", string(debug.Stack()),
 				)
 				err = status.Errorf(codes.Internal, "internal server error")
@@ -51,6 +51,7 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
+// publicMethods bypass JWT validation entirely.
 var publicMethods = map[string]struct{}{
 	"/travelohi.admin.AdminService/Ping":                              {},
 	"/grpc.health.v1.Health/Check":                                    {},
@@ -59,6 +60,8 @@ var publicMethods = map[string]struct{}{
 	"/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo":  {},
 }
 
+// Role-gated: this is the *whole point* of admin-service — every non-public
+// RPC requires role=="admin". The handler then logs the action to audit_log.
 func RoleGate(authCli authpb.AuthServiceClient) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		if _, ok := publicMethods[info.FullMethod]; ok {
@@ -105,15 +108,18 @@ func extractBearer(ctx context.Context) string {
 }
 
 func UserIDFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxUserIDKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxUserIDKey).(string)
+	return v, ok
 }
 
 func TokenFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxTokenKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxTokenKey).(string)
+	return v, ok
 }
 
+// Forward attaches the admin's bearer token to an outgoing gRPC call so
+// downstream services (auth-service, booking-service, email-service) see the
+// admin JWT in turn.
 func Forward(ctx context.Context) context.Context {
 	token, ok := TokenFrom(ctx)
 	if !ok || token == "" {

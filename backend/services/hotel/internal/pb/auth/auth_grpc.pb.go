@@ -8,7 +8,7 @@ package auth
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/hotel/internal/pb/common"
+	common "github.com/travelohi/services/hotel/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -42,24 +42,26 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type AuthServiceClient interface {
-	// Tes
 	Ping(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*PingResponse, error)
-	// Basic Authentication
+	// Core flow
 	Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
 	Login(ctx context.Context, in *LoginRequest, opts ...grpc.CallOption) (*LoginResponse, error)
 	Logout(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*common.Empty, error)
 	ValidateToken(ctx context.Context, in *ValidateTokenRequest, opts ...grpc.CallOption) (*ValidateTokenResponse, error)
 	RefreshToken(ctx context.Context, in *RefreshTokenRequest, opts ...grpc.CallOption) (*LoginResponse, error)
-	// Buat OTP
+	// OTP (used for activation + password reset + passwordless login)
 	RequestOTP(ctx context.Context, in *RequestOTPRequest, opts ...grpc.CallOption) (*RequestOTPResponse, error)
 	VerifyOTP(ctx context.Context, in *VerifyOTPRequest, opts ...grpc.CallOption) (*VerifyOTPResponse, error)
+	// Passwordless login. Caller must first hit RequestOTP with
+	// purpose=OTP_PURPOSE_LOGIN and read the 6-digit code from email, then
+	// submit it here to receive a normal access+refresh token pair.
 	LoginWithOTP(ctx context.Context, in *LoginWithOTPRequest, opts ...grpc.CallOption) (*LoginResponse, error)
-	// Buat Security Question
+	// Security questions (registration UI + password reset)
 	ListSecurityQuestions(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*ListSecurityQuestionsResponse, error)
 	LookupSecurityQuestion(ctx context.Context, in *LookupSecurityQuestionRequest, opts ...grpc.CallOption) (*LookupSecurityQuestionResponse, error)
-	// Buat Reset Password
+	// Password reset (requires verified OTP + correct security answer)
 	ResetPassword(ctx context.Context, in *ResetPasswordRequest, opts ...grpc.CallOption) (*ResetPasswordResponse, error)
-	// Admin Only
+	// ----- Admin-only (caller must present a JWT with role == "admin") -----
 	ListUsers(ctx context.Context, in *ListUsersRequest, opts ...grpc.CallOption) (*ListUsersResponse, error)
 	BanUser(ctx context.Context, in *BanUserRequest, opts ...grpc.CallOption) (*common.Empty, error)
 	UnbanUser(ctx context.Context, in *UnbanUserRequest, opts ...grpc.CallOption) (*common.Empty, error)
@@ -238,24 +240,26 @@ func (c *authServiceClient) SetRole(ctx context.Context, in *SetRoleRequest, opt
 // All implementations must embed UnimplementedAuthServiceServer
 // for forward compatibility.
 type AuthServiceServer interface {
-	// Tes
 	Ping(context.Context, *common.Empty) (*PingResponse, error)
-	// Basic Authentication
+	// Core flow
 	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
 	Logout(context.Context, *common.Empty) (*common.Empty, error)
 	ValidateToken(context.Context, *ValidateTokenRequest) (*ValidateTokenResponse, error)
 	RefreshToken(context.Context, *RefreshTokenRequest) (*LoginResponse, error)
-	// Buat OTP
+	// OTP (used for activation + password reset + passwordless login)
 	RequestOTP(context.Context, *RequestOTPRequest) (*RequestOTPResponse, error)
 	VerifyOTP(context.Context, *VerifyOTPRequest) (*VerifyOTPResponse, error)
+	// Passwordless login. Caller must first hit RequestOTP with
+	// purpose=OTP_PURPOSE_LOGIN and read the 6-digit code from email, then
+	// submit it here to receive a normal access+refresh token pair.
 	LoginWithOTP(context.Context, *LoginWithOTPRequest) (*LoginResponse, error)
-	// Buat Security Question
+	// Security questions (registration UI + password reset)
 	ListSecurityQuestions(context.Context, *common.Empty) (*ListSecurityQuestionsResponse, error)
 	LookupSecurityQuestion(context.Context, *LookupSecurityQuestionRequest) (*LookupSecurityQuestionResponse, error)
-	// Buat Reset Password
+	// Password reset (requires verified OTP + correct security answer)
 	ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error)
-	// Admin Only
+	// ----- Admin-only (caller must present a JWT with role == "admin") -----
 	ListUsers(context.Context, *ListUsersRequest) (*ListUsersResponse, error)
 	BanUser(context.Context, *BanUserRequest) (*common.Empty, error)
 	UnbanUser(context.Context, *UnbanUserRequest) (*common.Empty, error)

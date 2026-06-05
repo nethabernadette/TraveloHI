@@ -9,18 +9,18 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/travelohi/backend/services/booking/internal/cache"
-	"github.com/travelohi/backend/services/booking/internal/domain"
-	"github.com/travelohi/backend/services/booking/internal/handler"
-	"github.com/travelohi/backend/services/booking/internal/interceptor"
-	authpb "github.com/travelohi/backend/services/booking/internal/pb/auth"
-	bookingpb "github.com/travelohi/backend/services/booking/internal/pb/booking"
-	emailpb "github.com/travelohi/backend/services/booking/internal/pb/email"
-	flightpb "github.com/travelohi/backend/services/booking/internal/pb/flight"
-	hotelpb "github.com/travelohi/backend/services/booking/internal/pb/hotel"
-	walletpb "github.com/travelohi/backend/services/booking/internal/pb/wallet"
-	"github.com/travelohi/backend/services/booking/internal/repository"
-	"github.com/travelohi/backend/services/booking/internal/service"
+	"github.com/travelohi/services/booking/internal/cache"
+	"github.com/travelohi/services/booking/internal/domain"
+	"github.com/travelohi/services/booking/internal/handler"
+	"github.com/travelohi/services/booking/internal/interceptor"
+	authpb "github.com/travelohi/services/booking/internal/pb/auth"
+	bookingpb "github.com/travelohi/services/booking/internal/pb/booking"
+	emailpb "github.com/travelohi/services/booking/internal/pb/email"
+	flightpb "github.com/travelohi/services/booking/internal/pb/flight"
+	hotelpb "github.com/travelohi/services/booking/internal/pb/hotel"
+	walletpb "github.com/travelohi/services/booking/internal/pb/wallet"
+	"github.com/travelohi/services/booking/internal/repository"
+	"github.com/travelohi/services/booking/internal/service"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -32,15 +32,15 @@ import (
 )
 
 func env(key, def string) string {
-	if env := os.Getenv(key); env != "" {
-		return env
+	if v := os.Getenv(key); v != "" {
+		return v
 	}
 	return def
 }
 
 func dbName() string {
-	if env := os.Getenv("DB_NAME"); env != "" {
-		return env
+	if v := os.Getenv("DB_NAME"); v != "" {
+		return v
 	}
 	return env("POSTGRES_DB", "order_db")
 }
@@ -116,7 +116,7 @@ func main() {
 	cartRepo := repository.NewCartRepository(db)
 	promoRepo := repository.NewPromoRepository(db)
 	orderRepo := repository.NewOrderRepository(db)
-	svc := service.NewBookingService(service.Dependencies{
+	svc := service.NewBookingService(service.Deps{
 		Carts: cartRepo, Promos: promoRepo, Orders: orderRepo,
 		Cache: cc, Flight: flightCli, Hotel: hotelCli, Wallet: walletCli, Email: emailCli,
 		Logger: logger, Currency: env("BOOKING_DEFAULT_CURRENCY", "USD"),
@@ -138,9 +138,9 @@ func main() {
 
 	bookingpb.RegisterBookingServiceServer(srv, handler.NewBookingHandler(svc))
 
-	health := health.NewServer()
-	health.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
-	healthpb.RegisterHealthServer(srv, health)
+	hs := health.NewServer()
+	hs.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+	healthpb.RegisterHealthServer(srv, hs)
 	reflection.Register(srv)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

@@ -9,16 +9,16 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/travelohi/backend/services/admin/internal/domain"
-	"github.com/travelohi/backend/services/admin/internal/handler"
-	"github.com/travelohi/backend/services/admin/internal/interceptor"
-	pb "github.com/travelohi/backend/services/admin/internal/pb/admin"
-	authpb "github.com/travelohi/backend/services/admin/internal/pb/auth"
-	bookingpb "github.com/travelohi/backend/services/admin/internal/pb/booking"
-	emailpb "github.com/travelohi/backend/services/admin/internal/pb/email"
-	flightpb "github.com/travelohi/backend/services/admin/internal/pb/flight"
-	hotelpb "github.com/travelohi/backend/services/admin/internal/pb/hotel"
-	"github.com/travelohi/backend/services/admin/internal/repository"
+	"github.com/travelohi/services/admin/internal/domain"
+	"github.com/travelohi/services/admin/internal/handler"
+	"github.com/travelohi/services/admin/internal/interceptor"
+	pb "github.com/travelohi/services/admin/internal/pb/admin"
+	authpb "github.com/travelohi/services/admin/internal/pb/auth"
+	bookingpb "github.com/travelohi/services/admin/internal/pb/booking"
+	emailpb "github.com/travelohi/services/admin/internal/pb/email"
+	flightpb "github.com/travelohi/services/admin/internal/pb/flight"
+	hotelpb "github.com/travelohi/services/admin/internal/pb/hotel"
+	"github.com/travelohi/services/admin/internal/repository"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -30,15 +30,15 @@ import (
 )
 
 func env(key, def string) string {
-	if env := os.Getenv(key); env != "" {
-		return env
+	if v := os.Getenv(key); v != "" {
+		return v
 	}
 	return def
 }
 
 func dbName() string {
-	if env := os.Getenv("DB_NAME"); env != "" {
-		return env
+	if v := os.Getenv("DB_NAME"); v != "" {
+		return v
 	}
 	return env("POSTGRES_DB", "admin_db")
 }
@@ -119,7 +119,7 @@ func main() {
 		),
 	)
 
-	pb.RegisterAdminServiceServer(srv, handler.NewAdminHandler(handler.Dependencies{
+	pb.RegisterAdminServiceServer(srv, handler.NewAdminHandler(handler.Deps{
 		Audit: audit, Auth: authCli, Booking: bookingCli, Email: emailCli,
 		Flight: flightCli, Hotel: hotelCli, Logger: logger,
 	}))

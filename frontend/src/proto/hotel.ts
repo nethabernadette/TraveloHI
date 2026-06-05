@@ -17,7 +17,15 @@ export enum HotelSort {
   RATING_DESC = 1,
   PRICE_ASC = 2,
   PRICE_DESC = 3,
+  /**
+   * ROOMS_DESC - ROOMS_DESC — sort by total room inventory (sum of room_types.total_rooms)
+   * per hotel, descending. Surfaces "most rooms available".
+   */
   ROOMS_DESC = 4,
+  /**
+   * REVIEWS_DESC - REVIEWS_DESC — sort by hotel.review_count descending. The column is
+   * already maintained by SubmitReview.
+   */
   REVIEWS_DESC = 5,
   UNRECOGNIZED = -1,
 }
@@ -75,8 +83,17 @@ export interface InsertHotelRequest {
   country: string;
   description: string;
   starRating: number;
+  /**
+   * legacy: seed code may pass external URLs here. Admin UI uploads go through
+   * image_data + image_content_types instead so the bytes live in Postgres.
+   */
   images: string[];
   facilityIds: string[];
+  /**
+   * Multi-file upload from the admin form. Each element of image_data is a
+   * raw byte payload, paired index-for-index with image_content_types
+   * ("image/jpeg" etc.). Server stores both columns on hotel_images.
+   */
   imageData: Uint8Array[];
   imageContentTypes: string[];
 }
@@ -92,7 +109,6 @@ export interface Facility {
 }
 
 export interface Hotel {
-  address: string;
   id: string;
   name: string;
   city: string;
@@ -101,29 +117,44 @@ export interface Hotel {
   starRating: number;
   images: string[];
   facilities: Facility[];
+  /** average ratings across the 4 dimensions; 0..5 with one decimal */
   avgCleanliness: number;
   avgComfort: number;
   avgLocation: number;
   avgService: number;
   reviewCount: number;
+  /**
+   * Street address (PDF requires displaying the hotel address, distinct from
+   * city/country). Optional; empty until seeded/filled.
+   */
+  address: string;
 }
 
 export interface RoomType {
-  roomFacilities: never[];
   id: string;
   hotelId: string;
   name: string;
   capacity: number;
+  /** minor units / night */
   basePrice: number;
   currency: string;
   totalRooms: number;
+  /**
+   * Per-room amenities (PDF example: "non-smoking, free drinking water,
+   * bathtub"). Stored DB-side as a delimited string; surfaced here as a list.
+   */
+  roomFacilities: string[];
 }
 
 export interface Review {
-  authorAvatarUrl: string;
   id: string;
   hotelId: string;
+  /** empty when anonymous=true */
   userId: string;
+  /**
+   * Display name shown next to the review: the reviewer's real name when not
+   * anonymous (loaded from user-service), or "Anonymous User" when anonymous.
+   */
   authorLabel: string;
   anonymous: boolean;
   ratingCleanliness: number;
@@ -131,21 +162,40 @@ export interface Review {
   ratingLocation: number;
   ratingService: number;
   comment: string;
+  /** unix seconds */
   createdAt: number;
+  /**
+   * Reviewer avatar as a ready-to-render data URL ("data:<mime>;base64,...").
+   * Empty when anonymous, or when the reviewer has no profile picture (the
+   * frontend then shows a default/initial avatar).
+   */
+  authorAvatarUrl: string;
+  /** The booked order item this review is tied to (one review per booking item). */
+  orderItemId: string;
 }
 
 export interface Availability {
   roomTypeId: string;
+  /** YYYY-MM-DD */
   date: string;
   availableCount: number;
 }
 
 export interface SearchRequest {
+  /**
+   * city is also reused by the global navbar as a free-text query
+   * (name / city / country / description fuzzy match) — see
+   * hotel_handler.Search comment.
+   */
   city: string;
   minStars: number;
   sort: HotelSort;
   page: number;
   pageSize: number;
+  /**
+   * facility_ids is an AND filter: a hotel must have every listed
+   * facility to match. Empty means no facility filter.
+   */
   facilityIds: string[];
 }
 
@@ -172,7 +222,9 @@ export interface GetReviewsRequest {
 
 export interface GetAvailabilityRequest {
   hotelId: string;
+  /** YYYY-MM-DD inclusive */
   from: string;
+  /** YYYY-MM-DD inclusive */
   to: string;
 }
 
@@ -204,6 +256,11 @@ export interface PopularHotelsResponse {
 }
 
 export interface SubmitReviewRequest {
+  /**
+   * hotel_id is advisory only — the server derives the authoritative hotel from
+   * the booked order item (below) so a client can't spoof a hotel it never
+   * stayed at. Reviews are gated to a paid + completed hotel booking.
+   */
   hotelId: string;
   anonymous: boolean;
   ratingCleanliness: number;
@@ -211,6 +268,13 @@ export interface SubmitReviewRequest {
   ratingLocation: number;
   ratingService: number;
   comment: string;
+  /**
+   * The completed booking being reviewed. Required: the server loads this order
+   * (scoped to the caller) and verifies it's CONFIRMED, past its reservation
+   * date, the item is a HOTEL item, and hasn't already been reviewed.
+   */
+  orderId: string;
+  orderItemId: string;
 }
 
 function createBaseInsertHotelRequest(): InsertHotelRequest {
@@ -592,6 +656,7 @@ function createBaseHotel(): Hotel {
     avgLocation: 0,
     avgService: 0,
     reviewCount: 0,
+    address: "",
   };
 }
 
@@ -635,6 +700,9 @@ export const Hotel: MessageFns<Hotel> = {
     }
     if (message.reviewCount !== 0) {
       writer.uint32(104).int32(message.reviewCount);
+    }
+    if (message.address !== "") {
+      writer.uint32(114).string(message.address);
     }
     return writer;
   },
@@ -750,6 +818,14 @@ export const Hotel: MessageFns<Hotel> = {
           message.reviewCount = reader.int32();
           continue;
         }
+        case 14: {
+          if (tag !== 114) {
+            break;
+          }
+
+          message.address = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -800,6 +876,7 @@ export const Hotel: MessageFns<Hotel> = {
         : isSet(object.review_count)
         ? globalThis.Number(object.review_count)
         : 0,
+      address: isSet(object.address) ? globalThis.String(object.address) : "",
     };
   },
 
@@ -844,6 +921,9 @@ export const Hotel: MessageFns<Hotel> = {
     if (message.reviewCount !== 0) {
       obj.reviewCount = Math.round(message.reviewCount);
     }
+    if (message.address !== "") {
+      obj.address = message.address;
+    }
     return obj;
   },
 
@@ -865,12 +945,13 @@ export const Hotel: MessageFns<Hotel> = {
     message.avgLocation = object.avgLocation ?? 0;
     message.avgService = object.avgService ?? 0;
     message.reviewCount = object.reviewCount ?? 0;
+    message.address = object.address ?? "";
     return message;
   },
 };
 
 function createBaseRoomType(): RoomType {
-  return { id: "", hotelId: "", name: "", capacity: 0, basePrice: 0, currency: "", totalRooms: 0 };
+  return { id: "", hotelId: "", name: "", capacity: 0, basePrice: 0, currency: "", totalRooms: 0, roomFacilities: [] };
 }
 
 export const RoomType: MessageFns<RoomType> = {
@@ -895,6 +976,9 @@ export const RoomType: MessageFns<RoomType> = {
     }
     if (message.totalRooms !== 0) {
       writer.uint32(56).int32(message.totalRooms);
+    }
+    for (const v of message.roomFacilities) {
+      writer.uint32(66).string(v!);
     }
     return writer;
   },
@@ -962,6 +1046,14 @@ export const RoomType: MessageFns<RoomType> = {
           message.totalRooms = reader.int32();
           continue;
         }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.roomFacilities.push(reader.string());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -992,6 +1084,11 @@ export const RoomType: MessageFns<RoomType> = {
         : isSet(object.total_rooms)
         ? globalThis.Number(object.total_rooms)
         : 0,
+      roomFacilities: globalThis.Array.isArray(object?.roomFacilities)
+        ? object.roomFacilities.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.room_facilities)
+        ? object.room_facilities.map((e: any) => globalThis.String(e))
+        : [],
     };
   },
 
@@ -1018,6 +1115,9 @@ export const RoomType: MessageFns<RoomType> = {
     if (message.totalRooms !== 0) {
       obj.totalRooms = Math.round(message.totalRooms);
     }
+    if (message.roomFacilities?.length) {
+      obj.roomFacilities = message.roomFacilities;
+    }
     return obj;
   },
 
@@ -1033,6 +1133,7 @@ export const RoomType: MessageFns<RoomType> = {
     message.basePrice = object.basePrice ?? 0;
     message.currency = object.currency ?? "";
     message.totalRooms = object.totalRooms ?? 0;
+    message.roomFacilities = object.roomFacilities?.map((e) => e) || [];
     return message;
   },
 };
@@ -1050,6 +1151,8 @@ function createBaseReview(): Review {
     ratingService: 0,
     comment: "",
     createdAt: 0,
+    authorAvatarUrl: "",
+    orderItemId: "",
   };
 }
 
@@ -1087,6 +1190,12 @@ export const Review: MessageFns<Review> = {
     }
     if (message.createdAt !== 0) {
       writer.uint32(88).int64(message.createdAt);
+    }
+    if (message.authorAvatarUrl !== "") {
+      writer.uint32(98).string(message.authorAvatarUrl);
+    }
+    if (message.orderItemId !== "") {
+      writer.uint32(106).string(message.orderItemId);
     }
     return writer;
   },
@@ -1186,6 +1295,22 @@ export const Review: MessageFns<Review> = {
           message.createdAt = longToNumber(reader.int64());
           continue;
         }
+        case 12: {
+          if (tag !== 98) {
+            break;
+          }
+
+          message.authorAvatarUrl = reader.string();
+          continue;
+        }
+        case 13: {
+          if (tag !== 106) {
+            break;
+          }
+
+          message.orderItemId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1240,6 +1365,16 @@ export const Review: MessageFns<Review> = {
         : isSet(object.created_at)
         ? globalThis.Number(object.created_at)
         : 0,
+      authorAvatarUrl: isSet(object.authorAvatarUrl)
+        ? globalThis.String(object.authorAvatarUrl)
+        : isSet(object.author_avatar_url)
+        ? globalThis.String(object.author_avatar_url)
+        : "",
+      orderItemId: isSet(object.orderItemId)
+        ? globalThis.String(object.orderItemId)
+        : isSet(object.order_item_id)
+        ? globalThis.String(object.order_item_id)
+        : "",
     };
   },
 
@@ -1278,6 +1413,12 @@ export const Review: MessageFns<Review> = {
     if (message.createdAt !== 0) {
       obj.createdAt = Math.round(message.createdAt);
     }
+    if (message.authorAvatarUrl !== "") {
+      obj.authorAvatarUrl = message.authorAvatarUrl;
+    }
+    if (message.orderItemId !== "") {
+      obj.orderItemId = message.orderItemId;
+    }
     return obj;
   },
 
@@ -1297,6 +1438,8 @@ export const Review: MessageFns<Review> = {
     message.ratingService = object.ratingService ?? 0;
     message.comment = object.comment ?? "";
     message.createdAt = object.createdAt ?? 0;
+    message.authorAvatarUrl = object.authorAvatarUrl ?? "";
+    message.orderItemId = object.orderItemId ?? "";
     return message;
   },
 };
@@ -2402,6 +2545,8 @@ function createBaseSubmitReviewRequest(): SubmitReviewRequest {
     ratingLocation: 0,
     ratingService: 0,
     comment: "",
+    orderId: "",
+    orderItemId: "",
   };
 }
 
@@ -2427,6 +2572,12 @@ export const SubmitReviewRequest: MessageFns<SubmitReviewRequest> = {
     }
     if (message.comment !== "") {
       writer.uint32(58).string(message.comment);
+    }
+    if (message.orderId !== "") {
+      writer.uint32(66).string(message.orderId);
+    }
+    if (message.orderItemId !== "") {
+      writer.uint32(74).string(message.orderItemId);
     }
     return writer;
   },
@@ -2494,6 +2645,22 @@ export const SubmitReviewRequest: MessageFns<SubmitReviewRequest> = {
           message.comment = reader.string();
           continue;
         }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.orderId = reader.string();
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.orderItemId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2532,6 +2699,16 @@ export const SubmitReviewRequest: MessageFns<SubmitReviewRequest> = {
         ? globalThis.Number(object.rating_service)
         : 0,
       comment: isSet(object.comment) ? globalThis.String(object.comment) : "",
+      orderId: isSet(object.orderId)
+        ? globalThis.String(object.orderId)
+        : isSet(object.order_id)
+        ? globalThis.String(object.order_id)
+        : "",
+      orderItemId: isSet(object.orderItemId)
+        ? globalThis.String(object.orderItemId)
+        : isSet(object.order_item_id)
+        ? globalThis.String(object.order_item_id)
+        : "",
     };
   },
 
@@ -2558,6 +2735,12 @@ export const SubmitReviewRequest: MessageFns<SubmitReviewRequest> = {
     if (message.comment !== "") {
       obj.comment = message.comment;
     }
+    if (message.orderId !== "") {
+      obj.orderId = message.orderId;
+    }
+    if (message.orderItemId !== "") {
+      obj.orderItemId = message.orderItemId;
+    }
     return obj;
   },
 
@@ -2573,12 +2756,15 @@ export const SubmitReviewRequest: MessageFns<SubmitReviewRequest> = {
     message.ratingLocation = object.ratingLocation ?? 0;
     message.ratingService = object.ratingService ?? 0;
     message.comment = object.comment ?? "";
+    message.orderId = object.orderId ?? "";
+    message.orderItemId = object.orderItemId ?? "";
     return message;
   },
 };
 
 export interface HotelService {
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse>;
+  /** Public reads */
   Search(request: DeepPartial<SearchRequest>, metadata?: grpc.Metadata): Promise<SearchResponse>;
   GetHotel(request: DeepPartial<GetHotelRequest>, metadata?: grpc.Metadata): Promise<Hotel>;
   GetRooms(request: DeepPartial<GetRoomsRequest>, metadata?: grpc.Metadata): Promise<RoomsResponse>;
@@ -2592,7 +2778,9 @@ export interface HotelService {
     metadata?: grpc.Metadata,
   ): Promise<PopularHotelsResponse>;
   ListFacilities(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<ListFacilitiesResponse>;
+  /** Authenticated */
   SubmitReview(request: DeepPartial<SubmitReviewRequest>, metadata?: grpc.Metadata): Promise<Review>;
+  /** Admin-only (RoleGate at admin-service forwards the JWT; we re-check here) */
   InsertHotel(request: DeepPartial<InsertHotelRequest>, metadata?: grpc.Metadata): Promise<Hotel>;
 }
 

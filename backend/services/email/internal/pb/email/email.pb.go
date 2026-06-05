@@ -7,7 +7,7 @@
 package email
 
 import (
-	common "github.com/travelohi/backend/services/email/internal/pb/common"
+	common "github.com/travelohi/services/email/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -70,8 +70,8 @@ type SendRegistrationEmailRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ToEmail       string                 `protobuf:"bytes,1,opt,name=to_email,json=toEmail,proto3" json:"to_email,omitempty"`
 	FirstName     string                 `protobuf:"bytes,2,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
-	OtpCode       string                 `protobuf:"bytes,3,opt,name=otp_code,json=otpCode,proto3" json:"otp_code,omitempty"`
-	ExpiresAt     int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	OtpCode       string                 `protobuf:"bytes,4,opt,name=otp_code,json=otpCode,proto3" json:"otp_code,omitempty"`        // 6-digit activation code
+	ExpiresAt     int64                  `protobuf:"varint,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // unix seconds; informational ("expires HH:MM UTC")
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -335,7 +335,7 @@ type SendPasswordResetEmailRequest struct {
 	ToEmail       string                 `protobuf:"bytes,1,opt,name=to_email,json=toEmail,proto3" json:"to_email,omitempty"`
 	FirstName     string                 `protobuf:"bytes,2,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
 	OtpCode       string                 `protobuf:"bytes,3,opt,name=otp_code,json=otpCode,proto3" json:"otp_code,omitempty"`
-	ExpiresAt     int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // unix seconds
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -403,7 +403,7 @@ type SendLoginOtpEmailRequest struct {
 	ToEmail       string                 `protobuf:"bytes,1,opt,name=to_email,json=toEmail,proto3" json:"to_email,omitempty"`
 	FirstName     string                 `protobuf:"bytes,2,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
 	OtpCode       string                 `protobuf:"bytes,3,opt,name=otp_code,json=otpCode,proto3" json:"otp_code,omitempty"`
-	ExpiresAt     int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // unix seconds
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -524,14 +524,14 @@ const file_email_proto_rawDesc = "" +
 	"\n" +
 	"\vemail.proto\x12\x0ftravelohi.email\x1a\fcommon.proto\"(\n" +
 	"\fPingResponse\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage\"\x92\x01\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\"\xa8\x01\n" +
 	"\x1cSendRegistrationEmailRequest\x12\x19\n" +
 	"\bto_email\x18\x01 \x01(\tR\atoEmail\x12\x1d\n" +
 	"\n" +
 	"first_name\x18\x02 \x01(\tR\tfirstName\x12\x19\n" +
-	"\botp_code\x18\x03 \x01(\tR\aotpCode\x12\x1d\n" +
+	"\botp_code\x18\x04 \x01(\tR\aotpCode\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\x04 \x01(\x03R\texpiresAt\"\\\n" +
+	"expires_at\x18\x05 \x01(\x03R\texpiresAtJ\x04\b\x03\x10\x04R\x0eactivation_url\"\\\n" +
 	" SendAccountActivatedEmailRequest\x12\x19\n" +
 	"\bto_email\x18\x01 \x01(\tR\atoEmail\x12\x1d\n" +
 	"\n" +
@@ -573,7 +573,7 @@ const file_email_proto_rawDesc = "" +
 	"\x0eSendNewsletter\x12&.travelohi.email.SendNewsletterRequest\x1a\".travelohi.email.SendEmailResponse\x12l\n" +
 	"\x16SendPasswordResetEmail\x12..travelohi.email.SendPasswordResetEmailRequest\x1a\".travelohi.email.SendEmailResponse\x12b\n" +
 	"\x11SendLoginOtpEmail\x12).travelohi.email.SendLoginOtpEmailRequest\x1a\".travelohi.email.SendEmailResponse\x12r\n" +
-	"\x19SendAccountActivatedEmail\x121.travelohi.email.SendAccountActivatedEmailRequest\x1a\".travelohi.email.SendEmailResponseB*Z(github.com/travelohi/backend/proto/emailb\x06proto3"
+	"\x19SendAccountActivatedEmail\x121.travelohi.email.SendAccountActivatedEmailRequest\x1a\".travelohi.email.SendEmailResponseB\"Z github.com/travelohi/proto/emailb\x06proto3"
 
 var (
 	file_email_proto_rawDescOnce sync.Once

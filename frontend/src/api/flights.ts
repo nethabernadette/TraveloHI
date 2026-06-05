@@ -1,3 +1,8 @@
+// Real gRPC-Web adapter for flight-service.Search. Maps the page's existing
+// FlightSearchParams shape onto the proto request, and the proto Flight onto
+// the UI's local Flight type — so pages can swap their import without otherwise
+// changing.
+
 import { flightClient } from "./client";
 import { FlightSort, type Flight as PbFlight, type SearchRequest } from "../proto/flight";
 import type { Flight, Airport, Airline } from "../data/types";
@@ -60,6 +65,8 @@ export async function listAirports(): Promise<Airport[]> {
   }));
 }
 
+// listAirlines wraps the existing ListAirlines RPC. SearchResultPage uses it
+// to populate the airline filter dropdown on the flight tab.
 export async function listAirlines(): Promise<Airline[]> {
   const res = await flightClient.ListAirlines({});
   return res.airlines.map((a) => ({
@@ -125,6 +132,9 @@ export async function getLuggageOptions(flightId: string) {
   }));
 }
 
+// Cached airports list so query-resolution doesn't fan out a second RPC on
+// every keystroke. The list is small + memcached server-side anyway, so a
+// single per-tab fetch is fine.
 let cachedAirports: Airport[] | null = null;
 async function ensureAirports(): Promise<Airport[]> {
   if (cachedAirports) return cachedAirports;
@@ -132,11 +142,16 @@ async function ensureAirports(): Promise<Airport[]> {
   return cachedAirports;
 }
 
+// resolveQueryToAirport returns a matching airport when the free-text query
+// looks like a destination (city/code/name match). Empty result → query
+// doesn't resolve to a flight route and the search should return 0 hits.
 function resolveQueryToAirport(query: string, airports: Airport[]): Airport | null {
   const q = query.trim().toLowerCase();
   if (!q) return null;
+  // Exact code match wins (DPS, CGK, etc.).
   const byCode = airports.find((a) => a.code.toLowerCase() === q);
   if (byCode) return byCode;
+  // Substring city/name match: "bali" → DPS (city "Denpasar (Bali)"), etc.
   const byCity = airports.find(
     (a) => a.city.toLowerCase().includes(q) || a.name.toLowerCase().includes(q),
   );
@@ -149,6 +164,10 @@ export async function searchFlights(
   let originCode = params.originCode ?? "";
   let destinationCode = params.destinationCode ?? "";
 
+  // Resolve the global query against the airports catalog when no explicit
+  // origin/destination is set. If the query doesn't match any airport, we
+  // short-circuit to 0 results — that lets the SearchResultPage empty-state
+  // nudge the user toward hotels without spamming the flight backend.
   if (!originCode && !destinationCode && params.query) {
     const airports = await ensureAirports();
     const match = resolveQueryToAirport(params.query, airports);

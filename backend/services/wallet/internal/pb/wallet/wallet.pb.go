@@ -7,7 +7,7 @@
 package wallet
 
 import (
-	common "github.com/travelohi/backend/services/wallet/internal/pb/common"
+	common "github.com/travelohi/services/wallet/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -176,11 +176,12 @@ func (x *PingResponse) GetMessage() string {
 	return ""
 }
 
+// Balance amounts are integer minor units (cents) for the active currency.
 type Balance struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Currency      string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
-	Amount        int64                  `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	Currency      string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"` // "USD"
+	Amount        int64                  `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`    // sum(credits) - sum(debits)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -241,13 +242,13 @@ type LedgerEntry struct {
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	UserId         string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Kind           LedgerKind             `protobuf:"varint,3,opt,name=kind,proto3,enum=travelohi.wallet.LedgerKind" json:"kind,omitempty"`
-	Amount         int64                  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	Amount         int64                  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"` // positive value in minor units
 	Currency       string                 `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
 	RefType        LedgerRef              `protobuf:"varint,6,opt,name=ref_type,json=refType,proto3,enum=travelohi.wallet.LedgerRef" json:"ref_type,omitempty"`
-	RefId          string                 `protobuf:"bytes,7,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"`
+	RefId          string                 `protobuf:"bytes,7,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"` // e.g. order_id, coupon_code, match_id
 	IdempotencyKey string                 `protobuf:"bytes,8,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	Reason         string                 `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
-	CreatedAt      int64                  `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CreatedAt      int64                  `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // unix seconds
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -354,7 +355,7 @@ func (x *LedgerEntry) GetCreatedAt() int64 {
 
 type GetBalanceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // ignored when called via AuthInterceptor
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -398,7 +399,7 @@ func (x *GetBalanceRequest) GetUserId() string {
 
 type GetLedgerRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // ignored when called via AuthInterceptor
 	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
 	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -526,8 +527,8 @@ func (x *LedgerPage) GetTotal() int32 {
 
 type GrantInitialBalanceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Amount        int64                  `protobuf:"varint,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // server-to-server: trusts the caller
+	Amount        int64                  `protobuf:"varint,2,opt,name=amount,proto3" json:"amount,omitempty"`              // minor units; 0 means use server default
 	Currency      string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -643,7 +644,7 @@ type DebitRequest struct {
 	Currency       string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
 	RefType        LedgerRef              `protobuf:"varint,4,opt,name=ref_type,json=refType,proto3,enum=travelohi.wallet.LedgerRef" json:"ref_type,omitempty"`
 	RefId          string                 `protobuf:"bytes,5,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"`
-	IdempotencyKey string                 `protobuf:"bytes,6,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,6,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"` // required for safe retries
 	Reason         string                 `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -904,7 +905,7 @@ const file_wallet_proto_rawDesc = "" +
 	"\x13GrantInitialBalance\x12,.travelohi.wallet.GrantInitialBalanceRequest\x1a\x1d.travelohi.wallet.LedgerEntry\x12T\n" +
 	"\fRedeemCoupon\x12%.travelohi.wallet.RedeemCouponRequest\x1a\x1d.travelohi.wallet.LedgerEntry\x12F\n" +
 	"\x05Debit\x12\x1e.travelohi.wallet.DebitRequest\x1a\x1d.travelohi.wallet.LedgerEntry\x12H\n" +
-	"\x06Credit\x12\x1f.travelohi.wallet.CreditRequest\x1a\x1d.travelohi.wallet.LedgerEntryB+Z)github.com/travelohi/backend/proto/walletb\x06proto3"
+	"\x06Credit\x12\x1f.travelohi.wallet.CreditRequest\x1a\x1d.travelohi.wallet.LedgerEntryB#Z!github.com/travelohi/proto/walletb\x06proto3"
 
 var (
 	file_wallet_proto_rawDescOnce sync.Once

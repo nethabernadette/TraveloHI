@@ -7,14 +7,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/travelohi/backend/services/game/internal/domain"
-	"github.com/travelohi/backend/services/game/internal/interceptor"
-	commonpb "github.com/travelohi/backend/services/game/internal/pb/common"
-	pb "github.com/travelohi/backend/services/game/internal/pb/game"
-	walletpb "github.com/travelohi/backend/services/game/internal/pb/wallet"
-	"github.com/travelohi/backend/services/game/internal/repository"
-	"github.com/travelohi/backend/services/game/internal/arena"
+	"github.com/travelohi/services/game/internal/arena"
+	"github.com/travelohi/services/game/internal/domain"
+	"github.com/travelohi/services/game/internal/interceptor"
+	commonpb "github.com/travelohi/services/game/internal/pb/common"
+	pb "github.com/travelohi/services/game/internal/pb/game"
+	walletpb "github.com/travelohi/services/game/internal/pb/wallet"
+	"github.com/travelohi/services/game/internal/repository"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

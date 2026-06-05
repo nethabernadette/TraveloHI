@@ -63,8 +63,11 @@ export interface PingResponse {
   message: string;
 }
 
+/** Player inputs are kept tiny — server reconciles, client predicts. */
 export interface PlayerInput {
+  /** -1, 0, 1 */
   moveX: number;
+  /** -1, 0, 1 */
   moveY: number;
   attack: boolean;
 }
@@ -79,6 +82,7 @@ export interface PlayerState {
   x: number;
   y: number;
   hp: number;
+  /** -1 left, +1 right */
   facing: number;
   attacking: boolean;
   lastInputMs: number;
@@ -90,8 +94,12 @@ export interface GameState {
   tick: number;
   remainingMs: number;
   you?: PlayerState | undefined;
-  opponent?: PlayerState | undefined;
+  opponent?:
+    | PlayerState
+    | undefined;
+  /** set when phase=FINISHED */
   winnerUserId: string;
+  /** minor units credited to the winner */
   prizeAmount: number;
 }
 
@@ -866,6 +874,12 @@ export const RateLimitInfo: MessageFns<RateLimitInfo> = {
   },
 };
 
+/**
+ * GameService runs server-authoritative 1v1 fighters at 60 Hz. JoinRoom is a
+ * bidi stream: client sends PlayerInput per local-frame, server streams the
+ * canonical GameState every tick. Match end credits the winner via
+ * wallet-service.Credit.
+ */
 export interface GameService {
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse>;
   JoinRoom(request: Observable<DeepPartial<ClientFrame>>, metadata?: grpc.Metadata): Observable<ServerFrame>;

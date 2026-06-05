@@ -8,7 +8,7 @@ package wallet
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/booking/internal/pb/common"
+	common "github.com/travelohi/services/booking/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -34,9 +34,12 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type WalletServiceClient interface {
 	Ping(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*PingResponse, error)
+	// Read
 	GetBalance(ctx context.Context, in *GetBalanceRequest, opts ...grpc.CallOption) (*Balance, error)
 	GetLedger(ctx context.Context, in *GetLedgerRequest, opts ...grpc.CallOption) (*LedgerPage, error)
+	// Lifecycle
 	GrantInitialBalance(ctx context.Context, in *GrantInitialBalanceRequest, opts ...grpc.CallOption) (*LedgerEntry, error)
+	// Mutations
 	RedeemCoupon(ctx context.Context, in *RedeemCouponRequest, opts ...grpc.CallOption) (*LedgerEntry, error)
 	Debit(ctx context.Context, in *DebitRequest, opts ...grpc.CallOption) (*LedgerEntry, error)
 	Credit(ctx context.Context, in *CreditRequest, opts ...grpc.CallOption) (*LedgerEntry, error)
@@ -125,9 +128,12 @@ func (c *walletServiceClient) Credit(ctx context.Context, in *CreditRequest, opt
 // for forward compatibility.
 type WalletServiceServer interface {
 	Ping(context.Context, *common.Empty) (*PingResponse, error)
+	// Read
 	GetBalance(context.Context, *GetBalanceRequest) (*Balance, error)
 	GetLedger(context.Context, *GetLedgerRequest) (*LedgerPage, error)
+	// Lifecycle
 	GrantInitialBalance(context.Context, *GrantInitialBalanceRequest) (*LedgerEntry, error)
+	// Mutations
 	RedeemCoupon(context.Context, *RedeemCouponRequest) (*LedgerEntry, error)
 	Debit(context.Context, *DebitRequest) (*LedgerEntry, error)
 	Credit(context.Context, *CreditRequest) (*LedgerEntry, error)

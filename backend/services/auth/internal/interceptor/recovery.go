@@ -13,10 +13,10 @@ import (
 func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
 		defer func() {
-			if recovered := recover(); recovered != nil {
+			if r := recover(); r != nil {
 				logger.Error("grpc panic",
 					"method", info.FullMethod,
-					"panic", recovered,
+					"panic", r,
 					"stack", string(debug.Stack()),
 				)
 				err = status.Errorf(codes.Internal, "internal server error")

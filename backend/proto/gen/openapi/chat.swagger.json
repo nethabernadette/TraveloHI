@@ -18,6 +18,7 @@
   "paths": {
     "/travelohi.chat.ChatService/Connect": {
       "post": {
+        "summary": "Connect opens a bidi stream. The first frame from the client must be a\nConnectInit. Subsequent frames are SendMessage or Typing. The server\nstreams Message, Typing, and Seen events.",
         "operationId": "ChatService_Connect",
         "responses": {
           "200": {
@@ -51,6 +52,7 @@
     },
     "/travelohi.chat.ChatService/GetMessages": {
       "post": {
+        "summary": "Both: paginated message history for a conversation.",
         "operationId": "ChatService_GetMessages",
         "responses": {
           "200": {
@@ -77,6 +79,7 @@
     },
     "/travelohi.chat.ChatService/ListConversations": {
       "post": {
+        "summary": "Admin-only: list conversations, optionally filtered by username substring.",
         "operationId": "ChatService_ListConversations",
         "responses": {
           "200": {
@@ -103,6 +106,7 @@
     },
     "/travelohi.chat.ChatService/MarkSeen": {
       "post": {
+        "summary": "Mark all messages in a conversation up to a given timestamp as seen.",
         "operationId": "ChatService_MarkSeen",
         "responses": {
           "200": {
@@ -155,6 +159,7 @@
     },
     "/travelohi.chat.ChatService/SendMessage": {
       "post": {
+        "summary": "Unary fallback for SendMessage. Identical persistence + hub-publish\nsemantics to the bidi Connect path; exists so grpc-web browsers (which\ncan't open bidi streams with the default fetch transport) still have a\nway to post a message.",
         "operationId": "ChatService_SendMessage",
         "responses": {
           "200": {
@@ -199,7 +204,8 @@
       "type": "object",
       "properties": {
         "conversationId": {
-          "type": "string"
+          "type": "string",
+          "description": "user_id callers leave empty (server derives from JWT). Admin callers may\nset conversation_id explicitly; if empty, the server picks the most\nrecently active one."
         }
       }
     },
@@ -213,7 +219,8 @@
           "type": "string"
         },
         "userEmail": {
-          "type": "string"
+          "type": "string",
+          "title": "denormalized for the admin list"
         },
         "lastMessageAt": {
           "type": "string",
@@ -228,16 +235,19 @@
           "format": "int32"
         },
         "userFirstName": {
-          "type": "string"
+          "type": "string",
+          "description": "Identity fields populated for admin consumers — fetched from user-service\nat list time so the admin sees the user's real name + avatar instead of\nan \"Anonymous user\" placeholder. Empty for the user's own list view."
         },
         "userLastName": {
           "type": "string"
         },
         "userAvatarUrl": {
-          "type": "string"
+          "type": "string",
+          "title": "already a `data:\u003cmime\u003e;base64,...` URL"
         },
         "lastMessagePreview": {
-          "type": "string"
+          "type": "string",
+          "description": "last_message_preview is the most recent message body, truncated at the\nserver. The admin uses it for the conversation-list card without a\nseparate GetMessages round-trip."
         }
       }
     },
@@ -245,7 +255,8 @@
       "type": "object",
       "properties": {
         "conversationId": {
-          "type": "string"
+          "type": "string",
+          "title": "user callers may leave blank — server uses theirs"
         },
         "page": {
           "type": "integer",
@@ -293,10 +304,12 @@
           "format": "int32"
         },
         "search": {
-          "type": "string"
+          "type": "string",
+          "description": "search matches the user's email, first_name, last_name (case-insensitive\nsubstring). Empty = no filter. Frontends should debounce ~300ms."
         },
         "emailContains": {
-          "type": "string"
+          "type": "string",
+          "description": "Deprecated alias kept for backwards compatibility with old clients."
         }
       }
     },
@@ -332,7 +345,8 @@
         },
         "upTo": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "0 = \"everything in the conversation\""
         }
       }
     },
@@ -349,7 +363,8 @@
           "type": "string"
         },
         "senderRole": {
-          "type": "string"
+          "type": "string",
+          "title": "\"user\" | \"admin\""
         },
         "body": {
           "type": "string"
@@ -360,13 +375,16 @@
         },
         "seenAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "0 = unseen"
         },
         "clientMsgId": {
-          "type": "string"
+          "type": "string",
+          "description": "client_msg_id is set by the sending client on outbound, echoed back\nverbatim on the server's authoritative copy so the client can dedupe\nits optimistic insert against the server-confirmed row. Never persisted."
         },
         "receiverId": {
-          "type": "string"
+          "type": "string",
+          "description": "receiver_id identifies who the message is FOR within the conversation.\n- When sender_role=\"user\", receiver_id is \"\" (any admin reading the\n  conversation list / lobby is a valid receiver — there is no single\n  admin owner per conversation).\n- When sender_role=\"admin\", receiver_id is the conversation's user_id.\nProvided so clients can construct authoritative event payloads matching\nthe documented WebSocket protocol."
         }
       }
     },
@@ -389,10 +407,12 @@
         },
         "upTo": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "seen everything created_at \u003c= up_to"
         },
         "receiverId": {
-          "type": "string"
+          "type": "string",
+          "description": "receiver_id is the user_id whose messages should flip to ✓✓. When the\nviewer is admin, this is the conversation's user_id; when the viewer\nis the user, this is \"\" (any admin participant)."
         }
       }
     },
@@ -400,13 +420,15 @@
       "type": "object",
       "properties": {
         "conversationId": {
-          "type": "string"
+          "type": "string",
+          "description": "User callers may leave conversation_id blank — server resolves theirs.\nAdmin callers must supply the target conversation_id."
         },
         "body": {
           "type": "string"
         },
         "clientMsgId": {
-          "type": "string"
+          "type": "string",
+          "description": "client_msg_id is echoed back on the published Message frame so the\nsender can reconcile their optimistic insert. Optional."
         }
       }
     },
@@ -448,7 +470,8 @@
           "type": "boolean"
         },
         "receiverId": {
-          "type": "string"
+          "type": "string",
+          "description": "receiver_id mirrors Message.receiver_id semantics — the audience this\ntyping notification is for. Lets the client double-check it shouldn't\nshow \"User A is typing…\" in User B's chat window even if a frame\nmis-routes."
         }
       }
     },

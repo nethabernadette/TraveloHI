@@ -5,12 +5,12 @@ import (
 	"encoding/base64"
 	"errors"
 
-	"github.com/travelohi/backend/services/flight/internal/domain"
-	"github.com/travelohi/backend/services/flight/internal/interceptor"
-	commonpb "github.com/travelohi/backend/services/flight/internal/pb/common"
-	pb "github.com/travelohi/backend/services/flight/internal/pb/flight"
-	"github.com/travelohi/backend/services/flight/internal/repository"
-	"github.com/travelohi/backend/services/flight/internal/service"
+	"github.com/travelohi/services/flight/internal/domain"
+	"github.com/travelohi/services/flight/internal/interceptor"
+	commonpb "github.com/travelohi/services/flight/internal/pb/common"
+	pb "github.com/travelohi/services/flight/internal/pb/flight"
+	"github.com/travelohi/services/flight/internal/repository"
+	"github.com/travelohi/services/flight/internal/service"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -28,16 +28,16 @@ func NewFlightHandler(svc service.FlightService) *FlightHandler {
 	return &FlightHandler{svc: svc}
 }
 
-func (handler *FlightHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
+func (h *FlightHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
 	return &pb.PingResponse{Message: "pong from flight-service"}, nil
 }
 
-func (handler *FlightHandler) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
+func (h *FlightHandler) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
 	maxTransits := int(req.GetMaxTransits())
 	if req.GetMaxTransits() == 0 {
-		maxTransits = -1
+		maxTransits = -1 // 0 means "no cap" from a client that didn't set it
 	}
-	flights, avail, total, err := handler.svc.Search(ctx, repository.SearchQuery{
+	flights, avail, total, err := h.svc.Search(ctx, repository.SearchQuery{
 		OriginCode:      req.GetOriginCode(),
 		DestinationCode: req.GetDestinationCode(),
 		DepartureDate:   req.GetDepartureDate(),
@@ -68,19 +68,19 @@ func (handler *FlightHandler) Search(ctx context.Context, req *pb.SearchRequest)
 	return out, nil
 }
 
-func (handler *FlightHandler) GetFlight(ctx context.Context, req *pb.GetFlightRequest) (*pb.Flight, error) {
-	flight, avail, err := handler.svc.GetFlight(ctx, req.GetId())
+func (h *FlightHandler) GetFlight(ctx context.Context, req *pb.GetFlightRequest) (*pb.Flight, error) {
+	f, avail, err := h.svc.GetFlight(ctx, req.GetId())
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "flight not found")
 		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	return flightToProto(flight, avail), nil
+	return flightToProto(f, avail), nil
 }
 
-func (handler *FlightHandler) GetSeatMap(ctx context.Context, req *pb.GetSeatMapRequest) (*pb.SeatMap, error) {
-	seats, err := handler.svc.GetSeatMap(ctx, req.GetFlightId())
+func (h *FlightHandler) GetSeatMap(ctx context.Context, req *pb.GetSeatMapRequest) (*pb.SeatMap, error) {
+	seats, err := h.svc.GetSeatMap(ctx, req.GetFlightId())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -88,19 +88,19 @@ func (handler *FlightHandler) GetSeatMap(ctx context.Context, req *pb.GetSeatMap
 	maxRow := int32(0)
 	out := &pb.SeatMap{FlightId: req.GetFlightId()}
 	for i := range seats {
-		seat := &seats[i]
-		if int32(seat.Row) > maxRow {
-			maxRow = int32(seat.Row)
+		s := &seats[i]
+		if int32(s.Row) > maxRow {
+			maxRow = int32(s.Row)
 		}
-		colSet[seat.Col] = struct{}{}
+		colSet[s.Col] = struct{}{}
 		out.Seats = append(out.Seats, &pb.Seat{
-			Id:         seat.ID,
-			FlightId:   seat.FlightID,
-			Row:        int32(seat.Row),
-			Col:        seat.Col,
-			Class:      seatClassToProto(seat.Class),
-			PriceAddon: seat.PriceAddon,
-			IsTaken:    seat.IsTaken,
+			Id:         s.ID,
+			FlightId:   s.FlightID,
+			Row:        int32(s.Row),
+			Col:        s.Col,
+			Class:      seatClassToProto(s.Class),
+			PriceAddon: s.PriceAddon,
+			IsTaken:    s.IsTaken,
 		})
 	}
 	out.Rows = maxRow
@@ -108,7 +108,10 @@ func (handler *FlightHandler) GetSeatMap(ctx context.Context, req *pb.GetSeatMap
 	return out, nil
 }
 
-func (handler *FlightHandler) InsertAirline(ctx context.Context, req *pb.InsertAirlineRequest) (*pb.Airline, error) {
+// InsertAirline is admin-only. The flight-service treats any caller with a
+// bearer that auth-service signed as a valid token; the role check happens at
+// the admin-service entrypoint. We re-check here for defense in depth.
+func (h *FlightHandler) InsertAirline(ctx context.Context, req *pb.InsertAirlineRequest) (*pb.Airline, error) {
 	role, _ := roleFromCtx(ctx)
 	if role != "admin" {
 		return nil, status.Error(codes.PermissionDenied, "admin role required")
@@ -116,7 +119,7 @@ func (handler *FlightHandler) InsertAirline(ctx context.Context, req *pb.InsertA
 	if req.GetCode() == "" || req.GetName() == "" {
 		return nil, status.Error(codes.InvalidArgument, "code and name are required")
 	}
-	airline, err := handler.svc.InsertAirline(ctx, service.InsertAirlineInput{
+	a, err := h.svc.InsertAirline(ctx, service.InsertAirlineInput{
 		Code:            req.GetCode(),
 		Name:            req.GetName(),
 		LogoURL:         req.GetLogoUrl(),
@@ -126,11 +129,11 @@ func (handler *FlightHandler) InsertAirline(ctx context.Context, req *pb.InsertA
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	return airlineToProto(airline), nil
+	return airlineToProto(a), nil
 }
 
-func (handler *FlightHandler) ListAirlines(ctx context.Context, _ *commonpb.Empty) (*pb.ListAirlinesResponse, error) {
-	airlines, err := handler.svc.ListAirlines(ctx)
+func (h *FlightHandler) ListAirlines(ctx context.Context, _ *commonpb.Empty) (*pb.ListAirlinesResponse, error) {
+	airlines, err := h.svc.ListAirlines(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -141,8 +144,8 @@ func (handler *FlightHandler) ListAirlines(ctx context.Context, _ *commonpb.Empt
 	return out, nil
 }
 
-func (handler *FlightHandler) ListAirports(ctx context.Context, _ *commonpb.Empty) (*pb.ListAirportsResponse, error) {
-	airports, err := handler.svc.ListAirports(ctx)
+func (h *FlightHandler) ListAirports(ctx context.Context, _ *commonpb.Empty) (*pb.ListAirportsResponse, error) {
+	airports, err := h.svc.ListAirports(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -153,8 +156,8 @@ func (handler *FlightHandler) ListAirports(ctx context.Context, _ *commonpb.Empt
 	return out, nil
 }
 
-func (handler *FlightHandler) GetLuggageOptions(ctx context.Context, req *pb.GetLuggageOptionsRequest) (*pb.LuggageOptionsResponse, error) {
-	opts, err := handler.svc.GetLuggageOptions(ctx, req.GetFlightId())
+func (h *FlightHandler) GetLuggageOptions(ctx context.Context, req *pb.GetLuggageOptionsRequest) (*pb.LuggageOptionsResponse, error) {
+	opts, err := h.svc.GetLuggageOptions(ctx, req.GetFlightId())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -172,57 +175,64 @@ func (handler *FlightHandler) GetLuggageOptions(ctx context.Context, req *pb.Get
 	return out, nil
 }
 
-func (handler *FlightHandler) GetPopularDestinations(ctx context.Context, req *pb.GetPopularDestinationsRequest) (*pb.PopularDestinationsResponse, error) {
-	rows, err := handler.svc.GetPopularDestinations(ctx, int(req.GetLimit()))
+func (h *FlightHandler) GetPopularDestinations(ctx context.Context, req *pb.GetPopularDestinationsRequest) (*pb.PopularDestinationsResponse, error) {
+	rows, err := h.svc.GetPopularDestinations(ctx, int(req.GetLimit()))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	out := &pb.PopularDestinationsResponse{}
 	for i := range rows {
-		row := &rows[i]
+		r := &rows[i]
 		out.Destinations = append(out.Destinations, &pb.PopularDestination{
-			Airport: airportToProto(&row.Airport),
-			Rank:    int32(row.Rank),
+			Airport: airportToProto(&r.Airport),
+			Rank:    int32(r.Rank),
 		})
 	}
 	return out, nil
 }
 
-func flightToProto(flight *domain.Flight, avail int) *pb.Flight {
+// ---------------------------------------------------------------------------
+// glue
+// ---------------------------------------------------------------------------
+
+func flightToProto(f *domain.Flight, avail int) *pb.Flight {
 	return &pb.Flight{
-		Id:             flight.ID,
-		Airline:        airlineToProto(&flight.Airline),
-		FlightNumber:   flight.FlightNumber,
-		Origin:         airportToProto(&flight.Origin),
-		Destination:    airportToProto(&flight.Dest),
-		DepartureAt:    flight.DepartureAt.Unix(),
-		ArrivalAt:      flight.ArrivalAt.Unix(),
-		TransitCount:   int32(flight.TransitCount),
-		BasePrice:      flight.BasePrice,
-		Currency:       flight.Currency,
-		TotalSeats:     int32(flight.TotalSeats),
+		Id:             f.ID,
+		Airline:        airlineToProto(&f.Airline),
+		FlightNumber:   f.FlightNumber,
+		Origin:         airportToProto(&f.Origin),
+		Destination:    airportToProto(&f.Dest),
+		DepartureAt:    f.DepartureAt.Unix(),
+		ArrivalAt:      f.ArrivalAt.Unix(),
+		TransitCount:   int32(f.TransitCount),
+		BasePrice:      f.BasePrice,
+		Currency:       f.Currency,
+		TotalSeats:     int32(f.TotalSeats),
 		AvailableSeats: int32(avail),
 	}
 }
 
-func airlineToProto(airline *domain.Airline) *pb.Airline {
-	logo := airline.LogoURL
-	if len(airline.LogoData) > 0 {
-		content := airline.LogoContentType
-		if content == "" {
-			content = "image/png"
+func airlineToProto(a *domain.Airline) *pb.Airline {
+	// Prefer the bytea payload (admin upload) and rebuild a `data:` URL —
+	// the frontend just sets img.src=logoUrl and we don't need a separate
+	// blob-fetch RPC. Fall back to the legacy LogoURL column for seed data.
+	logo := a.LogoURL
+	if len(a.LogoData) > 0 {
+		ct := a.LogoContentType
+		if ct == "" {
+			ct = "image/png"
 		}
-		logo = "data:" + content + ";base64," + base64.StdEncoding.EncodeToString(airline.LogoData)
+		logo = "data:" + ct + ";base64," + base64.StdEncoding.EncodeToString(a.LogoData)
 	}
-	return &pb.Airline{Id: airline.ID, Code: airline.Code, Name: airline.Name, LogoUrl: logo}
+	return &pb.Airline{Id: a.ID, Code: a.Code, Name: a.Name, LogoUrl: logo}
 }
 
-func airportToProto(airport *domain.Airport) *pb.Airport {
-	return &pb.Airport{Id: airport.ID, Code: airport.Code, Name: airport.Name, City: airport.City, Country: airport.Country}
+func airportToProto(a *domain.Airport) *pb.Airport {
+	return &pb.Airport{Id: a.ID, Code: a.Code, Name: a.Name, City: a.City, Country: a.Country}
 }
 
-func seatClassToProto(class string) pb.SeatClass {
-	switch class {
+func seatClassToProto(c string) pb.SeatClass {
+	switch c {
 	case "ECONOMY":
 		return pb.SeatClass_ECONOMY
 	case "BUSINESS":
@@ -255,9 +265,10 @@ func sortToString(s pb.FlightSort) string {
 
 func sortedCols(set map[string]struct{}) []string {
 	out := make([]string, 0, len(set))
-	for col := range set {
-		out = append(out, col)
+	for c := range set {
+		out = append(out, c)
 	}
+	// in-place insertion sort: column count is tiny (~6)
 	for i := 1; i < len(out); i++ {
 		for j := i; j > 0 && out[j-1] > out[j]; j-- {
 			out[j-1], out[j] = out[j], out[j-1]

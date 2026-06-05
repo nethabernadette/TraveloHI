@@ -12,16 +12,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/travelohi/backend/services/user/internal/cache"
-	"github.com/travelohi/backend/services/user/internal/domain"
-	pb "github.com/travelohi/backend/services/user/internal/pb/user"
-	"github.com/travelohi/backend/services/user/internal/repository"
+	"github.com/travelohi/services/user/internal/cache"
+	"github.com/travelohi/services/user/internal/domain"
+	pb "github.com/travelohi/services/user/internal/pb/user"
+	"github.com/travelohi/services/user/internal/repository"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 const (
-	maxAvatarBytes        = 2 * 1024 * 1024
+	maxAvatarBytes        = 2 * 1024 * 1024 // 2 MB upper bound on inline avatars
 	avatarContentTypePNG  = "image/png"
 	avatarContentTypeJPEG = "image/jpeg"
 	avatarContentTypeWebP = "image/webp"
@@ -33,6 +33,10 @@ var allowedAvatarTypes = map[string]struct{}{
 	avatarContentTypeWebP: {},
 }
 
+// decodeAvatarDataURL parses "data:<mime>;base64,<payload>" into raw bytes
+// + content type. Enforces the type allowlist + the 2 MB size cap. Returns a
+// caller-friendly error on every rejection so the gRPC layer can map it to
+// codes.InvalidArgument with a useful message.
 func decodeAvatarDataURL(dataURL string) ([]byte, string, error) {
 	const prefix = "data:"
 	if !strings.HasPrefix(dataURL, prefix) {
@@ -85,6 +89,9 @@ type UserService interface {
 	AddBankAccount(ctx context.Context, userID string, req *pb.AddBankAccountRequest) (*domain.BankAccount, error)
 	RemoveBankAccount(ctx context.Context, userID, id string) error
 
+	// LookupUsers is a batch identity fetch used by other services (chat-service
+	// for the admin conversation list, etc). No cache here — caller is admin-
+	// role and traffic is low.
 	LookupUsers(ctx context.Context, userIDs []string) ([]domain.Profile, error)
 }
 
@@ -197,7 +204,9 @@ func (s *userService) CreateProfile(ctx context.Context, req *pb.CreateProfileRe
 		Gender:                 req.GetGender(),
 		SubscribedToNewsletter: req.GetSubscribedToNewsletter(),
 	}
-
+	// Decode the inline avatar (data:<mime>;base64,…) into raw bytes + content
+	// type and store on the new row. Bad input fails fast so registration
+	// returns a clear error rather than a silent avatar drop.
 	if du := req.GetAvatarDataUrl(); du != "" {
 		data, ct, derr := decodeAvatarDataURL(du)
 		if derr != nil {
@@ -290,6 +299,10 @@ func (s *userService) SetNewsletterSubscription(ctx context.Context, userID stri
 	return p, nil
 }
 
+// ---------------------------------------------------------------------------
+// Payment methods
+// ---------------------------------------------------------------------------
+
 func (s *userService) ListPaymentMethods(ctx context.Context, userID string) ([]domain.PaymentMethod, error) {
 	if userID == "" {
 		return nil, status.Error(codes.InvalidArgument, "user_id is required")
@@ -323,7 +336,7 @@ func (s *userService) AddPaymentMethod(ctx context.Context, userID string, req *
 
 	brand := detectBrand(pan)
 	last4 := pan[len(pan)-4:]
-	token := tokenize(pan, req.GetCvv())
+	token := tokenize(pan, req.GetCvv()) // mock PSP — production would call Stripe/Midtrans here
 
 	m := &domain.PaymentMethod{
 		UserID:     userID,
@@ -352,6 +365,10 @@ func (s *userService) RemovePaymentMethod(ctx context.Context, userID, id string
 	}
 	return nil
 }
+
+// ---------------------------------------------------------------------------
+// Bank accounts
+// ---------------------------------------------------------------------------
 
 func (s *userService) ListBankAccounts(ctx context.Context, userID string) ([]domain.BankAccount, error) {
 	if userID == "" {
@@ -383,7 +400,7 @@ func (s *userService) AddBankAccount(ctx context.Context, userID string, req *pb
 			return nil, status.Error(codes.InvalidArgument, "account number must be numeric")
 		}
 	}
-
+	// Defensive: never persist the full account number.
 	last4 := acct[len(acct)-4:]
 	b := &domain.BankAccount{
 		UserID:       userID,
@@ -410,6 +427,9 @@ func (s *userService) RemoveBankAccount(ctx context.Context, userID, id string) 
 	return nil
 }
 
+// LookupUsers fans out a batch profile lookup. Used by chat-service to enrich
+// the admin's conversation list with the user's real name + avatar. Profile
+// rows missing for any of the requested IDs are silently dropped.
 func (s *userService) LookupUsers(ctx context.Context, userIDs []string) ([]domain.Profile, error) {
 	if len(userIDs) == 0 {
 		return nil, nil
@@ -420,6 +440,10 @@ func (s *userService) LookupUsers(ctx context.Context, userIDs []string) ([]doma
 	}
 	return profiles, nil
 }
+
+// ---------------------------------------------------------------------------
+// Profile cache helpers (best-effort; cache failures never block the request)
+// ---------------------------------------------------------------------------
 
 func (s *userService) getCachedProfile(userID string) *domain.Profile {
 	if s.cache == nil {
@@ -458,10 +482,15 @@ func (s *userService) invalidateProfile(userID string) {
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Mock PSP helpers
+// ---------------------------------------------------------------------------
+
 func stripSpaces(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, " ", ""), "-", "")
 }
 
+// detectBrand uses the same leading-digit ranges every real PSP uses.
 func detectBrand(pan string) string {
 	if len(pan) == 0 {
 		return "UNKNOWN"
@@ -480,6 +509,9 @@ func detectBrand(pan string) string {
 	}
 }
 
+// tokenize stands in for a PSP tokenization call. Production code would replace
+// this with a network call to Stripe/Midtrans; the contract is the same — give
+// back an opaque identifier that lets us charge later without re-handling the PAN.
 func tokenize(pan, cvv string) string {
 	sum := sha256.Sum256([]byte("travelohi-mock-psp|" + pan + "|" + cvv))
 	return "psp_tok_" + hex.EncodeToString(sum[:8])

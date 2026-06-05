@@ -7,7 +7,7 @@
 package hotel
 
 import (
-	common "github.com/travelohi/backend/services/hotel/internal/pb/common"
+	common "github.com/travelohi/services/hotel/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -29,8 +29,12 @@ const (
 	HotelSort_RATING_DESC            HotelSort = 1
 	HotelSort_PRICE_ASC              HotelSort = 2
 	HotelSort_PRICE_DESC             HotelSort = 3
-	HotelSort_ROOMS_DESC             HotelSort = 4
-	HotelSort_REVIEWS_DESC           HotelSort = 5
+	// ROOMS_DESC — sort by total room inventory (sum of room_types.total_rooms)
+	// per hotel, descending. Surfaces "most rooms available".
+	HotelSort_ROOMS_DESC HotelSort = 4
+	// REVIEWS_DESC — sort by hotel.review_count descending. The column is
+	// already maintained by SubmitReview.
+	HotelSort_REVIEWS_DESC HotelSort = 5
 )
 
 // Enum value maps for HotelSort.
@@ -81,16 +85,21 @@ func (HotelSort) EnumDescriptor() ([]byte, []int) {
 }
 
 type InsertHotelRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Name              string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	City              string                 `protobuf:"bytes,2,opt,name=city,proto3" json:"city,omitempty"`
-	Country           string                 `protobuf:"bytes,3,opt,name=country,proto3" json:"country,omitempty"`
-	Description       string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	StarRating        int32                  `protobuf:"varint,5,opt,name=star_rating,json=starRating,proto3" json:"star_rating,omitempty"`
-	Images            []string               `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
-	FacilityIds       []string               `protobuf:"bytes,7,rep,name=facility_ids,json=facilityIds,proto3" json:"facility_ids,omitempty"`
-	ImageData         [][]byte               `protobuf:"bytes,8,rep,name=image_data,json=imageData,proto3" json:"image_data,omitempty"`
-	ImageContentTypes []string               `protobuf:"bytes,9,rep,name=image_content_types,json=imageContentTypes,proto3" json:"image_content_types,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	City        string                 `protobuf:"bytes,2,opt,name=city,proto3" json:"city,omitempty"`
+	Country     string                 `protobuf:"bytes,3,opt,name=country,proto3" json:"country,omitempty"`
+	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	StarRating  int32                  `protobuf:"varint,5,opt,name=star_rating,json=starRating,proto3" json:"star_rating,omitempty"`
+	// legacy: seed code may pass external URLs here. Admin UI uploads go through
+	// image_data + image_content_types instead so the bytes live in Postgres.
+	Images      []string `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
+	FacilityIds []string `protobuf:"bytes,7,rep,name=facility_ids,json=facilityIds,proto3" json:"facility_ids,omitempty"`
+	// Multi-file upload from the admin form. Each element of image_data is a
+	// raw byte payload, paired index-for-index with image_content_types
+	// ("image/jpeg" etc.). Server stores both columns on hotel_images.
+	ImageData         [][]byte `protobuf:"bytes,8,rep,name=image_data,json=imageData,proto3" json:"image_data,omitempty"`
+	ImageContentTypes []string `protobuf:"bytes,9,rep,name=image_content_types,json=imageContentTypes,proto3" json:"image_content_types,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -293,22 +302,26 @@ func (x *Facility) GetIcon() string {
 }
 
 type Hotel struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	City           string                 `protobuf:"bytes,3,opt,name=city,proto3" json:"city,omitempty"`
-	Country        string                 `protobuf:"bytes,4,opt,name=country,proto3" json:"country,omitempty"`
-	Description    string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	StarRating     int32                  `protobuf:"varint,6,opt,name=star_rating,json=starRating,proto3" json:"star_rating,omitempty"`
-	Images         []string               `protobuf:"bytes,7,rep,name=images,proto3" json:"images,omitempty"`
-	Facilities     []*Facility            `protobuf:"bytes,8,rep,name=facilities,proto3" json:"facilities,omitempty"`
-	AvgCleanliness float64                `protobuf:"fixed64,9,opt,name=avg_cleanliness,json=avgCleanliness,proto3" json:"avg_cleanliness,omitempty"`
-	AvgComfort     float64                `protobuf:"fixed64,10,opt,name=avg_comfort,json=avgComfort,proto3" json:"avg_comfort,omitempty"`
-	AvgLocation    float64                `protobuf:"fixed64,11,opt,name=avg_location,json=avgLocation,proto3" json:"avg_location,omitempty"`
-	AvgService     float64                `protobuf:"fixed64,12,opt,name=avg_service,json=avgService,proto3" json:"avg_service,omitempty"`
-	ReviewCount    int32                  `protobuf:"varint,13,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	City        string                 `protobuf:"bytes,3,opt,name=city,proto3" json:"city,omitempty"`
+	Country     string                 `protobuf:"bytes,4,opt,name=country,proto3" json:"country,omitempty"`
+	Description string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	StarRating  int32                  `protobuf:"varint,6,opt,name=star_rating,json=starRating,proto3" json:"star_rating,omitempty"`
+	Images      []string               `protobuf:"bytes,7,rep,name=images,proto3" json:"images,omitempty"`
+	Facilities  []*Facility            `protobuf:"bytes,8,rep,name=facilities,proto3" json:"facilities,omitempty"`
+	// average ratings across the 4 dimensions; 0..5 with one decimal
+	AvgCleanliness float64 `protobuf:"fixed64,9,opt,name=avg_cleanliness,json=avgCleanliness,proto3" json:"avg_cleanliness,omitempty"`
+	AvgComfort     float64 `protobuf:"fixed64,10,opt,name=avg_comfort,json=avgComfort,proto3" json:"avg_comfort,omitempty"`
+	AvgLocation    float64 `protobuf:"fixed64,11,opt,name=avg_location,json=avgLocation,proto3" json:"avg_location,omitempty"`
+	AvgService     float64 `protobuf:"fixed64,12,opt,name=avg_service,json=avgService,proto3" json:"avg_service,omitempty"`
+	ReviewCount    int32   `protobuf:"varint,13,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
+	// Street address (PDF requires displaying the hotel address, distinct from
+	// city/country). Optional; empty until seeded/filled.
+	Address       string `protobuf:"bytes,14,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Hotel) Reset() {
@@ -432,17 +445,27 @@ func (x *Hotel) GetReviewCount() int32 {
 	return 0
 }
 
+func (x *Hotel) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
 type RoomType struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	HotelId       string                 `protobuf:"bytes,2,opt,name=hotel_id,json=hotelId,proto3" json:"hotel_id,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Capacity      int32                  `protobuf:"varint,4,opt,name=capacity,proto3" json:"capacity,omitempty"`
-	BasePrice     int64                  `protobuf:"varint,5,opt,name=base_price,json=basePrice,proto3" json:"base_price,omitempty"`
-	Currency      string                 `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
-	TotalRooms    int32                  `protobuf:"varint,7,opt,name=total_rooms,json=totalRooms,proto3" json:"total_rooms,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	HotelId    string                 `protobuf:"bytes,2,opt,name=hotel_id,json=hotelId,proto3" json:"hotel_id,omitempty"`
+	Name       string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Capacity   int32                  `protobuf:"varint,4,opt,name=capacity,proto3" json:"capacity,omitempty"`
+	BasePrice  int64                  `protobuf:"varint,5,opt,name=base_price,json=basePrice,proto3" json:"base_price,omitempty"` // minor units / night
+	Currency   string                 `protobuf:"bytes,6,opt,name=currency,proto3" json:"currency,omitempty"`
+	TotalRooms int32                  `protobuf:"varint,7,opt,name=total_rooms,json=totalRooms,proto3" json:"total_rooms,omitempty"`
+	// Per-room amenities (PDF example: "non-smoking, free drinking water,
+	// bathtub"). Stored DB-side as a delimited string; surfaced here as a list.
+	RoomFacilities []string `protobuf:"bytes,8,rep,name=room_facilities,json=roomFacilities,proto3" json:"room_facilities,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RoomType) Reset() {
@@ -524,21 +547,36 @@ func (x *RoomType) GetTotalRooms() int32 {
 	return 0
 }
 
+func (x *RoomType) GetRoomFacilities() []string {
+	if x != nil {
+		return x.RoomFacilities
+	}
+	return nil
+}
+
 type Review struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	HotelId           string                 `protobuf:"bytes,2,opt,name=hotel_id,json=hotelId,proto3" json:"hotel_id,omitempty"`
-	UserId            string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	AuthorLabel       string                 `protobuf:"bytes,4,opt,name=author_label,json=authorLabel,proto3" json:"author_label,omitempty"`
-	Anonymous         bool                   `protobuf:"varint,5,opt,name=anonymous,proto3" json:"anonymous,omitempty"`
-	RatingCleanliness int32                  `protobuf:"varint,6,opt,name=rating_cleanliness,json=ratingCleanliness,proto3" json:"rating_cleanliness,omitempty"`
-	RatingComfort     int32                  `protobuf:"varint,7,opt,name=rating_comfort,json=ratingComfort,proto3" json:"rating_comfort,omitempty"`
-	RatingLocation    int32                  `protobuf:"varint,8,opt,name=rating_location,json=ratingLocation,proto3" json:"rating_location,omitempty"`
-	RatingService     int32                  `protobuf:"varint,9,opt,name=rating_service,json=ratingService,proto3" json:"rating_service,omitempty"`
-	Comment           string                 `protobuf:"bytes,10,opt,name=comment,proto3" json:"comment,omitempty"`
-	CreatedAt         int64                  `protobuf:"varint,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	HotelId string                 `protobuf:"bytes,2,opt,name=hotel_id,json=hotelId,proto3" json:"hotel_id,omitempty"`
+	UserId  string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // empty when anonymous=true
+	// Display name shown next to the review: the reviewer's real name when not
+	// anonymous (loaded from user-service), or "Anonymous User" when anonymous.
+	AuthorLabel       string `protobuf:"bytes,4,opt,name=author_label,json=authorLabel,proto3" json:"author_label,omitempty"`
+	Anonymous         bool   `protobuf:"varint,5,opt,name=anonymous,proto3" json:"anonymous,omitempty"`
+	RatingCleanliness int32  `protobuf:"varint,6,opt,name=rating_cleanliness,json=ratingCleanliness,proto3" json:"rating_cleanliness,omitempty"`
+	RatingComfort     int32  `protobuf:"varint,7,opt,name=rating_comfort,json=ratingComfort,proto3" json:"rating_comfort,omitempty"`
+	RatingLocation    int32  `protobuf:"varint,8,opt,name=rating_location,json=ratingLocation,proto3" json:"rating_location,omitempty"`
+	RatingService     int32  `protobuf:"varint,9,opt,name=rating_service,json=ratingService,proto3" json:"rating_service,omitempty"`
+	Comment           string `protobuf:"bytes,10,opt,name=comment,proto3" json:"comment,omitempty"`
+	CreatedAt         int64  `protobuf:"varint,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // unix seconds
+	// Reviewer avatar as a ready-to-render data URL ("data:<mime>;base64,...").
+	// Empty when anonymous, or when the reviewer has no profile picture (the
+	// frontend then shows a default/initial avatar).
+	AuthorAvatarUrl string `protobuf:"bytes,12,opt,name=author_avatar_url,json=authorAvatarUrl,proto3" json:"author_avatar_url,omitempty"`
+	// The booked order item this review is tied to (one review per booking item).
+	OrderItemId   string `protobuf:"bytes,13,opt,name=order_item_id,json=orderItemId,proto3" json:"order_item_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Review) Reset() {
@@ -648,10 +686,24 @@ func (x *Review) GetCreatedAt() int64 {
 	return 0
 }
 
+func (x *Review) GetAuthorAvatarUrl() string {
+	if x != nil {
+		return x.AuthorAvatarUrl
+	}
+	return ""
+}
+
+func (x *Review) GetOrderItemId() string {
+	if x != nil {
+		return x.OrderItemId
+	}
+	return ""
+}
+
 type Availability struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	RoomTypeId     string                 `protobuf:"bytes,1,opt,name=room_type_id,json=roomTypeId,proto3" json:"room_type_id,omitempty"`
-	Date           string                 `protobuf:"bytes,2,opt,name=date,proto3" json:"date,omitempty"`
+	Date           string                 `protobuf:"bytes,2,opt,name=date,proto3" json:"date,omitempty"` // YYYY-MM-DD
 	AvailableCount int32                  `protobuf:"varint,3,opt,name=available_count,json=availableCount,proto3" json:"available_count,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -709,13 +761,18 @@ func (x *Availability) GetAvailableCount() int32 {
 }
 
 type SearchRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	City          string                 `protobuf:"bytes,1,opt,name=city,proto3" json:"city,omitempty"`
-	MinStars      int32                  `protobuf:"varint,2,opt,name=min_stars,json=minStars,proto3" json:"min_stars,omitempty"`
-	Sort          HotelSort              `protobuf:"varint,3,opt,name=sort,proto3,enum=travelohi.hotel.HotelSort" json:"sort,omitempty"`
-	Page          int32                  `protobuf:"varint,4,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	FacilityIds   []string               `protobuf:"bytes,6,rep,name=facility_ids,json=facilityIds,proto3" json:"facility_ids,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// city is also reused by the global navbar as a free-text query
+	// (name / city / country / description fuzzy match) — see
+	// hotel_handler.Search comment.
+	City     string    `protobuf:"bytes,1,opt,name=city,proto3" json:"city,omitempty"`
+	MinStars int32     `protobuf:"varint,2,opt,name=min_stars,json=minStars,proto3" json:"min_stars,omitempty"`
+	Sort     HotelSort `protobuf:"varint,3,opt,name=sort,proto3,enum=travelohi.hotel.HotelSort" json:"sort,omitempty"`
+	Page     int32     `protobuf:"varint,4,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32     `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// facility_ids is an AND filter: a hotel must have every listed
+	// facility to match. Empty means no facility filter.
+	FacilityIds   []string `protobuf:"bytes,6,rep,name=facility_ids,json=facilityIds,proto3" json:"facility_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1011,8 +1068,8 @@ func (x *GetReviewsRequest) GetPageSize() int32 {
 type GetAvailabilityRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	HotelId       string                 `protobuf:"bytes,1,opt,name=hotel_id,json=hotelId,proto3" json:"hotel_id,omitempty"`
-	From          string                 `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
-	To            string                 `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	From          string                 `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"` // YYYY-MM-DD inclusive
+	To            string                 `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`     // YYYY-MM-DD inclusive
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1357,16 +1414,24 @@ func (x *PopularHotelsResponse) GetHotels() []*Hotel {
 }
 
 type SubmitReviewRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	HotelId           string                 `protobuf:"bytes,1,opt,name=hotel_id,json=hotelId,proto3" json:"hotel_id,omitempty"`
-	Anonymous         bool                   `protobuf:"varint,2,opt,name=anonymous,proto3" json:"anonymous,omitempty"`
-	RatingCleanliness int32                  `protobuf:"varint,3,opt,name=rating_cleanliness,json=ratingCleanliness,proto3" json:"rating_cleanliness,omitempty"`
-	RatingComfort     int32                  `protobuf:"varint,4,opt,name=rating_comfort,json=ratingComfort,proto3" json:"rating_comfort,omitempty"`
-	RatingLocation    int32                  `protobuf:"varint,5,opt,name=rating_location,json=ratingLocation,proto3" json:"rating_location,omitempty"`
-	RatingService     int32                  `protobuf:"varint,6,opt,name=rating_service,json=ratingService,proto3" json:"rating_service,omitempty"`
-	Comment           string                 `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// hotel_id is advisory only — the server derives the authoritative hotel from
+	// the booked order item (below) so a client can't spoof a hotel it never
+	// stayed at. Reviews are gated to a paid + completed hotel booking.
+	HotelId           string `protobuf:"bytes,1,opt,name=hotel_id,json=hotelId,proto3" json:"hotel_id,omitempty"`
+	Anonymous         bool   `protobuf:"varint,2,opt,name=anonymous,proto3" json:"anonymous,omitempty"`
+	RatingCleanliness int32  `protobuf:"varint,3,opt,name=rating_cleanliness,json=ratingCleanliness,proto3" json:"rating_cleanliness,omitempty"`
+	RatingComfort     int32  `protobuf:"varint,4,opt,name=rating_comfort,json=ratingComfort,proto3" json:"rating_comfort,omitempty"`
+	RatingLocation    int32  `protobuf:"varint,5,opt,name=rating_location,json=ratingLocation,proto3" json:"rating_location,omitempty"`
+	RatingService     int32  `protobuf:"varint,6,opt,name=rating_service,json=ratingService,proto3" json:"rating_service,omitempty"`
+	Comment           string `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
+	// The completed booking being reviewed. Required: the server loads this order
+	// (scoped to the caller) and verifies it's CONFIRMED, past its reservation
+	// date, the item is a HOTEL item, and hasn't already been reviewed.
+	OrderId       string `protobuf:"bytes,8,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	OrderItemId   string `protobuf:"bytes,9,opt,name=order_item_id,json=orderItemId,proto3" json:"order_item_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubmitReviewRequest) Reset() {
@@ -1448,6 +1513,20 @@ func (x *SubmitReviewRequest) GetComment() string {
 	return ""
 }
 
+func (x *SubmitReviewRequest) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+func (x *SubmitReviewRequest) GetOrderItemId() string {
+	if x != nil {
+		return x.OrderItemId
+	}
+	return ""
+}
+
 var File_hotel_proto protoreflect.FileDescriptor
 
 const file_hotel_proto_rawDesc = "" +
@@ -1470,7 +1549,7 @@ const file_hotel_proto_rawDesc = "" +
 	"\bFacility\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
-	"\x04icon\x18\x03 \x01(\tR\x04icon\"\xa0\x03\n" +
+	"\x04icon\x18\x03 \x01(\tR\x04icon\"\xba\x03\n" +
 	"\x05Hotel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -1490,7 +1569,8 @@ const file_hotel_proto_rawDesc = "" +
 	"\favg_location\x18\v \x01(\x01R\vavgLocation\x12\x1f\n" +
 	"\vavg_service\x18\f \x01(\x01R\n" +
 	"avgService\x12!\n" +
-	"\freview_count\x18\r \x01(\x05R\vreviewCount\"\xc1\x01\n" +
+	"\freview_count\x18\r \x01(\x05R\vreviewCount\x12\x18\n" +
+	"\aaddress\x18\x0e \x01(\tR\aaddress\"\xea\x01\n" +
 	"\bRoomType\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bhotel_id\x18\x02 \x01(\tR\ahotelId\x12\x12\n" +
@@ -1500,7 +1580,8 @@ const file_hotel_proto_rawDesc = "" +
 	"base_price\x18\x05 \x01(\x03R\tbasePrice\x12\x1a\n" +
 	"\bcurrency\x18\x06 \x01(\tR\bcurrency\x12\x1f\n" +
 	"\vtotal_rooms\x18\a \x01(\x05R\n" +
-	"totalRooms\"\xec\x02\n" +
+	"totalRooms\x12'\n" +
+	"\x0froom_facilities\x18\b \x03(\tR\x0eroomFacilities\"\xbc\x03\n" +
 	"\x06Review\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bhotel_id\x18\x02 \x01(\tR\ahotelId\x12\x17\n" +
@@ -1514,7 +1595,9 @@ const file_hotel_proto_rawDesc = "" +
 	"\acomment\x18\n" +
 	" \x01(\tR\acomment\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\v \x01(\x03R\tcreatedAt\"m\n" +
+	"created_at\x18\v \x01(\x03R\tcreatedAt\x12*\n" +
+	"\x11author_avatar_url\x18\f \x01(\tR\x0fauthorAvatarUrl\x12\"\n" +
+	"\rorder_item_id\x18\r \x01(\tR\vorderItemId\"m\n" +
 	"\fAvailability\x12 \n" +
 	"\froom_type_id\x18\x01 \x01(\tR\n" +
 	"roomTypeId\x12\x12\n" +
@@ -1560,7 +1643,7 @@ const file_hotel_proto_rawDesc = "" +
 	"\x14AvailabilityResponse\x12E\n" +
 	"\x0eavailabilities\x18\x01 \x03(\v2\x1d.travelohi.hotel.AvailabilityR\x0eavailabilities\"G\n" +
 	"\x15PopularHotelsResponse\x12.\n" +
-	"\x06hotels\x18\x01 \x03(\v2\x16.travelohi.hotel.HotelR\x06hotels\"\x8e\x02\n" +
+	"\x06hotels\x18\x01 \x03(\v2\x16.travelohi.hotel.HotelR\x06hotels\"\xcd\x02\n" +
 	"\x13SubmitReviewRequest\x12\x19\n" +
 	"\bhotel_id\x18\x01 \x01(\tR\ahotelId\x12\x1c\n" +
 	"\tanonymous\x18\x02 \x01(\bR\tanonymous\x12-\n" +
@@ -1568,7 +1651,9 @@ const file_hotel_proto_rawDesc = "" +
 	"\x0erating_comfort\x18\x04 \x01(\x05R\rratingComfort\x12'\n" +
 	"\x0frating_location\x18\x05 \x01(\x05R\x0eratingLocation\x12%\n" +
 	"\x0erating_service\x18\x06 \x01(\x05R\rratingService\x12\x18\n" +
-	"\acomment\x18\a \x01(\tR\acomment*y\n" +
+	"\acomment\x18\a \x01(\tR\acomment\x12\x19\n" +
+	"\border_id\x18\b \x01(\tR\aorderId\x12\"\n" +
+	"\rorder_item_id\x18\t \x01(\tR\vorderItemId*y\n" +
 	"\tHotelSort\x12\x1a\n" +
 	"\x16HOTEL_SORT_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vRATING_DESC\x10\x01\x12\r\n" +
@@ -1589,7 +1674,7 @@ const file_hotel_proto_rawDesc = "" +
 	"\x10GetPopularHotels\x12(.travelohi.hotel.GetPopularHotelsRequest\x1a&.travelohi.hotel.PopularHotelsResponse\x12R\n" +
 	"\x0eListFacilities\x12\x17.travelohi.common.Empty\x1a'.travelohi.hotel.ListFacilitiesResponse\x12M\n" +
 	"\fSubmitReview\x12$.travelohi.hotel.SubmitReviewRequest\x1a\x17.travelohi.hotel.Review\x12J\n" +
-	"\vInsertHotel\x12#.travelohi.hotel.InsertHotelRequest\x1a\x16.travelohi.hotel.HotelB*Z(github.com/travelohi/backend/proto/hotelb\x06proto3"
+	"\vInsertHotel\x12#.travelohi.hotel.InsertHotelRequest\x1a\x16.travelohi.hotel.HotelB\"Z github.com/travelohi/proto/hotelb\x06proto3"
 
 var (
 	file_hotel_proto_rawDescOnce sync.Once

@@ -7,7 +7,7 @@
 package chat
 
 import (
-	common "github.com/travelohi/backend/services/chat/internal/pb/common"
+	common "github.com/travelohi/services/chat/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -67,8 +67,11 @@ func (x *PingResponse) GetMessage() string {
 }
 
 type ConnectInit struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// user_id callers leave empty (server derives from JWT). Admin callers may
+	// set conversation_id explicitly; if empty, the server picks the most
+	// recently active one.
+	ConversationId string `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -301,14 +304,25 @@ type Message struct {
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	ConversationId string                 `protobuf:"bytes,2,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	SenderId       string                 `protobuf:"bytes,3,opt,name=sender_id,json=senderId,proto3" json:"sender_id,omitempty"`
-	SenderRole     string                 `protobuf:"bytes,4,opt,name=sender_role,json=senderRole,proto3" json:"sender_role,omitempty"`
+	SenderRole     string                 `protobuf:"bytes,4,opt,name=sender_role,json=senderRole,proto3" json:"sender_role,omitempty"` // "user" | "admin"
 	Body           string                 `protobuf:"bytes,5,opt,name=body,proto3" json:"body,omitempty"`
 	CreatedAt      int64                  `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	SeenAt         int64                  `protobuf:"varint,7,opt,name=seen_at,json=seenAt,proto3" json:"seen_at,omitempty"`
-	ClientMsgId    string                 `protobuf:"bytes,8,opt,name=client_msg_id,json=clientMsgId,proto3" json:"client_msg_id,omitempty"`
-	ReceiverId     string                 `protobuf:"bytes,9,opt,name=receiver_id,json=receiverId,proto3" json:"receiver_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	SeenAt         int64                  `protobuf:"varint,7,opt,name=seen_at,json=seenAt,proto3" json:"seen_at,omitempty"` // 0 = unseen
+	// client_msg_id is set by the sending client on outbound, echoed back
+	// verbatim on the server's authoritative copy so the client can dedupe
+	// its optimistic insert against the server-confirmed row. Never persisted.
+	ClientMsgId string `protobuf:"bytes,8,opt,name=client_msg_id,json=clientMsgId,proto3" json:"client_msg_id,omitempty"`
+	// receiver_id identifies who the message is FOR within the conversation.
+	//   - When sender_role="user", receiver_id is "" (any admin reading the
+	//     conversation list / lobby is a valid receiver — there is no single
+	//     admin owner per conversation).
+	//   - When sender_role="admin", receiver_id is the conversation's user_id.
+	//
+	// Provided so clients can construct authoritative event payloads matching
+	// the documented WebSocket protocol.
+	ReceiverId    string `protobuf:"bytes,9,opt,name=receiver_id,json=receiverId,proto3" json:"receiver_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
@@ -410,9 +424,13 @@ type TypingEvent struct {
 	FromUserId     string                 `protobuf:"bytes,2,opt,name=from_user_id,json=fromUserId,proto3" json:"from_user_id,omitempty"`
 	FromRole       string                 `protobuf:"bytes,3,opt,name=from_role,json=fromRole,proto3" json:"from_role,omitempty"`
 	IsTyping       bool                   `protobuf:"varint,4,opt,name=is_typing,json=isTyping,proto3" json:"is_typing,omitempty"`
-	ReceiverId     string                 `protobuf:"bytes,5,opt,name=receiver_id,json=receiverId,proto3" json:"receiver_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// receiver_id mirrors Message.receiver_id semantics — the audience this
+	// typing notification is for. Lets the client double-check it shouldn't
+	// show "User A is typing…" in User B's chat window even if a frame
+	// mis-routes.
+	ReceiverId    string `protobuf:"bytes,5,opt,name=receiver_id,json=receiverId,proto3" json:"receiver_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TypingEvent) Reset() {
@@ -484,10 +502,13 @@ type SeenEvent struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	ByUserId       string                 `protobuf:"bytes,2,opt,name=by_user_id,json=byUserId,proto3" json:"by_user_id,omitempty"`
-	UpTo           int64                  `protobuf:"varint,3,opt,name=up_to,json=upTo,proto3" json:"up_to,omitempty"`
-	ReceiverId     string                 `protobuf:"bytes,4,opt,name=receiver_id,json=receiverId,proto3" json:"receiver_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	UpTo           int64                  `protobuf:"varint,3,opt,name=up_to,json=upTo,proto3" json:"up_to,omitempty"` // seen everything created_at <= up_to
+	// receiver_id is the user_id whose messages should flip to ✓✓. When the
+	// viewer is admin, this is the conversation's user_id; when the viewer
+	// is the user, this is "" (any admin participant).
+	ReceiverId    string `protobuf:"bytes,4,opt,name=receiver_id,json=receiverId,proto3" json:"receiver_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SeenEvent) Reset() {
@@ -647,17 +668,23 @@ func (*ServerFrame_Typing) isServerFrame_Payload() {}
 func (*ServerFrame_Seen) isServerFrame_Payload() {}
 
 type Conversation struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	UserId             string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	UserEmail          string                 `protobuf:"bytes,3,opt,name=user_email,json=userEmail,proto3" json:"user_email,omitempty"`
-	LastMessageAt      int64                  `protobuf:"varint,4,opt,name=last_message_at,json=lastMessageAt,proto3" json:"last_message_at,omitempty"`
-	UnreadForAdmin     int32                  `protobuf:"varint,5,opt,name=unread_for_admin,json=unreadForAdmin,proto3" json:"unread_for_admin,omitempty"`
-	UnreadForUser      int32                  `protobuf:"varint,6,opt,name=unread_for_user,json=unreadForUser,proto3" json:"unread_for_user,omitempty"`
-	UserFirstName      string                 `protobuf:"bytes,7,opt,name=user_first_name,json=userFirstName,proto3" json:"user_first_name,omitempty"`
-	UserLastName       string                 `protobuf:"bytes,8,opt,name=user_last_name,json=userLastName,proto3" json:"user_last_name,omitempty"`
-	UserAvatarUrl      string                 `protobuf:"bytes,9,opt,name=user_avatar_url,json=userAvatarUrl,proto3" json:"user_avatar_url,omitempty"`
-	LastMessagePreview string                 `protobuf:"bytes,10,opt,name=last_message_preview,json=lastMessagePreview,proto3" json:"last_message_preview,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	UserId         string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserEmail      string                 `protobuf:"bytes,3,opt,name=user_email,json=userEmail,proto3" json:"user_email,omitempty"` // denormalized for the admin list
+	LastMessageAt  int64                  `protobuf:"varint,4,opt,name=last_message_at,json=lastMessageAt,proto3" json:"last_message_at,omitempty"`
+	UnreadForAdmin int32                  `protobuf:"varint,5,opt,name=unread_for_admin,json=unreadForAdmin,proto3" json:"unread_for_admin,omitempty"`
+	UnreadForUser  int32                  `protobuf:"varint,6,opt,name=unread_for_user,json=unreadForUser,proto3" json:"unread_for_user,omitempty"`
+	// Identity fields populated for admin consumers — fetched from user-service
+	// at list time so the admin sees the user's real name + avatar instead of
+	// an "Anonymous user" placeholder. Empty for the user's own list view.
+	UserFirstName string `protobuf:"bytes,7,opt,name=user_first_name,json=userFirstName,proto3" json:"user_first_name,omitempty"`
+	UserLastName  string `protobuf:"bytes,8,opt,name=user_last_name,json=userLastName,proto3" json:"user_last_name,omitempty"`
+	UserAvatarUrl string `protobuf:"bytes,9,opt,name=user_avatar_url,json=userAvatarUrl,proto3" json:"user_avatar_url,omitempty"` // already a `data:<mime>;base64,...` URL
+	// last_message_preview is the most recent message body, truncated at the
+	// server. The admin uses it for the conversation-list card without a
+	// separate GetMessages round-trip.
+	LastMessagePreview string `protobuf:"bytes,10,opt,name=last_message_preview,json=lastMessagePreview,proto3" json:"last_message_preview,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -763,11 +790,14 @@ func (x *Conversation) GetLastMessagePreview() string {
 }
 
 type ListConversationsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          int32                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	Search        string                 `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty"`
-	EmailContains string                 `protobuf:"bytes,4,opt,name=email_contains,json=emailContains,proto3" json:"email_contains,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Page     int32                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// search matches the user's email, first_name, last_name (case-insensitive
+	// substring). Empty = no filter. Frontends should debounce ~300ms.
+	Search string `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty"`
+	// Deprecated alias kept for backwards compatibility with old clients.
+	EmailContains string `protobuf:"bytes,4,opt,name=email_contains,json=emailContains,proto3" json:"email_contains,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -900,7 +930,7 @@ func (x *ListConversationsResponse) GetTotal() int32 {
 
 type GetMessagesRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"` // user callers may leave blank — server uses theirs
 	Page           int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
 	PageSize       int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -1029,7 +1059,7 @@ func (x *GetMessagesResponse) GetTotal() int32 {
 type MarkSeenRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	UpTo           int64                  `protobuf:"varint,2,opt,name=up_to,json=upTo,proto3" json:"up_to,omitempty"`
+	UpTo           int64                  `protobuf:"varint,2,opt,name=up_to,json=upTo,proto3" json:"up_to,omitempty"` // 0 = "everything in the conversation"
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1079,12 +1109,16 @@ func (x *MarkSeenRequest) GetUpTo() int64 {
 }
 
 type SendMessageRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	Body           string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
-	ClientMsgId    string                 `protobuf:"bytes,3,opt,name=client_msg_id,json=clientMsgId,proto3" json:"client_msg_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// User callers may leave conversation_id blank — server resolves theirs.
+	// Admin callers must supply the target conversation_id.
+	ConversationId string `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	Body           string `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	// client_msg_id is echoed back on the published Message frame so the
+	// sender can reconcile their optimistic insert. Optional.
+	ClientMsgId   string `protobuf:"bytes,3,opt,name=client_msg_id,json=clientMsgId,proto3" json:"client_msg_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SendMessageRequest) Reset() {
@@ -1235,7 +1269,7 @@ const file_chat_proto_rawDesc = "" +
 	"\x11ListConversations\x12(.travelohi.chat.ListConversationsRequest\x1a).travelohi.chat.ListConversationsResponse\x12V\n" +
 	"\vGetMessages\x12\".travelohi.chat.GetMessagesRequest\x1a#.travelohi.chat.GetMessagesResponse\x12D\n" +
 	"\bMarkSeen\x12\x1f.travelohi.chat.MarkSeenRequest\x1a\x17.travelohi.common.Empty\x12J\n" +
-	"\vSendMessage\x12\".travelohi.chat.SendMessageRequest\x1a\x17.travelohi.chat.MessageB)Z'github.com/travelohi/backend/proto/chatb\x06proto3"
+	"\vSendMessage\x12\".travelohi.chat.SendMessageRequest\x1a\x17.travelohi.chat.MessageB!Z\x1fgithub.com/travelohi/proto/chatb\x06proto3"
 
 var (
 	file_chat_proto_rawDescOnce sync.Once

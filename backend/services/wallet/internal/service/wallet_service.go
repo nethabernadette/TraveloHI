@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/travelohi/backend/services/wallet/internal/cache"
-	"github.com/travelohi/backend/services/wallet/internal/domain"
-	"github.com/travelohi/backend/services/wallet/internal/repository"
+	"github.com/travelohi/services/wallet/internal/cache"
+	"github.com/travelohi/services/wallet/internal/domain"
+	"github.com/travelohi/services/wallet/internal/repository"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -31,8 +31,8 @@ type WalletService interface {
 	GetLedger(ctx context.Context, userID string, page, pageSize int) ([]domain.LedgerEntry, int64, error)
 	GrantInitialBalance(ctx context.Context, userID string, amount int64, currency string) (*domain.LedgerEntry, error)
 	RedeemCoupon(ctx context.Context, userID, code string) (*domain.LedgerEntry, error)
-	Debit(ctx context.Context, input MoveInput) (*domain.LedgerEntry, error)
-	Credit(ctx context.Context, input MoveInput) (*domain.LedgerEntry, error)
+	Debit(ctx context.Context, in MoveInput) (*domain.LedgerEntry, error)
+	Credit(ctx context.Context, in MoveInput) (*domain.LedgerEntry, error)
 }
 
 type MoveInput struct {
@@ -55,7 +55,7 @@ type walletService struct {
 	initialAmount   int64
 }
 
-type Dependencies struct {
+type Deps struct {
 	Ledger          repository.LedgerRepository
 	Coupons         repository.CouponRepository
 	Cache           *cache.Cache
@@ -64,58 +64,58 @@ type Dependencies struct {
 	InitialAmount   int64
 }
 
-func NewWalletService(deps Dependencies) WalletService {
-	if deps.DefaultCurrency == "" {
-		deps.DefaultCurrency = "USD"
+func NewWalletService(d Deps) WalletService {
+	if d.DefaultCurrency == "" {
+		d.DefaultCurrency = "USD"
 	}
-	if deps.InitialAmount <= 0 {
-		deps.InitialAmount = 100_000
+	if d.InitialAmount <= 0 {
+		d.InitialAmount = 100_000 // 1,000.00 in minor units
 	}
 	return &walletService{
-		ledger:          deps.Ledger,
-		coupons:         deps.Coupons,
-		cache:           deps.Cache,
-		logger:          deps.Logger,
-		defaultCurrency: deps.DefaultCurrency,
-		initialAmount:   deps.InitialAmount,
+		ledger:          d.Ledger,
+		coupons:         d.Coupons,
+		cache:           d.Cache,
+		logger:          d.Logger,
+		defaultCurrency: d.DefaultCurrency,
+		initialAmount:   d.InitialAmount,
 	}
 }
 
-func (service *walletService) GetBalance(ctx context.Context, userID, currency string) (int64, error) {
+func (s *walletService) GetBalance(ctx context.Context, userID, currency string) (int64, error) {
 	if currency == "" {
-		currency = service.defaultCurrency
+		currency = s.defaultCurrency
 	}
-	key := service.balanceKey(userID, currency)
-	if v, ok, _ := service.cache.GetInt(key); ok {
+	key := s.balanceKey(userID, currency)
+	if v, ok, _ := s.cache.GetInt(key); ok {
 		return v, nil
 	}
-	bal, err := service.ledger.BalanceFor(ctx, userID, currency)
+	bal, err := s.ledger.BalanceFor(ctx, userID, currency)
 	if err != nil {
 		return 0, status.Error(codes.Internal, err.Error())
 	}
-	_ = service.cache.SetInt(key, bal, balanceCacheTTL)
+	_ = s.cache.SetInt(key, bal, balanceCacheTTL)
 	return bal, nil
 }
 
-func (service *walletService) GetLedger(ctx context.Context, userID string, page, pageSize int) ([]domain.LedgerEntry, int64, error) {
-	entries, total, err := service.ledger.ListForUser(ctx, userID, page, pageSize)
+func (s *walletService) GetLedger(ctx context.Context, userID string, page, pageSize int) ([]domain.LedgerEntry, int64, error) {
+	entries, total, err := s.ledger.ListForUser(ctx, userID, page, pageSize)
 	if err != nil {
 		return nil, 0, status.Error(codes.Internal, err.Error())
 	}
 	return entries, total, nil
 }
 
-func (service *walletService) GrantInitialBalance(ctx context.Context, userID string, amount int64, currency string) (*domain.LedgerEntry, error) {
+func (s *walletService) GrantInitialBalance(ctx context.Context, userID string, amount int64, currency string) (*domain.LedgerEntry, error) {
 	if userID == "" {
 		return nil, status.Error(codes.InvalidArgument, "user_id is required")
 	}
 	if currency == "" {
-		currency = service.defaultCurrency
+		currency = s.defaultCurrency
 	}
 	if amount <= 0 {
-		amount = service.initialAmount
+		amount = s.initialAmount
 	}
-	return service.insertWithIdempotency(ctx, &domain.LedgerEntry{
+	return s.insertWithIdempotency(ctx, &domain.LedgerEntry{
 		UserID:         userID,
 		Kind:           "CREDIT",
 		Amount:         amount,
@@ -127,12 +127,12 @@ func (service *walletService) GrantInitialBalance(ctx context.Context, userID st
 	})
 }
 
-func (service *walletService) RedeemCoupon(ctx context.Context, userID, code string) (*domain.LedgerEntry, error) {
+func (s *walletService) RedeemCoupon(ctx context.Context, userID, code string) (*domain.LedgerEntry, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if userID == "" || code == "" {
 		return nil, status.Error(codes.InvalidArgument, "user_id and code are required")
 	}
-	coupon, err := service.coupons.RedeemAtomically(ctx, code, userID)
+	c, err := s.coupons.RedeemAtomically(ctx, code, userID)
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDuplicate):
@@ -143,11 +143,11 @@ func (service *walletService) RedeemCoupon(ctx context.Context, userID, code str
 			return nil, status.Error(codes.Internal, err.Error())
 		}
 	}
-	return service.insertWithIdempotency(ctx, &domain.LedgerEntry{
+	return s.insertWithIdempotency(ctx, &domain.LedgerEntry{
 		UserID:         userID,
 		Kind:           "CREDIT",
-		Amount:         coupon.Amount,
-		Currency:       coupon.Currency,
+		Amount:         c.Amount,
+		Currency:       c.Currency,
 		RefType:        "COUPON",
 		RefID:          code,
 		IdempotencyKey: fmt.Sprintf("coupon:%s:%s", code, userID),
@@ -155,59 +155,66 @@ func (service *walletService) RedeemCoupon(ctx context.Context, userID, code str
 	})
 }
 
-func (service *walletService) Debit(ctx context.Context, input MoveInput) (*domain.LedgerEntry, error) {
-	if err := validateMove(input); err != nil {
+func (s *walletService) Debit(ctx context.Context, in MoveInput) (*domain.LedgerEntry, error) {
+	if err := validateMove(in); err != nil {
 		return nil, err
 	}
-	if input.Currency == "" {
-		input.Currency = service.defaultCurrency
+	if in.Currency == "" {
+		in.Currency = s.defaultCurrency
 	}
-	bal, err := service.ledger.BalanceFor(ctx, input.UserID, input.Currency)
+	bal, err := s.ledger.BalanceFor(ctx, in.UserID, in.Currency)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	if bal < input.Amount {
+	if bal < in.Amount {
 		return nil, status.Error(codes.FailedPrecondition, ErrInsufficientFunds.Error())
 	}
-	return service.insertWithIdempotency(ctx, &domain.LedgerEntry{
-		UserID:         input.UserID,
+	return s.insertWithIdempotency(ctx, &domain.LedgerEntry{
+		UserID:         in.UserID,
 		Kind:           "DEBIT",
-		Amount:         input.Amount,
-		Currency:       input.Currency,
-		RefType:        defaultRef(input.RefType),
-		RefID:          input.RefID,
-		IdempotencyKey: input.IdempotencyKey,
-		Reason:         input.Reason,
+		Amount:         in.Amount,
+		Currency:       in.Currency,
+		RefType:        defaultRef(in.RefType),
+		RefID:          in.RefID,
+		IdempotencyKey: in.IdempotencyKey,
+		Reason:         in.Reason,
 	})
 }
 
-func (service *walletService) Credit(ctx context.Context, input MoveInput) (*domain.LedgerEntry, error) {
-	if err := validateMove(input); err != nil {
+func (s *walletService) Credit(ctx context.Context, in MoveInput) (*domain.LedgerEntry, error) {
+	if err := validateMove(in); err != nil {
 		return nil, err
 	}
-	if input.Currency == "" {
-		input.Currency = service.defaultCurrency
+	if in.Currency == "" {
+		in.Currency = s.defaultCurrency
 	}
-	return service.insertWithIdempotency(ctx, &domain.LedgerEntry{
-		UserID:         input.UserID,
+	return s.insertWithIdempotency(ctx, &domain.LedgerEntry{
+		UserID:         in.UserID,
 		Kind:           "CREDIT",
-		Amount:         input.Amount,
-		Currency:       input.Currency,
-		RefType:        defaultRef(input.RefType),
-		RefID:          input.RefID,
-		IdempotencyKey: input.IdempotencyKey,
-		Reason:         input.Reason,
+		Amount:         in.Amount,
+		Currency:       in.Currency,
+		RefType:        defaultRef(in.RefType),
+		RefID:          in.RefID,
+		IdempotencyKey: in.IdempotencyKey,
+		Reason:         in.Reason,
 	})
 }
 
-func (service *walletService) insertWithIdempotency(ctx context.Context, entry *domain.LedgerEntry) (*domain.LedgerEntry, error) {
-	err := service.ledger.Create(ctx, entry)
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+// insertWithIdempotency creates a ledger entry; if the idempotency key already
+// exists, returns the existing entry instead of erroring. Invalidates the
+// cached balance on every successful insert.
+func (s *walletService) insertWithIdempotency(ctx context.Context, e *domain.LedgerEntry) (*domain.LedgerEntry, error) {
+	err := s.ledger.Create(ctx, e)
 	switch {
 	case err == nil:
-		service.invalidateBalance(entry.UserID, entry.Currency)
-		return entry, nil
+		s.invalidateBalance(e.UserID, e.Currency)
+		return e, nil
 	case errors.Is(err, repository.ErrDuplicate):
-		existing, fErr := service.ledger.FindByIdempotencyKey(ctx, entry.IdempotencyKey)
+		existing, fErr := s.ledger.FindByIdempotencyKey(ctx, e.IdempotencyKey)
 		if fErr != nil {
 			return nil, status.Error(codes.Internal, fErr.Error())
 		}
@@ -217,32 +224,32 @@ func (service *walletService) insertWithIdempotency(ctx context.Context, entry *
 	}
 }
 
-func (service *walletService) invalidateBalance(userID, currency string) {
-	if err := service.cache.Delete(service.balanceKey(userID, currency)); err != nil {
-		service.logger.Warn("balance cache delete failed", "err", err)
+func (s *walletService) invalidateBalance(userID, currency string) {
+	if err := s.cache.Delete(s.balanceKey(userID, currency)); err != nil {
+		s.logger.Warn("balance cache delete failed", "err", err)
 	}
 }
 
-func (service *walletService) balanceKey(userID, currency string) string {
+func (s *walletService) balanceKey(userID, currency string) string {
 	return "wallet:balance:" + currency + ":" + userID
 }
 
-func validateMove(input MoveInput) error {
-	if input.UserID == "" {
+func validateMove(in MoveInput) error {
+	if in.UserID == "" {
 		return status.Error(codes.InvalidArgument, "user_id is required")
 	}
-	if input.Amount <= 0 {
+	if in.Amount <= 0 {
 		return status.Error(codes.InvalidArgument, "amount must be positive")
 	}
-	if input.IdempotencyKey == "" {
+	if in.IdempotencyKey == "" {
 		return status.Error(codes.InvalidArgument, "idempotency_key is required")
 	}
 	return nil
 }
 
-func defaultRef(text string) string {
-	if text == "" {
+func defaultRef(t string) string {
+	if t == "" {
 		return "ADJUSTMENT"
 	}
-	return text
+	return t
 }

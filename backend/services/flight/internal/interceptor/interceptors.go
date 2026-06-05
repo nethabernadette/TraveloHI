@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	authpb "github.com/travelohi/backend/services/flight/internal/pb/auth"
+	authpb "github.com/travelohi/services/flight/internal/pb/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -21,6 +21,7 @@ const (
 	CtxRoleKey   ctxKey = "role"
 )
 
+// Only the admin-only catalog insert is auth-gated; browse RPCs stay public.
 var authedMethods = map[string]struct{}{
 	"/travelohi.flight.FlightService/InsertAirline": {},
 }
@@ -63,9 +64,13 @@ func extractBearer(ctx context.Context) string {
 }
 
 func RoleFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxRoleKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxRoleKey).(string)
+	return v, ok
 }
+
+// flight-service is a public-read service: browsing flights doesn't require
+// a JWT. We expose only Logging + Recovery; auth comes back in at booking time
+// in booking-service.
 
 func Logging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
@@ -83,10 +88,10 @@ func Logging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
 		defer func() {
-			if recovered := recover(); recovered != nil {
+			if r := recover(); r != nil {
 				logger.Error("panic recovered",
 					"method", info.FullMethod,
-					"panic", recovered,
+					"panic", r,
 					"stack", string(debug.Stack()),
 				)
 				err = status.Errorf(codes.Internal, "internal server error")

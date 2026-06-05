@@ -9,14 +9,14 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/travelohi/backend/services/user/internal/cache"
-	"github.com/travelohi/backend/services/user/internal/domain"
-	"github.com/travelohi/backend/services/user/internal/handler"
-	"github.com/travelohi/backend/services/user/internal/interceptor"
-	authpb "github.com/travelohi/backend/services/user/internal/pb/auth"
-	pb "github.com/travelohi/backend/services/user/internal/pb/user"
-	"github.com/travelohi/backend/services/user/internal/repository"
-	"github.com/travelohi/backend/services/user/internal/service"
+	"github.com/travelohi/services/user/internal/cache"
+	"github.com/travelohi/services/user/internal/domain"
+	"github.com/travelohi/services/user/internal/handler"
+	"github.com/travelohi/services/user/internal/interceptor"
+	authpb "github.com/travelohi/services/user/internal/pb/auth"
+	pb "github.com/travelohi/services/user/internal/pb/user"
+	"github.com/travelohi/services/user/internal/repository"
+	"github.com/travelohi/services/user/internal/service"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health"
@@ -27,8 +27,8 @@ import (
 )
 
 func getenv(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+	if env := os.Getenv(key); env != "" {
+		return env
 	}
 	return fallback
 }
@@ -86,7 +86,7 @@ func main() {
 		logger.Error("auto-migrate failed", "err", err)
 		os.Exit(1)
 	}
-	
+
 	if err := db.Exec("ALTER TABLE profiles DROP COLUMN IF EXISTS avatar_url").Error; err != nil {
 		logger.Warn("drop legacy profiles.avatar_url failed", "err", err)
 	}

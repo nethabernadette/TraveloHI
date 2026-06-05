@@ -7,18 +7,19 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
-	"github.com/travelohi/backend/services/auth/internal/cache"
-	"github.com/travelohi/backend/services/auth/internal/domain"
-	"github.com/travelohi/backend/services/auth/internal/handler"
-	"github.com/travelohi/backend/services/auth/internal/interceptor"
-	authpb "github.com/travelohi/backend/services/auth/internal/pb/auth"
-	emailpb "github.com/travelohi/backend/services/auth/internal/pb/email"
-	userpb "github.com/travelohi/backend/services/auth/internal/pb/user"
-	walletpb "github.com/travelohi/backend/services/auth/internal/pb/wallet"
-	"github.com/travelohi/backend/services/auth/internal/repository"
-	"github.com/travelohi/backend/services/auth/internal/service"
+	"github.com/travelohi/services/auth/internal/cache"
+	"github.com/travelohi/services/auth/internal/domain"
+	"github.com/travelohi/services/auth/internal/handler"
+	"github.com/travelohi/services/auth/internal/interceptor"
+	authpb "github.com/travelohi/services/auth/internal/pb/auth"
+	emailpb "github.com/travelohi/services/auth/internal/pb/email"
+	userpb "github.com/travelohi/services/auth/internal/pb/user"
+	walletpb "github.com/travelohi/services/auth/internal/pb/wallet"
+	"github.com/travelohi/services/auth/internal/repository"
+	"github.com/travelohi/services/auth/internal/service"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -30,10 +31,9 @@ import (
 )
 
 func env(key, def string) string {
-	if env := os.Getenv(key); env != "" {
-		return env
+	if v := os.Getenv(key); v != "" {
+		return v
 	}
-
 	return def
 }
 
@@ -48,24 +48,31 @@ func openDB(logger *slog.Logger) *gorm.DB {
 	)
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
-		logger.Warn("Postgres connection failed, continuing without DB", "err", err)
+		logger.Warn("postgres connection failed, continuing without DB", "err", err)
 		return nil
 	}
-
-	logger.Info("Postgres connected", "db", env("DB_NAME", "auth_db"))
+	logger.Info("postgres connected", "db", env("DB_NAME", "auth_db"))
 	return db
 }
 
 func dialPeer(logger *slog.Logger, name, addr string) *grpc.ClientConn {
 	cc, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		logger.Warn("peer dial failed; continuiung without client", "peer", name, "addr", addr, "err", err)
+		logger.Warn("peer dial failed; continuing without client", "peer", name, "addr", addr, "err", err)
 		return nil
 	}
 	logger.Info("peer client configured", "peer", name, "addr", addr)
 	return cc
 }
 
+// seedSecurityQuestions inserts the canonical 5 questions. Idempotent and
+// safe to run on every boot. This + the AutoMigrate above are the single
+// source of truth for the auth_db schema and the security-question catalog
+// (there's no separate SQL migration runner).
+//
+// We use Assign (not Attrs) so the Text is updated even for rows that already
+// exist — this lets us correct the question wording on a redeploy without
+// wiping the table. (Attrs only applies its values on INSERT.)
 func seedSecurityQuestions(db *gorm.DB, logger *slog.Logger) {
 	seed := []domain.SecurityQuestion{
 		{ID: 1, Text: "What is your favorite childhood pet's name?"},
@@ -74,16 +81,15 @@ func seedSecurityQuestions(db *gorm.DB, logger *slog.Logger) {
 		{ID: 4, Text: "What is the name of the elementary school you attended?"},
 		{ID: 5, Text: "What is the model of your first car?"},
 	}
-
 	for _, q := range seed {
 		row := domain.SecurityQuestion{}
-		if err := db.Where(domain.SecurityQuestion{ID: q.ID}).Attrs(q).FirstOrCreate(&row).Error; err != nil {
-			logger.Warn("Failed to seed security question", "id", q.ID, "err", err)
+		if err := db.Where(domain.SecurityQuestion{ID: q.ID}).Assign(domain.SecurityQuestion{Text: q.Text}).FirstOrCreate(&row).Error; err != nil {
+			logger.Warn("seed security question failed", "id", q.ID, "err", err)
 		}
 	}
 }
 
-func main(){
+func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	port := env("GRPC_PORT", "9001")
 
@@ -92,11 +98,9 @@ func main(){
 		if err := db.Exec("CREATE EXTENSION IF NOT EXISTS citext").Error; err != nil {
 			logger.Warn("citext extension setup failed", "err", err)
 		}
-
 		if err := db.Exec("CREATE EXTENSION IF NOT EXISTS pgcrypto").Error; err != nil {
 			logger.Warn("pgcrypto extension setup failed", "err", err)
 		}
-
 		if err := db.AutoMigrate(
 			&domain.User{},
 			&domain.ActiveSession{},
@@ -106,10 +110,18 @@ func main(){
 			&domain.RefreshToken{},
 		); err != nil {
 			logger.Warn("auto-migrate failed", "err", err)
-		} 
-
+		}
+		// AutoMigrate doesn't widen column types, so this ALTER fixes
+		// envs that were created when otp_codes.reset_token was uuid.
 		if err := db.Exec("ALTER TABLE otp_codes ALTER COLUMN reset_token TYPE text USING reset_token::text").Error; err != nil {
 			logger.Warn("otp_codes.reset_token type fix skipped", "err", err)
+		}
+		// Force the activation column default to FALSE. Envs created with the
+		// old `default:true` would otherwise keep auto-activating new accounts
+		// (GORM omits the zero-value false on insert → DB default applies). New
+		// accounts must start unactivated; activation flips the flag explicitly.
+		if err := db.Exec("ALTER TABLE users ALTER COLUMN is_activated SET DEFAULT false").Error; err != nil {
+			logger.Warn("users.is_activated default fix skipped", "err", err)
 		}
 		seedSecurityQuestions(db, logger)
 	}
@@ -131,7 +143,11 @@ func main(){
 	cc := cache.New(mcAddr)
 	logger.Info("memcached configured", "addr", mcAddr)
 
-	recap := service.NewRecaptchaVerifier(env("RECAPTCHA_SECRET_KEY", ""))
+	recapBypass := strings.EqualFold(os.Getenv("RECAPTCHA_BYPASS"), "true") || os.Getenv("RECAPTCHA_BYPASS") == "1"
+	recap := service.NewRecaptchaVerifierWithBypass(os.Getenv("RECAPTCHA_SECRET_KEY"), recapBypass)
+	if recapBypass {
+		logger.Warn("RECAPTCHA_BYPASS=true — siteverify is disabled (dev only, do NOT ship to prod)")
+	}
 
 	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
@@ -150,7 +166,7 @@ func main(){
 	otpRepo := repository.NewOTPRepository(db)
 	refreshRepo := repository.NewRefreshTokenRepository(db)
 	questionRepo := repository.NewSecurityQuestionRepository(db)
-	authSvc := service.NewAuthService(service.Dependencies{
+	authSvc := service.NewAuthService(service.Deps{
 		Users:     userRepo,
 		Sessions:  sessionRepo,
 		Banned:    bannedRepo,

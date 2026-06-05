@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"github.com/travelohi/backend/services/auth/internal/interceptor"
-	authpb "github.com/travelohi/backend/services/auth/internal/pb/auth"
-	commonpb "github.com/travelohi/backend/services/auth/internal/pb/common"
-	"github.com/travelohi/backend/services/auth/internal/service"
+	"github.com/travelohi/services/auth/internal/interceptor"
+	authpb "github.com/travelohi/services/auth/internal/pb/auth"
+	commonpb "github.com/travelohi/services/auth/internal/pb/common"
+	"github.com/travelohi/services/auth/internal/service"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -21,13 +21,13 @@ func NewAuthHandler(svc service.AuthService) *AuthHandler {
 	return &AuthHandler{svc: svc}
 }
 
-func (handler *AuthHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*authpb.PingResponse, error) {
+func (h *AuthHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*authpb.PingResponse, error) {
 	return &authpb.PingResponse{Message: "pong from auth-service"}, nil
 }
 
-func (handler *AuthHandler) Register(ctx context.Context, req *authpb.RegisterRequest) (*authpb.RegisterResponse, error) {
-	result, err := handler.svc.Register(ctx, service.RegisterInput{
-		Email : req.GetEmail(),
+func (h *AuthHandler) Register(ctx context.Context, req *authpb.RegisterRequest) (*authpb.RegisterResponse, error) {
+	res, err := h.svc.Register(ctx, service.RegisterInput{
+		Email:                  req.GetEmail(),
 		Password:               req.GetPassword(),
 		FirstName:              req.GetFirstName(),
 		LastName:               req.GetLastName(),
@@ -39,20 +39,16 @@ func (handler *AuthHandler) Register(ctx context.Context, req *authpb.RegisterRe
 		RecaptchaToken:         req.GetRecaptchaToken(),
 		AvatarDataURL:          req.GetAvatarDataUrl(),
 	})
-
 	if err != nil {
 		return nil, toStatus(err)
 	}
-	return &authpb.RegisterResponse{
-		UserId: result.UserID,
-		Email: result.Email,
-	}, nil
+	return &authpb.RegisterResponse{UserId: res.UserID, Email: res.Email}, nil
 }
 
-func (handler *AuthHandler) Login(ctx context.Context, req *authpb.LoginRequest) (*authpb.LoginResponse, error) {
-	res, err := handler.svc.Login(ctx, service.LoginInput{
-		Email: req.GetEmail(),
-		Password: req.GetPassword(),
+func (h *AuthHandler) Login(ctx context.Context, req *authpb.LoginRequest) (*authpb.LoginResponse, error) {
+	res, err := h.svc.Login(ctx, service.LoginInput{
+		Email:          req.GetEmail(),
+		Password:       req.GetPassword(),
 		RecaptchaToken: req.GetRecaptchaToken(),
 	})
 	if err != nil {
@@ -61,47 +57,47 @@ func (handler *AuthHandler) Login(ctx context.Context, req *authpb.LoginRequest)
 	return loginResponse(res), nil
 }
 
-func (handler *AuthHandler) Logout(ctx context.Context, _ *commonpb.Empty) (*commonpb.Empty, error) {
+func (h *AuthHandler) Logout(ctx context.Context, _ *commonpb.Empty) (*commonpb.Empty, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	if err := handler.svc.Logout(ctx, uid); err != nil {
+	if err := h.svc.Logout(ctx, uid); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return &commonpb.Empty{}, nil
 }
 
-func (handler *AuthHandler) ValidateToken(ctx context.Context, req *authpb.ValidateTokenRequest) (*authpb.ValidateTokenResponse, error) {
-	result := handler.svc.ValidateToken(ctx, req.GetAccessToken())
+func (h *AuthHandler) ValidateToken(ctx context.Context, req *authpb.ValidateTokenRequest) (*authpb.ValidateTokenResponse, error) {
+	r := h.svc.ValidateToken(ctx, req.GetAccessToken())
 	return &authpb.ValidateTokenResponse{
-		Valid:  result.Valid,
-		UserId: result.UserID,
-		Role:   result.Role,
-		Jti:    result.JTI,
-		Reason: result.Reason,
+		Valid:  r.Valid,
+		UserId: r.UserID,
+		Role:   r.Role,
+		Jti:    r.JTI,
+		Reason: r.Reason,
 	}, nil
 }
 
-func (handler *AuthHandler) RefreshToken(ctx context.Context, req *authpb.RefreshTokenRequest) (*authpb.LoginResponse, error) {
-	res, err := handler.svc.RefreshToken(ctx, req.GetRefreshToken())
+func (h *AuthHandler) RefreshToken(ctx context.Context, req *authpb.RefreshTokenRequest) (*authpb.LoginResponse, error) {
+	res, err := h.svc.RefreshToken(ctx, req.GetRefreshToken())
 	if err != nil {
 		return nil, toStatus(err)
 	}
 	return loginResponse(res), nil
 }
 
-func (handler *AuthHandler) RequestOTP(ctx context.Context, req *authpb.RequestOTPRequest) (*authpb.RequestOTPResponse, error) {
+func (h *AuthHandler) RequestOTP(ctx context.Context, req *authpb.RequestOTPRequest) (*authpb.RequestOTPResponse, error) {
 	purpose := purposeToString(req.GetPurpose())
-	res, err := handler.svc.RequestOTP(ctx, req.GetEmail(), purpose)
+	res, err := h.svc.RequestOTP(ctx, req.GetEmail(), purpose)
 	if err != nil {
 		return nil, toStatus(err)
 	}
 	return &authpb.RequestOTPResponse{Sent: res.Sent, ExpiresAt: res.ExpiresAt}, nil
 }
 
-func (handler *AuthHandler) VerifyOTP(ctx context.Context, req *authpb.VerifyOTPRequest) (*authpb.VerifyOTPResponse, error) {
-	res, err := handler.svc.VerifyOTP(ctx, service.VerifyOTPInput{
+func (h *AuthHandler) VerifyOTP(ctx context.Context, req *authpb.VerifyOTPRequest) (*authpb.VerifyOTPResponse, error) {
+	res, err := h.svc.VerifyOTP(ctx, service.VerifyOTPInput{
 		Email:   req.GetEmail(),
 		Code:    req.GetCode(),
 		Purpose: purposeToString(req.GetPurpose()),
@@ -112,8 +108,8 @@ func (handler *AuthHandler) VerifyOTP(ctx context.Context, req *authpb.VerifyOTP
 	return &authpb.VerifyOTPResponse{Verified: res.Verified, ResetToken: res.ResetToken}, nil
 }
 
-func (handler *AuthHandler) LoginWithOTP(ctx context.Context, req *authpb.LoginWithOTPRequest) (*authpb.LoginResponse, error) {
-	res, err := handler.svc.LoginWithOTP(ctx, service.LoginWithOTPInput{
+func (h *AuthHandler) LoginWithOTP(ctx context.Context, req *authpb.LoginWithOTPRequest) (*authpb.LoginResponse, error) {
+	res, err := h.svc.LoginWithOTP(ctx, service.LoginWithOTPInput{
 		Email:          req.GetEmail(),
 		Code:           req.GetCode(),
 		RecaptchaToken: req.GetRecaptchaToken(),
@@ -124,8 +120,8 @@ func (handler *AuthHandler) LoginWithOTP(ctx context.Context, req *authpb.LoginW
 	return loginResponse(res), nil
 }
 
-func (handler *AuthHandler) ListSecurityQuestions(ctx context.Context, _ *commonpb.Empty) (*authpb.ListSecurityQuestionsResponse, error) {
-	qs, err := handler.svc.ListSecurityQuestions(ctx)
+func (h *AuthHandler) ListSecurityQuestions(ctx context.Context, _ *commonpb.Empty) (*authpb.ListSecurityQuestionsResponse, error) {
+	qs, err := h.svc.ListSecurityQuestions(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -136,8 +132,8 @@ func (handler *AuthHandler) ListSecurityQuestions(ctx context.Context, _ *common
 	return out, nil
 }
 
-func (handler *AuthHandler) LookupSecurityQuestion(ctx context.Context, req *authpb.LookupSecurityQuestionRequest) (*authpb.LookupSecurityQuestionResponse, error) {
-	res, err := handler.svc.LookupSecurityQuestion(ctx, req.GetEmail())
+func (h *AuthHandler) LookupSecurityQuestion(ctx context.Context, req *authpb.LookupSecurityQuestionRequest) (*authpb.LookupSecurityQuestionResponse, error) {
+	res, err := h.svc.LookupSecurityQuestion(ctx, req.GetEmail())
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -148,8 +144,12 @@ func (handler *AuthHandler) LookupSecurityQuestion(ctx context.Context, req *aut
 	}, nil
 }
 
-func (handler *AuthHandler) ListUsers(ctx context.Context, req *authpb.ListUsersRequest) (*authpb.ListUsersResponse, error) {
-	users, total, err := handler.svc.ListUsers(ctx, req.GetEmailContains(), int(req.GetPage()), int(req.GetPageSize()))
+// ---------------------------------------------------------------------------
+// Admin (role check enforced by interceptor; handler is a thin shell)
+// ---------------------------------------------------------------------------
+
+func (h *AuthHandler) ListUsers(ctx context.Context, req *authpb.ListUsersRequest) (*authpb.ListUsersResponse, error) {
+	users, total, err := h.svc.ListUsers(ctx, req.GetEmailContains(), int(req.GetPage()), int(req.GetPageSize()))
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -163,41 +163,41 @@ func (handler *AuthHandler) ListUsers(ctx context.Context, req *authpb.ListUsers
 	}
 	out := &authpb.ListUsersResponse{Page: page, PageSize: pageSize, Total: int32(total)}
 	for i := range users {
-		user := &users[i]
+		u := &users[i]
 		out.Users = append(out.Users, &authpb.AdminUserView{
-			UserId:    user.ID,
-			Email:     user.Email,
-			Role:      user.Role,
-			IsBanned:  user.IsBanned,
-			CreatedAt: user.CreatedAt.Unix(),
+			UserId:    u.ID,
+			Email:     u.Email,
+			Role:      u.Role,
+			IsBanned:  u.IsBanned,
+			CreatedAt: u.CreatedAt.Unix(),
 		})
 	}
 	return out, nil
 }
 
-func (handler *AuthHandler) BanUser(ctx context.Context, req *authpb.BanUserRequest) (*commonpb.Empty, error) {
-	if err := handler.svc.BanUser(ctx, req.GetUserId(), req.GetReason()); err != nil {
+func (h *AuthHandler) BanUser(ctx context.Context, req *authpb.BanUserRequest) (*commonpb.Empty, error) {
+	if err := h.svc.BanUser(ctx, req.GetUserId(), req.GetReason()); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return &commonpb.Empty{}, nil
 }
 
-func (handler *AuthHandler) UnbanUser(ctx context.Context, req *authpb.UnbanUserRequest) (*commonpb.Empty, error) {
-	if err := handler.svc.UnbanUser(ctx, req.GetUserId()); err != nil {
+func (h *AuthHandler) UnbanUser(ctx context.Context, req *authpb.UnbanUserRequest) (*commonpb.Empty, error) {
+	if err := h.svc.UnbanUser(ctx, req.GetUserId()); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return &commonpb.Empty{}, nil
 }
 
-func (handler *AuthHandler) SetRole(ctx context.Context, req *authpb.SetRoleRequest) (*commonpb.Empty, error) {
-	if err := handler.svc.SetRole(ctx, req.GetUserId(), req.GetRole()); err != nil {
+func (h *AuthHandler) SetRole(ctx context.Context, req *authpb.SetRoleRequest) (*commonpb.Empty, error) {
+	if err := h.svc.SetRole(ctx, req.GetUserId(), req.GetRole()); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return &commonpb.Empty{}, nil
 }
 
-func (handler *AuthHandler) ResetPassword(ctx context.Context, req *authpb.ResetPasswordRequest) (*authpb.ResetPasswordResponse, error) {
-	if err := handler.svc.ResetPassword(ctx, service.ResetPasswordInput{
+func (h *AuthHandler) ResetPassword(ctx context.Context, req *authpb.ResetPasswordRequest) (*authpb.ResetPasswordResponse, error) {
+	if err := h.svc.ResetPassword(ctx, service.ResetPasswordInput{
 		Email:          req.GetEmail(),
 		ResetToken:     req.GetResetToken(),
 		SecurityAnswer: req.GetSecurityAnswer(),
@@ -219,8 +219,8 @@ func loginResponse(res *service.LoginResult) *authpb.LoginResponse {
 	}
 }
 
-func purposeToString(purpose authpb.OTPPurpose) string {
-	switch purpose {
+func purposeToString(p authpb.OTPPurpose) string {
+	switch p {
 	case authpb.OTPPurpose_OTP_PURPOSE_ACTIVATION:
 		return service.OTPPurposeActivation
 	case authpb.OTPPurpose_OTP_PURPOSE_LOGIN:

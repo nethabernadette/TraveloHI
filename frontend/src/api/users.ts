@@ -1,12 +1,21 @@
+// Real gRPC-Web adapter for user-service. All RPCs are auth-gated except
+// CreateProfile (which is server-to-server from auth-service.Register).
+
 import { userClient, authMeta, notifyIfAuthExpired } from "./client";
 import type { PaymentMethod as PbPaymentMethod, Profile as PbProfile } from "../proto/user";
 import type { UserProfile, PaymentMethodInfo } from "../data/types";
 
+// avatarSrcFrom builds a renderable `data:<mime>;base64,<payload>` URL from
+// the proto's raw bytes + content type, or returns "" when the profile has no
+// avatar set. The server stores both columns; either being empty means there's
+// no image to display.
 function avatarSrcFrom(p: PbProfile): string {
   if (!p.avatarContentType || !p.avatarData || p.avatarData.length === 0) {
     return "";
   }
-  
+  // p.avatarData is a Uint8Array from ts-proto. We base64-encode it via the
+  // browser's btoa(); converting through a binary string keeps multi-byte
+  // payloads intact without pulling in a dependency.
   let binary = "";
   for (let i = 0; i < p.avatarData.length; i++) {
     binary += String.fromCharCode(p.avatarData[i]);
@@ -68,6 +77,10 @@ export async function updateProfile(data: Partial<UserProfile>): Promise<UserPro
   return toProfile(res);
 }
 
+// updateAvatar uploads a new profile picture inline as a base64 data URL.
+// The server decodes the bytes and stores them in the profile's bytea column;
+// the response carries the same bytes back so the caller can re-render the
+// updated avatar without a separate fetch.
 export async function updateAvatar(dataUrl: string): Promise<UserProfile> {
   const res = await userClient.UpdateProfile(
     {
@@ -116,6 +129,8 @@ export async function addPaymentMethod(data: {
 export async function removePaymentMethod(id: string): Promise<void> {
   await userClient.RemovePaymentMethod({ userId: "", id }, authMeta());
 }
+
+// ---- Bank accounts ----
 
 export interface BankAccountInfo {
   id: string;

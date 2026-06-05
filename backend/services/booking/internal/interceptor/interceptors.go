@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	authpb "github.com/travelohi/backend/services/booking/internal/pb/auth"
+	authpb "github.com/travelohi/services/booking/internal/pb/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -50,6 +50,10 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
+// publicMethods bypass JWT validation. CreatePromoCode is gated additionally
+// at the handler level to admin-only — the interceptor still validates the
+// token; role enforcement lives in the service so that admin-service can call
+// it directly with its own admin JWT.
 var publicMethods = map[string]struct{}{
 	"/travelohi.booking.BookingService/Ping": {},
 	"/grpc.health.v1.Health/Check":           {},
@@ -92,19 +96,19 @@ func extractBearer(ctx context.Context) string {
 	if len(vals) == 0 {
 		return ""
 	}
-	val := vals[0]
-	if strings.HasPrefix(strings.ToLower(val), "bearer ") {
-		return strings.TrimSpace(val[7:])
+	v := vals[0]
+	if strings.HasPrefix(strings.ToLower(v), "bearer ") {
+		return strings.TrimSpace(v[7:])
 	}
-	return val
+	return v
 }
 
 func UserIDFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxUserIDKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxUserIDKey).(string)
+	return v, ok
 }
 
 func RoleFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxRoleKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxRoleKey).(string)
+	return v, ok
 }

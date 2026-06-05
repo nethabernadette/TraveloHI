@@ -1,3 +1,6 @@
+// Real gRPC-Web adapter for admin-service. RoleGate enforces role==admin
+// server-side; this thin wrapper just forwards the bearer.
+
 import { adminClient, authMeta } from "./client";
 import type {
   AdminUser as PbAdminUser,
@@ -75,6 +78,11 @@ export async function insertPromoCode(data: {
   return toPromoCode(res);
 }
 
+// updatePromoCode targets an existing promo by `code`. Only the mutable
+// fields are sent — `currency` and `redeemed_count` aren't editable from
+// the admin UI (they'd invalidate already-redeemed records). The backend
+// is the source of truth for "does this code exist" and rejects unknown
+// codes with NOT_FOUND.
 export async function updatePromoCode(data: {
   code: string;
   discountAmount: number;
@@ -102,13 +110,17 @@ export async function getAuditLog(page = 1, pageSize = 50): Promise<{ entries: A
   return { entries: res.entries.map(toAuditLog), total: res.total };
 }
 
+// ---- Catalog onboarding ----
+
 export async function insertHotel(data: {
   name: string;
   city: string;
   country: string;
   description: string;
   starRating: number;
+  // Legacy URL list — left in place so seed-style URL inputs still work.
   images: string[];
+  // Multi-file upload: byte payloads + their MIME types. Paired by index.
   imageData?: Uint8Array[];
   imageContentTypes?: string[];
   facilityIds: string[];
@@ -134,6 +146,8 @@ export async function insertAirline(data: {
   code: string;
   name: string;
   logoUrl: string;
+  // Optional file upload for the logo. When present the backend stores bytea
+  // and serves it back as a data URL through Airline.logo_url.
   logoData?: Uint8Array;
   logoContentType?: string;
 }): Promise<{ airlineId: string; code: string }> {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	authpb "github.com/travelohi/backend/services/hotel/internal/pb/auth"
+	authpb "github.com/travelohi/services/hotel/internal/pb/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -50,6 +50,9 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
+// authedMethods is the *allowlist* — opposite of wallet/user. Hotel browsing
+// is public; only SubmitReview requires a JWT. Anything else skips validation
+// even when a token is present.
 var authedMethods = map[string]struct{}{
 	"/travelohi.hotel.HotelService/SubmitReview": {},
 	"/travelohi.hotel.HotelService/InsertHotel":  {},
@@ -89,19 +92,19 @@ func extractBearer(ctx context.Context) string {
 	if len(vals) == 0 {
 		return ""
 	}
-	val := vals[0]
-	if strings.HasPrefix(strings.ToLower(val), "bearer ") {
-		return strings.TrimSpace(val[7:])
+	v := vals[0]
+	if strings.HasPrefix(strings.ToLower(v), "bearer ") {
+		return strings.TrimSpace(v[7:])
 	}
-	return val
+	return v
 }
 
 func UserIDFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxUserIDKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxUserIDKey).(string)
+	return v, ok
 }
 
 func RoleFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxRoleKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxRoleKey).(string)
+	return v, ok
 }

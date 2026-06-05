@@ -9,16 +9,16 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/travelohi/backend/services/search/internal/cache"
-	"github.com/travelohi/backend/services/search/internal/domain"
-	"github.com/travelohi/backend/services/search/internal/handler"
-	"github.com/travelohi/backend/services/search/internal/interceptor"
-	authpb "github.com/travelohi/backend/services/search/internal/pb/auth"
-	flightpb "github.com/travelohi/backend/services/search/internal/pb/flight"
-	hotelpb "github.com/travelohi/backend/services/search/internal/pb/hotel"
-	pb "github.com/travelohi/backend/services/search/internal/pb/search"
-	"github.com/travelohi/backend/services/search/internal/repository"
-	"github.com/travelohi/backend/services/search/internal/service"
+	"github.com/travelohi/services/search/internal/cache"
+	"github.com/travelohi/services/search/internal/domain"
+	"github.com/travelohi/services/search/internal/handler"
+	"github.com/travelohi/services/search/internal/interceptor"
+	authpb "github.com/travelohi/services/search/internal/pb/auth"
+	flightpb "github.com/travelohi/services/search/internal/pb/flight"
+	hotelpb "github.com/travelohi/services/search/internal/pb/hotel"
+	pb "github.com/travelohi/services/search/internal/pb/search"
+	"github.com/travelohi/services/search/internal/repository"
+	"github.com/travelohi/services/search/internal/service"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -30,15 +30,15 @@ import (
 )
 
 func env(key, def string) string {
-	if env := os.Getenv(key); env != "" {
-		return env
+	if v := os.Getenv(key); v != "" {
+		return v
 	}
 	return def
 }
 
 func dbName() string {
-	if env := os.Getenv("DB_NAME"); env != "" {
-		return env
+	if v := os.Getenv("DB_NAME"); v != "" {
+		return v
 	}
 	return env("POSTGRES_DB", "search_db")
 }
@@ -100,7 +100,7 @@ func main() {
 	}
 
 	repo := repository.NewSearchRepository(db)
-	svc := service.NewSearchService(service.Dependencies{
+	svc := service.NewSearchService(service.Deps{
 		Repo: repo, Cache: cc,
 		FlightCli: flightCli, HotelCli: hotelCli,
 		Logger: logger,
@@ -122,9 +122,9 @@ func main() {
 
 	pb.RegisterSearchServiceServer(srv, handler.NewSearchHandler(svc))
 
-	health := health.NewServer()
-	health.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
-	healthpb.RegisterHealthServer(srv, health)
+	hs := health.NewServer()
+	hs.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+	healthpb.RegisterHealthServer(srv, hs)
 	reflection.Register(srv)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

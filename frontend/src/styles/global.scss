@@ -1,6 +1,8 @@
 @use "./variables";
 @use "./breakpoints" as bp;
 
+// ---- Reset ----
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -43,6 +45,7 @@ input, select, textarea {
   color: inherit;
 }
 
+// ---- Keyframe Animations ----
 
 @keyframes fadeInUp {
   from { opacity: 0; transform: translateY(16px); }
@@ -88,6 +91,7 @@ input, select, textarea {
   to { transform: rotate(360deg); }
 }
 
+// ---- Shared form primitives used by auth pages ----
 
 .field {
   display: flex;
@@ -156,6 +160,7 @@ input, select, textarea {
   }
 }
 
+// Password input wrapper with show/hide toggle
 .password-wrapper {
   position: relative;
 
@@ -191,6 +196,7 @@ input, select, textarea {
   }
 }
 
+// Password strength meter
 .password-strength {
   display: flex;
   align-items: center;
@@ -231,6 +237,8 @@ input, select, textarea {
   }
 }
 
+// ---- Buttons ----
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -265,6 +273,8 @@ input, select, textarea {
     cursor: not-allowed;
   }
 
+  // Primary gradient CTA. Both gradient stops are deep brand blues, so the
+  // white button label stays AA-readable in light AND dark mode.
   &.btn-gradient {
     background: var(--gradient-brand);
 
@@ -301,6 +311,10 @@ input, select, textarea {
   }
 }
 
+// reCAPTCHA wrapper used inside the auth card. Center-aligned so the widget
+// sits cleanly in the form column even though its iframe is a fixed 304px.
+// We deliberately don't transform: scale() to "stretch" — Google's widget
+// breaks at scales other than 1.
 .recaptcha-wrap {
   display: flex;
   justify-content: center;
@@ -308,6 +322,7 @@ input, select, textarea {
   margin: var(--sp-2) 0;
 }
 
+// ---- Banners ----
 
 .banner {
   padding: var(--sp-3) var(--sp-4);
@@ -339,6 +354,7 @@ input, select, textarea {
   }
 }
 
+// ---- Step indicator ----
 
 .step-indicator {
   display: flex;
@@ -377,6 +393,7 @@ input, select, textarea {
   }
 }
 
+// ---- Divider ----
 
 .divider {
   display: flex;
@@ -394,6 +411,7 @@ input, select, textarea {
   }
 }
 
+// ---- Radio group ----
 
 .radio-group {
   display: flex;
@@ -432,6 +450,7 @@ input, select, textarea {
   }
 }
 
+// ---- Checkbox ----
 
 .checkbox-row {
   display: flex;
@@ -454,6 +473,7 @@ input, select, textarea {
   }
 }
 
+// ---- Responsive grid ----
 
 .grid-row-2 {
   display: grid;
@@ -465,11 +485,21 @@ input, select, textarea {
     gap: 0 12px;
   }
 
+  // Without min-width:0 the default min-width on a grid item is `auto`, which
+  // resolves to the intrinsic min-content of the input — wide enough to push
+  // the Last Name input past the right edge of the AuthLayout card. This
+  // makes both columns honour the card's content width.
   > * {
     min-width: 0;
   }
 }
 
+// ---- Icon library (lucide-react) ----
+// lucide renders inline <svg class="lucide …">. These global rules give every
+// icon consistent inline alignment + a no-shrink default so icons sit neatly
+// next to text without each call site needing alignment tweaks. Icons use
+// currentColor, so they automatically match the surrounding text in light and
+// dark mode. (Inside flex containers vertical-align is simply ignored.)
 svg.lucide {
   vertical-align: -0.125em;
   flex-shrink: 0;

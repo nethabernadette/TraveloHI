@@ -87,6 +87,7 @@
 
   &__sentinel { text-align: center; padding: var(--sp-6); color: var(--c-text-muted); font-size: var(--fs-sm); display: flex; align-items: center; justify-content: center; gap: 8px; }
 
+  // ---- Modal ----
   &__modal-overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,.5); backdrop-filter: blur(4px);
     display: flex; align-items: center; justify-content: center; z-index: 1000; animation: fadeIn .2s ease;
@@ -115,6 +116,7 @@
   }
   &__modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: var(--sp-5); }
 
+  // "View details →" CTA. Plain text link styled with brand color hover.
   &__view-details {
     margin-left: auto;
     font-size: var(--fs-sm);
@@ -131,6 +133,9 @@
     }
   }
 
+  // Reviewed pill — replaces the Review button when a (order, item) pair
+  // has already been reviewed in this browser. Visually communicates
+  // "already submitted" without a disabled-button affordance.
   &__reviewed-pill {
     display: inline-flex;
     align-items: center;

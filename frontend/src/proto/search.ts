@@ -12,6 +12,7 @@ import { Empty } from "./common";
 
 export const protobufPackage = "travelohi.search";
 
+/** SearchKind tells the federator which catalogs to query. ALL fans out to both. */
 export enum SearchKind {
   SEARCH_KIND_UNSPECIFIED = 0,
   ALL = 1,
@@ -67,6 +68,7 @@ export interface FlightHit {
   flightNumber: string;
   originCode: string;
   destinationCode: string;
+  /** unix seconds */
   departureAt: number;
   basePrice: number;
   currency: string;
@@ -84,8 +86,10 @@ export interface HotelHit {
 }
 
 export interface SearchRequest {
+  /** free-text — currently matched against city/code */
   query: string;
   kind: SearchKind;
+  /** per-catalog cap (default 5) */
   pageSize: number;
 }
 
@@ -1274,6 +1278,12 @@ export const UserHistoryResponse: MessageFns<UserHistoryResponse> = {
   },
 };
 
+/**
+ * SearchService federates the catalog services (flight + hotel) behind a
+ * single browsing surface. Federation is server-side so the client doesn't
+ * need to know which services exist — important for the upcoming search bar
+ * + popover in the navbar.
+ */
 export interface SearchService {
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse>;
   Search(request: DeepPartial<SearchRequest>, metadata?: grpc.Metadata): Promise<SearchResponse>;

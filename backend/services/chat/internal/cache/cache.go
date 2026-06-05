@@ -1,3 +1,7 @@
+// Package cache wraps gomemcache. Chat uses it as a 30-s list cache in front of
+// `ListConversations` so the admin dashboard doesn't hammer Postgres on the
+// debounced username search. The hub still drives the live deltas — this cache
+// is purely a read-path optimization, invalidated whenever a new message lands.
 package cache
 
 import (

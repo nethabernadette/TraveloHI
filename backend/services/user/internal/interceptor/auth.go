@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	authpb "github.com/travelohi/backend/services/user/internal/pb/auth"
+	authpb "github.com/travelohi/services/user/internal/pb/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -18,15 +18,29 @@ const (
 	CtxRoleKey   ctxKey = "role"
 )
 
+// publicMethods lists RPCs that bypass JWT validation.
+//   - Ping: liveness check.
+//   - CreateProfile: called server-to-server by auth-service during Register;
+//     production would gate this with mTLS or a service token, but for the
+//     test we leave it open so registration completes without the not-yet-
+//     issued JWT.
 var publicMethods = map[string]struct{}{
 	"/travelohi.user.UserService/Ping":          {},
 	"/travelohi.user.UserService/CreateProfile": {},
+	// GetPublicProfiles enriches publicly-visible content (hotel reviews) with
+	// reviewer name + avatar. Reviews are viewable by guests, so the calling
+	// hotel-service may have no bearer to forward; the data returned is already
+	// public display data only. Same server-to-server rationale as CreateProfile.
+	"/travelohi.user.UserService/GetPublicProfiles": {},
 	"/grpc.health.v1.Health/Check":              {},
 	"/grpc.health.v1.Health/Watch":              {},
 	"/grpc.reflection.v1.ServerReflection/ServerReflectionInfo":      {},
 	"/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo": {},
 }
 
+// Auth returns a unary interceptor that delegates JWT validation to the
+// auth-service. On success it injects user_id + role into ctx; on failure it
+// returns Unauthenticated so handlers cannot accidentally serve unauth'd data.
 func Auth(authCli authpb.AuthServiceClient) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		if _, ok := publicMethods[info.FullMethod]; ok {
@@ -61,19 +75,21 @@ func extractBearer(ctx context.Context) string {
 	if len(vals) == 0 {
 		return ""
 	}
-	val := vals[0]
-	if strings.HasPrefix(strings.ToLower(val), "bearer ") {
-		return strings.TrimSpace(val[7:])
+	v := vals[0]
+	if strings.HasPrefix(strings.ToLower(v), "bearer ") {
+		return strings.TrimSpace(v[7:])
 	}
-	return val
+	return v
 }
 
 func UserIDFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxUserIDKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxUserIDKey).(string)
+	return v, ok
 }
 
+// RoleFrom returns the JWT-asserted role injected by the AuthInterceptor.
+// Used by admin-gated RPCs (e.g. LookupUsers) for the in-handler role check.
 func RoleFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxRoleKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxRoleKey).(string)
+	return v, ok
 }

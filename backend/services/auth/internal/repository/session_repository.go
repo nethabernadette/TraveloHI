@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/travelohi/backend/services/auth/internal/domain"
+	"github.com/travelohi/services/auth/internal/domain"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -24,30 +24,26 @@ func NewSessionRepository(db *gorm.DB) SessionRepository {
 	return &sessionRepository{db: db}
 }
 
-func (repo *sessionRepository) Upsert(ctx context.Context, userID, jti string) error {
-	session := domain.ActiveSession{
-		UserID: userID, 
-		JTI: jti, 
-		IssuedAt: time.Now().UTC(),
-	}
-
-	return repo.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "user_id"}},
+// Upsert enforces a single active session per user by replacing any prior JTI.
+func (r *sessionRepository) Upsert(ctx context.Context, userID, jti string) error {
+	s := domain.ActiveSession{UserID: userID, JTI: jti, IssuedAt: time.Now().UTC()}
+	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "user_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{"jti", "issued_at"}),
-	}).Create(&session).Error
+	}).Create(&s).Error
 }
 
-func (repo *sessionRepository) Get(ctx context.Context, userID string) (*domain.ActiveSession, error) {
-	var session domain.ActiveSession
-	if err := repo.db.WithContext(ctx).Where("user_id = ?", userID).First(&session).Error; err != nil {
+func (r *sessionRepository) Get(ctx context.Context, userID string) (*domain.ActiveSession, error) {
+	var s domain.ActiveSession
+	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&s).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
-	return &session, nil
+	return &s, nil
 }
 
-func (repo *sessionRepository) Delete(ctx context.Context, userID string) error {
-	return repo.db.WithContext(ctx).Where("user_id = ?", userID).Delete(&domain.ActiveSession{}).Error
+func (r *sessionRepository) Delete(ctx context.Context, userID string) error {
+	return r.db.WithContext(ctx).Where("user_id = ?", userID).Delete(&domain.ActiveSession{}).Error
 }

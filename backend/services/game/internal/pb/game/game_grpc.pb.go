@@ -8,7 +8,7 @@ package game
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/game/internal/pb/common"
+	common "github.com/travelohi/services/game/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -28,6 +28,11 @@ const (
 // GameServiceClient is the client API for GameService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// GameService runs server-authoritative 1v1 fighters at 60 Hz. JoinRoom is a
+// bidi stream: client sends PlayerInput per local-frame, server streams the
+// canonical GameState every tick. Match end credits the winner via
+// wallet-service.Credit.
 type GameServiceClient interface {
 	Ping(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*PingResponse, error)
 	JoinRoom(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ClientFrame, ServerFrame], error)
@@ -78,6 +83,11 @@ func (c *gameServiceClient) GetRateLimit(ctx context.Context, in *common.Empty, 
 // GameServiceServer is the server API for GameService service.
 // All implementations must embed UnimplementedGameServiceServer
 // for forward compatibility.
+//
+// GameService runs server-authoritative 1v1 fighters at 60 Hz. JoinRoom is a
+// bidi stream: client sends PlayerInput per local-frame, server streams the
+// canonical GameState every tick. Match end credits the winner via
+// wallet-service.Credit.
 type GameServiceServer interface {
 	Ping(context.Context, *common.Empty) (*PingResponse, error)
 	JoinRoom(grpc.BidiStreamingServer[ClientFrame, ServerFrame]) error

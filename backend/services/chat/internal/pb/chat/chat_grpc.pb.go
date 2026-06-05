@@ -8,7 +8,7 @@ package chat
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/chat/internal/pb/common"
+	common "github.com/travelohi/services/chat/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -31,12 +31,27 @@ const (
 // ChatServiceClient is the client API for ChatService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// ChatService backs the in-app complain page: a user has exactly one
+// conversation with support; admins can join any conversation. Connect is a
+// bidi stream so we get push for new messages, sent/seen, and typing events
+// without polling.
 type ChatServiceClient interface {
 	Ping(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*PingResponse, error)
+	// Connect opens a bidi stream. The first frame from the client must be a
+	// ConnectInit. Subsequent frames are SendMessage or Typing. The server
+	// streams Message, Typing, and Seen events.
 	Connect(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ClientFrame, ServerFrame], error)
+	// Admin-only: list conversations, optionally filtered by username substring.
 	ListConversations(ctx context.Context, in *ListConversationsRequest, opts ...grpc.CallOption) (*ListConversationsResponse, error)
+	// Both: paginated message history for a conversation.
 	GetMessages(ctx context.Context, in *GetMessagesRequest, opts ...grpc.CallOption) (*GetMessagesResponse, error)
+	// Mark all messages in a conversation up to a given timestamp as seen.
 	MarkSeen(ctx context.Context, in *MarkSeenRequest, opts ...grpc.CallOption) (*common.Empty, error)
+	// Unary fallback for SendMessage. Identical persistence + hub-publish
+	// semantics to the bidi Connect path; exists so grpc-web browsers (which
+	// can't open bidi streams with the default fetch transport) still have a
+	// way to post a message.
 	SendMessage(ctx context.Context, in *SendMessageRequest, opts ...grpc.CallOption) (*Message, error)
 }
 
@@ -114,12 +129,27 @@ func (c *chatServiceClient) SendMessage(ctx context.Context, in *SendMessageRequ
 // ChatServiceServer is the server API for ChatService service.
 // All implementations must embed UnimplementedChatServiceServer
 // for forward compatibility.
+//
+// ChatService backs the in-app complain page: a user has exactly one
+// conversation with support; admins can join any conversation. Connect is a
+// bidi stream so we get push for new messages, sent/seen, and typing events
+// without polling.
 type ChatServiceServer interface {
 	Ping(context.Context, *common.Empty) (*PingResponse, error)
+	// Connect opens a bidi stream. The first frame from the client must be a
+	// ConnectInit. Subsequent frames are SendMessage or Typing. The server
+	// streams Message, Typing, and Seen events.
 	Connect(grpc.BidiStreamingServer[ClientFrame, ServerFrame]) error
+	// Admin-only: list conversations, optionally filtered by username substring.
 	ListConversations(context.Context, *ListConversationsRequest) (*ListConversationsResponse, error)
+	// Both: paginated message history for a conversation.
 	GetMessages(context.Context, *GetMessagesRequest) (*GetMessagesResponse, error)
+	// Mark all messages in a conversation up to a given timestamp as seen.
 	MarkSeen(context.Context, *MarkSeenRequest) (*common.Empty, error)
+	// Unary fallback for SendMessage. Identical persistence + hub-publish
+	// semantics to the bidi Connect path; exists so grpc-web browsers (which
+	// can't open bidi streams with the default fetch transport) still have a
+	// way to post a message.
 	SendMessage(context.Context, *SendMessageRequest) (*Message, error)
 	mustEmbedUnimplementedChatServiceServer()
 }

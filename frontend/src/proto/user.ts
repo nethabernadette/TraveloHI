@@ -16,15 +16,6 @@ export interface PingResponse {
   message: string;
 }
 
-export interface UploadAvatarRequest {
-  chunk: Uint8Array;
-}
-
-export interface UploadAvatarResponse {
-  avatarUrl: string;
-  sizeBytes: number;
-}
-
 export interface Profile {
   userId: string;
   email: string;
@@ -35,6 +26,7 @@ export interface Profile {
   phone: string;
   address: string;
   avatarData: Uint8Array;
+  /** e.g. "image/png" — empty when no avatar */
   avatarContentType: string;
   subscribedToNewsletter: boolean;
 }
@@ -47,40 +39,58 @@ export interface CreateProfileRequest {
   dob: string;
   gender: string;
   subscribedToNewsletter: boolean;
+  /**
+   * Optional inline avatar uploaded at registration time. When set, the bytes
+   * are decoded and stored in the profile row's `avatar_data` bytea column.
+   * Format: "data:image/png;base64,iVBORw0KGgo…". Empty → no avatar yet.
+   */
   avatarDataUrl: string;
 }
 
 export interface GetProfileRequest {
+  /** ignored when called through AuthInterceptor; sourced from JWT */
   userId: string;
 }
 
 export interface UpdateProfileRequest {
+  /** ignored when called through AuthInterceptor; sourced from JWT */
   userId: string;
   firstName: string;
   lastName: string;
   phone: string;
   address: string;
+  /**
+   * Optional inline avatar upload (data:image/...;base64,…). When set, the
+   * server decodes the bytes and stores them in the profile's `avatar_data`
+   * column. Empty → avatar untouched.
+   */
   avatarDataUrl: string;
 }
 
 export interface SetNewsletterRequest {
+  /** ignored when called through AuthInterceptor; sourced from JWT */
   userId: string;
   subscribed: boolean;
 }
 
 export interface PaymentMethod {
+  /** server-issued uuid */
   id: string;
   userId: string;
+  /** "VISA" | "MASTERCARD" | "AMEX" | ... */
   brand: string;
   last4: string;
   holderName: string;
   expMonth: number;
   expYear: number;
+  /** opaque token from PSP (mock locally) */
   pspToken: string;
+  /** unix seconds */
   createdAt: number;
 }
 
 export interface ListPaymentMethodsRequest {
+  /** ignored when called through AuthInterceptor; sourced from JWT */
   userId: string;
 }
 
@@ -89,15 +99,19 @@ export interface ListPaymentMethodsResponse {
 }
 
 export interface AddPaymentMethodRequest {
+  /** ignored when called through AuthInterceptor; sourced from JWT */
   userId: string;
+  /** PAN — used only to tokenize + extract brand/last4, never persisted */
   cardNumber: string;
   holderName: string;
   expMonth: number;
   expYear: number;
+  /** used by the PSP, never persisted by us */
   cvv: string;
 }
 
 export interface RemovePaymentMethodRequest {
+  /** ignored when called through AuthInterceptor; sourced from JWT */
   userId: string;
   id: string;
 }
@@ -107,6 +121,7 @@ export interface BankAccount {
   userId: string;
   bankName: string;
   holderName: string;
+  /** masked */
   accountLast4: string;
   createdAt: number;
 }
@@ -121,7 +136,9 @@ export interface ListBankAccountsResponse {
 
 export interface AddBankAccountRequest {
   userId: string;
+  /** "BCA", "Mandiri", "DBS", etc. */
   bankName: string;
+  /** full account number — masked server-side */
   accountNumber: string;
   holderName: string;
 }
@@ -136,6 +153,7 @@ export interface UserInfo {
   email: string;
   firstName: string;
   lastName: string;
+  /** Avatar as raw bytes + content type; consumer rebuilds `data:` URL. */
   avatarData: Uint8Array;
   avatarContentType: string;
 }
@@ -206,148 +224,6 @@ export const PingResponse: MessageFns<PingResponse> = {
   },
 };
 
-function createBaseUploadAvatarRequest(): UploadAvatarRequest {
-  return { chunk: new Uint8Array(0) };
-}
-
-export const UploadAvatarRequest: MessageFns<UploadAvatarRequest> = {
-  encode(message: UploadAvatarRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.chunk.length !== 0) {
-      writer.uint32(18).bytes(message.chunk);
-    }
-    return writer;
-  },
-
-  decode(input: BinaryReader | Uint8Array, length?: number): UploadAvatarRequest {
-    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
-    const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseUploadAvatarRequest();
-    while (reader.pos < end) {
-      const tag = reader.uint32();
-      switch (tag >>> 3) {
-        case 2: {
-          if (tag !== 18) {
-            break;
-          }
-
-          message.chunk = reader.bytes();
-          continue;
-        }
-      }
-      if ((tag & 7) === 4 || tag === 0) {
-        break;
-      }
-      reader.skip(tag & 7);
-    }
-    return message;
-  },
-
-  fromJSON(object: any): UploadAvatarRequest {
-    return { chunk: isSet(object.chunk) ? bytesFromBase64(object.chunk) : new Uint8Array(0) };
-  },
-
-  toJSON(message: UploadAvatarRequest): unknown {
-    const obj: any = {};
-    if (message.chunk.length !== 0) {
-      obj.chunk = base64FromBytes(message.chunk);
-    }
-    return obj;
-  },
-
-  create(base?: DeepPartial<UploadAvatarRequest>): UploadAvatarRequest {
-    return UploadAvatarRequest.fromPartial(base ?? {});
-  },
-  fromPartial(object: DeepPartial<UploadAvatarRequest>): UploadAvatarRequest {
-    const message = createBaseUploadAvatarRequest();
-    message.chunk = object.chunk ?? new Uint8Array(0);
-    return message;
-  },
-};
-
-function createBaseUploadAvatarResponse(): UploadAvatarResponse {
-  return { avatarUrl: "", sizeBytes: 0 };
-}
-
-export const UploadAvatarResponse: MessageFns<UploadAvatarResponse> = {
-  encode(message: UploadAvatarResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.avatarUrl !== "") {
-      writer.uint32(10).string(message.avatarUrl);
-    }
-    if (message.sizeBytes !== 0) {
-      writer.uint32(16).int64(message.sizeBytes);
-    }
-    return writer;
-  },
-
-  decode(input: BinaryReader | Uint8Array, length?: number): UploadAvatarResponse {
-    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
-    const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseUploadAvatarResponse();
-    while (reader.pos < end) {
-      const tag = reader.uint32();
-      switch (tag >>> 3) {
-        case 1: {
-          if (tag !== 10) {
-            break;
-          }
-
-          message.avatarUrl = reader.string();
-          continue;
-        }
-        case 2: {
-          if (tag !== 16) {
-            break;
-          }
-
-          message.sizeBytes = longToNumber(reader.int64());
-          continue;
-        }
-      }
-      if ((tag & 7) === 4 || tag === 0) {
-        break;
-      }
-      reader.skip(tag & 7);
-    }
-    return message;
-  },
-
-  fromJSON(object: any): UploadAvatarResponse {
-    return {
-      avatarUrl: isSet(object.avatarUrl)
-        ? globalThis.String(object.avatarUrl)
-        : isSet(object.avatar_url)
-        ? globalThis.String(object.avatar_url)
-        : "",
-      sizeBytes: isSet(object.sizeBytes)
-        ? globalThis.Number(object.sizeBytes)
-        : isSet(object.size_bytes)
-        ? globalThis.Number(object.size_bytes)
-        : 0,
-    };
-  },
-
-  toJSON(message: UploadAvatarResponse): unknown {
-    const obj: any = {};
-    if (message.avatarUrl !== "") {
-      obj.avatarUrl = message.avatarUrl;
-    }
-    if (message.sizeBytes !== 0) {
-      obj.sizeBytes = Math.round(message.sizeBytes);
-    }
-    return obj;
-  },
-
-  create(base?: DeepPartial<UploadAvatarResponse>): UploadAvatarResponse {
-    return UploadAvatarResponse.fromPartial(base ?? {});
-  },
-  fromPartial(object: DeepPartial<UploadAvatarResponse>): UploadAvatarResponse {
-    const message = createBaseUploadAvatarResponse();
-    message.avatarUrl = object.avatarUrl ?? "";
-    message.sizeBytes = object.sizeBytes ?? 0;
-    return message;
-  },
-};
-
 function createBaseProfile(): Profile {
   return {
     userId: "",
@@ -391,13 +267,13 @@ export const Profile: MessageFns<Profile> = {
       writer.uint32(66).string(message.address);
     }
     if (message.avatarData.length !== 0) {
-      writer.uint32(74).bytes(message.avatarData);
+      writer.uint32(90).bytes(message.avatarData);
     }
     if (message.avatarContentType !== "") {
-      writer.uint32(82).string(message.avatarContentType);
+      writer.uint32(98).string(message.avatarContentType);
     }
     if (message.subscribedToNewsletter !== false) {
-      writer.uint32(88).bool(message.subscribedToNewsletter);
+      writer.uint32(80).bool(message.subscribedToNewsletter);
     }
     return writer;
   },
@@ -473,24 +349,24 @@ export const Profile: MessageFns<Profile> = {
           message.address = reader.string();
           continue;
         }
-        case 9: {
-          if (tag !== 74) {
+        case 11: {
+          if (tag !== 90) {
             break;
           }
 
           message.avatarData = reader.bytes();
           continue;
         }
-        case 10: {
-          if (tag !== 82) {
+        case 12: {
+          if (tag !== 98) {
             break;
           }
 
           message.avatarContentType = reader.string();
           continue;
         }
-        case 11: {
-          if (tag !== 88) {
+        case 10: {
+          if (tag !== 80) {
             break;
           }
 
@@ -891,7 +767,7 @@ export const UpdateProfileRequest: MessageFns<UpdateProfileRequest> = {
       writer.uint32(42).string(message.address);
     }
     if (message.avatarDataUrl !== "") {
-      writer.uint32(50).string(message.avatarDataUrl);
+      writer.uint32(58).string(message.avatarDataUrl);
     }
     return writer;
   },
@@ -943,8 +819,8 @@ export const UpdateProfileRequest: MessageFns<UpdateProfileRequest> = {
           message.address = reader.string();
           continue;
         }
-        case 6: {
-          if (tag !== 50) {
+        case 7: {
+          if (tag !== 58) {
             break;
           }
 
@@ -2471,19 +2347,36 @@ export interface UserService {
   GetProfile(request: DeepPartial<GetProfileRequest>, metadata?: grpc.Metadata): Promise<Profile>;
   UpdateProfile(request: DeepPartial<UpdateProfileRequest>, metadata?: grpc.Metadata): Promise<Profile>;
   SetNewsletterSubscription(request: DeepPartial<SetNewsletterRequest>, metadata?: grpc.Metadata): Promise<Profile>;
+  /** Payment methods (PSP-tokenized — server never stores PAN, only brand + last4) */
   ListPaymentMethods(
     request: DeepPartial<ListPaymentMethodsRequest>,
     metadata?: grpc.Metadata,
   ): Promise<ListPaymentMethodsResponse>;
   AddPaymentMethod(request: DeepPartial<AddPaymentMethodRequest>, metadata?: grpc.Metadata): Promise<PaymentMethod>;
   RemovePaymentMethod(request: DeepPartial<RemovePaymentMethodRequest>, metadata?: grpc.Metadata): Promise<Empty>;
+  /** Bank accounts — separate from cards. We mask to last4 before persisting. */
   ListBankAccounts(
     request: DeepPartial<ListBankAccountsRequest>,
     metadata?: grpc.Metadata,
   ): Promise<ListBankAccountsResponse>;
   AddBankAccount(request: DeepPartial<AddBankAccountRequest>, metadata?: grpc.Metadata): Promise<BankAccount>;
   RemoveBankAccount(request: DeepPartial<RemoveBankAccountRequest>, metadata?: grpc.Metadata): Promise<Empty>;
+  /**
+   * LookupUsers is a server-to-server lookup used by chat-service to enrich
+   * the admin's conversation list with real user identity (name + avatar).
+   * Admin-role JWT required — re-checked here. Returns a stripped-down view
+   * (no PII beyond what's needed for the chat header / list-item card).
+   */
   LookupUsers(request: DeepPartial<LookupUsersRequest>, metadata?: grpc.Metadata): Promise<LookupUsersResponse>;
+  /**
+   * GetPublicProfiles is a server-to-server lookup for PUBLIC display identity
+   * (name + avatar) used to enrich publicly-visible content such as hotel
+   * reviews. Unlike LookupUsers it requires NO admin role (it's in the
+   * public-methods allowlist) because it only returns display data that is
+   * already shown publicly, and reviews are viewable by guests. Missing ids
+   * are dropped so the caller can fall back gracefully.
+   */
+  GetPublicProfiles(request: DeepPartial<LookupUsersRequest>, metadata?: grpc.Metadata): Promise<LookupUsersResponse>;
 }
 
 export class UserServiceClientImpl implements UserService {
@@ -2503,6 +2396,7 @@ export class UserServiceClientImpl implements UserService {
     this.AddBankAccount = this.AddBankAccount.bind(this);
     this.RemoveBankAccount = this.RemoveBankAccount.bind(this);
     this.LookupUsers = this.LookupUsers.bind(this);
+    this.GetPublicProfiles = this.GetPublicProfiles.bind(this);
   }
 
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse> {
@@ -2565,6 +2459,10 @@ export class UserServiceClientImpl implements UserService {
 
   LookupUsers(request: DeepPartial<LookupUsersRequest>, metadata?: grpc.Metadata): Promise<LookupUsersResponse> {
     return this.rpc.unary(UserServiceLookupUsersDesc, LookupUsersRequest.fromPartial(request), metadata);
+  }
+
+  GetPublicProfiles(request: DeepPartial<LookupUsersRequest>, metadata?: grpc.Metadata): Promise<LookupUsersResponse> {
+    return this.rpc.unary(UserServiceGetPublicProfilesDesc, LookupUsersRequest.fromPartial(request), metadata);
   }
 }
 
@@ -2825,6 +2723,29 @@ export const UserServiceRemoveBankAccountDesc: UnaryMethodDefinitionish = {
 
 export const UserServiceLookupUsersDesc: UnaryMethodDefinitionish = {
   methodName: "LookupUsers",
+  service: UserServiceDesc,
+  requestStream: false,
+  responseStream: false,
+  requestType: {
+    serializeBinary() {
+      return LookupUsersRequest.encode(this).finish();
+    },
+  } as any,
+  responseType: {
+    deserializeBinary(data: Uint8Array) {
+      const value = LookupUsersResponse.decode(data);
+      return {
+        ...value,
+        toObject() {
+          return value;
+        },
+      };
+    },
+  } as any,
+};
+
+export const UserServiceGetPublicProfilesDesc: UnaryMethodDefinitionish = {
+  methodName: "GetPublicProfiles",
   service: UserServiceDesc,
   requestStream: false,
   responseStream: false,

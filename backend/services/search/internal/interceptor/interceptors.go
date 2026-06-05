@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	authpb "github.com/travelohi/backend/services/search/internal/pb/auth"
+	authpb "github.com/travelohi/services/search/internal/pb/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -50,10 +50,16 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
+// authedMethods strictly requires a JWT (rejects unauth callers).
+// requiredMethods are the *only* RPCs that need auth; everything else allows
+// anonymous traffic and just enriches ctx if a valid token happens to be present.
 var requiredMethods = map[string]struct{}{
 	"/travelohi.search.SearchService/GetUserHistory": {},
 }
 
+// OptionalAuth validates tokens when present, rejects when missing on
+// "requiredMethods", and lets anonymous calls through otherwise. This is the
+// "anon-OK browsing + per-user history" pattern from the plan.
 func OptionalAuth(authCli authpb.AuthServiceClient) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		token := extractBearer(ctx)
@@ -91,14 +97,14 @@ func extractBearer(ctx context.Context) string {
 	if len(vals) == 0 {
 		return ""
 	}
-	val := vals[0]
-	if strings.HasPrefix(strings.ToLower(val), "bearer ") {
-		return strings.TrimSpace(val[7:])
+	v := vals[0]
+	if strings.HasPrefix(strings.ToLower(v), "bearer ") {
+		return strings.TrimSpace(v[7:])
 	}
-	return val
+	return v
 }
 
 func UserIDFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxUserIDKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxUserIDKey).(string)
+	return v, ok
 }

@@ -1,3 +1,6 @@
+// Package seed populates flight_db with a small but realistic dataset so
+// grpcurl + the upcoming frontend have something to render. Idempotent —
+// re-running picks up only the rows that don't already exist.
 package seed
 
 import (
@@ -6,7 +9,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/travelohi/backend/services/flight/internal/domain"
+	"github.com/travelohi/services/flight/internal/domain"
 	"gorm.io/gorm"
 )
 
@@ -22,23 +25,37 @@ func Run(db *gorm.DB, logger *slog.Logger) {
 }
 
 func seedAirlines(db *gorm.DB, logger *slog.Logger) map[string]domain.Airline {
-	want := []domain.Airline{
-		{Code: "GA", Name: "Garuda Indonesia", LogoURL: "/images/flight/1.GarudaIndonesia.png"},
-		{Code: "QZ", Name: "Indonesia AirAsia", LogoURL: "/images/flight/2.AirAsia.png"},
-		{Code: "JT", Name: "Lion Air", LogoURL: "/images/flight/3.LionAir.png"},
-		{Code: "SQ", Name: "Singapore Airlines", LogoURL: "/images/flight/4.SingaporeAirlines.png"},
-		{Code: "MH", Name: "Malaysia Airlines", LogoURL: "/images/flight/5.MalaysiaAirlines.png"},
-		{Code: "TG", Name: "Thai Airways", LogoURL: "/images/flight/6.ThaiAirlines.png"},
+	// Logos are referenced by embedded filename only — no URLs. They're stored
+	// as bytea (LogoData + LogoContentType), the same shape admin uploads use.
+	want := []struct{ code, name, logoFile string }{
+		{"GA", "Garuda Indonesia", "1.GarudaIndonesia.png"},
+		{"QZ", "Indonesia AirAsia", "2.AirAsia.png"},
+		{"JT", "Lion Air", "3.LionAir.png"},
+		{"SQ", "Singapore Airlines", "4.SingaporeAirlines.png"},
+		{"MH", "Malaysia Airlines", "5.MalaysiaAirlines.png"},
+		{"TG", "Thai Airways", "6.ThaiAirlines.png"},
 	}
 	out := map[string]domain.Airline{}
 	for _, a := range want {
+		data, ct := loadSeedImage(a.logoFile)
+		if len(data) == 0 {
+			logger.Warn("seed airline logo missing embedded asset", "code", a.code, "file", a.logoFile)
+		}
 		row := domain.Airline{}
-		if err := db.Where(domain.Airline{Code: a.Code}).
-			Assign(domain.Airline{Name: a.Name, LogoURL: a.LogoURL}).
-			Attrs(a).
+		if err := db.Where(domain.Airline{Code: a.code}).
+			Assign(domain.Airline{Name: a.name, LogoData: data, LogoContentType: ct}).
+			Attrs(domain.Airline{Code: a.code, Name: a.name, LogoData: data, LogoContentType: ct}).
 			FirstOrCreate(&row).Error; err != nil {
-			logger.Warn("seed airline failed", "code", a.Code, "err", err)
+			logger.Warn("seed airline failed", "code", a.code, "err", err)
 			continue
+		}
+		// Pure bytea — clear any legacy LogoURL carried by older seed rows.
+		// (Assign skips the empty string as a zero value, so set it explicitly.)
+		if row.LogoURL != "" {
+			if err := db.Model(&domain.Airline{}).Where("code = ?", a.code).Update("logo_url", "").Error; err != nil {
+				logger.Warn("seed airline logo_url clear failed", "code", a.code, "err", err)
+			}
+			row.LogoURL = ""
 		}
 		out[row.Code] = row
 	}
@@ -76,13 +93,16 @@ type flightSpec struct {
 	flightNumber string
 	origin       string
 	dest         string
-	departOffset time.Duration
+	departOffset time.Duration // from baseline
 	duration     time.Duration
 	transits     int
-	basePrice    int64
+	basePrice    int64 // minor units USD
 }
 
 func seedFlightsSeatsAndLuggage(db *gorm.DB, logger *slog.Logger, airlines map[string]domain.Airline, airports map[string]domain.Airport) {
+	// Baseline anchored 12h from now so flights are always "in the future" for
+	// any date-based search. Each flight gets a deterministic departOffset so
+	// re-seeds produce the same dataset.
 	baseline := time.Now().UTC().Truncate(time.Hour).Add(12 * time.Hour)
 
 	specs := []flightSpec{
@@ -121,13 +141,14 @@ func seedFlightsSeatsAndLuggage(db *gorm.DB, logger *slog.Logger, airlines map[s
 		depart := baseline.Add(s.departOffset)
 		arrive := depart.Add(s.duration)
 
+		// Use (flight_number, departure_at) as our natural-key for idempotency.
 		var existing domain.Flight
 		err := db.Where("flight_number = ? AND departure_at = ?", s.flightNumber, depart).First(&existing).Error
 		if err == nil {
 			continue
 		}
 
-		flight := domain.Flight{
+		f := domain.Flight{
 			AirlineID:       airline.ID,
 			FlightNumber:    s.flightNumber,
 			OriginAirportID: origin.ID,
@@ -139,19 +160,19 @@ func seedFlightsSeatsAndLuggage(db *gorm.DB, logger *slog.Logger, airlines map[s
 			Currency:        "USD",
 			TotalSeats:      30,
 		}
-		if err := db.Create(&flight).Error; err != nil {
+		if err := db.Create(&f).Error; err != nil {
 			logger.Warn("seed flight insert failed", "flight", s.flightNumber, "err", err)
 			continue
 		}
-		seedSeatsForFlight(db, logger, flight)
-		seedLuggageForFlight(db, logger, flight)
+		seedSeatsForFlight(db, logger, f)
+		seedLuggageForFlight(db, logger, f)
 	}
 }
 
 func seedSeatsForFlight(db *gorm.DB, logger *slog.Logger, f domain.Flight) {
 	rows := 5
 	cols := []string{"A", "B", "C", "D", "E", "F"}
-	taken := deterministicTakenSet(f.ID, rows*len(cols)/3)
+	taken := deterministicTakenSet(f.ID, rows*len(cols)/3) // ~33% taken
 	var seats []domain.Seat
 	for r := 1; r <= rows; r++ {
 		for _, c := range cols {
@@ -205,6 +226,8 @@ func seedPopular(db *gorm.DB, logger *slog.Logger, airports map[string]domain.Ai
 
 func seatKey(row int, col string) string { return col + "-" + intToStr(row) }
 
+// deterministicTakenSet picks ~`count` seats to mark as taken using sha1(flightID)
+// so the same flight always shows the same map; useful for repeat demos.
 func deterministicTakenSet(flightID string, count int) map[string]bool {
 	out := map[string]bool{}
 	sum := sha1.Sum([]byte(flightID))
@@ -212,9 +235,9 @@ func deterministicTakenSet(flightID string, count int) map[string]bool {
 	cols := []string{"A", "B", "C", "D", "E", "F"}
 	rows := 5
 	for i := 0; i < count && i*2+1 < len(hexSum); i++ {
-		row := int(hexSum[i*2])%rows + 1
-		col := cols[int(hexSum[i*2+1])%len(cols)]
-		out[seatKey(row, col)] = true
+		r := int(hexSum[i*2])%rows + 1
+		c := cols[int(hexSum[i*2+1])%len(cols)]
+		out[seatKey(r, c)] = true
 	}
 	return out
 }

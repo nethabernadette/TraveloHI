@@ -3,11 +3,11 @@ package handler
 import (
 	"context"
 
-	"github.com/travelohi/backend/services/wallet/internal/domain"
-	"github.com/travelohi/backend/services/wallet/internal/interceptor"
-	commonpb "github.com/travelohi/backend/services/wallet/internal/pb/common"
-	pb "github.com/travelohi/backend/services/wallet/internal/pb/wallet"
-	"github.com/travelohi/backend/services/wallet/internal/service"
+	"github.com/travelohi/services/wallet/internal/domain"
+	"github.com/travelohi/services/wallet/internal/interceptor"
+	commonpb "github.com/travelohi/services/wallet/internal/pb/common"
+	pb "github.com/travelohi/services/wallet/internal/pb/wallet"
+	"github.com/travelohi/services/wallet/internal/service"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -26,23 +26,23 @@ func NewWalletHandler(svc service.WalletService, defaultCurrency string) *Wallet
 	return &WalletHandler{svc: svc, defaultCurrency: defaultCurrency}
 }
 
-func (handler *WalletHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
+func (h *WalletHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
 	return &pb.PingResponse{Message: "pong from wallet-service"}, nil
 }
 
-func (handler *WalletHandler) GetBalance(ctx context.Context, _ *pb.GetBalanceRequest) (*pb.Balance, error) {
+func (h *WalletHandler) GetBalance(ctx context.Context, _ *pb.GetBalanceRequest) (*pb.Balance, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	bal, err := handler.svc.GetBalance(ctx, uid, handler.defaultCurrency)
+	bal, err := h.svc.GetBalance(ctx, uid, h.defaultCurrency)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.Balance{UserId: uid, Currency: handler.defaultCurrency, Amount: bal}, nil
+	return &pb.Balance{UserId: uid, Currency: h.defaultCurrency, Amount: bal}, nil
 }
 
-func (handler *WalletHandler) GetLedger(ctx context.Context, req *pb.GetLedgerRequest) (*pb.LedgerPage, error) {
+func (h *WalletHandler) GetLedger(ctx context.Context, req *pb.GetLedgerRequest) (*pb.LedgerPage, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
@@ -55,7 +55,7 @@ func (handler *WalletHandler) GetLedger(ctx context.Context, req *pb.GetLedgerRe
 	if pageSize == 0 {
 		pageSize = 20
 	}
-	entries, total, err := handler.svc.GetLedger(ctx, uid, page, pageSize)
+	entries, total, err := h.svc.GetLedger(ctx, uid, page, pageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -66,32 +66,32 @@ func (handler *WalletHandler) GetLedger(ctx context.Context, req *pb.GetLedgerRe
 	return out, nil
 }
 
-func (handler *WalletHandler) GrantInitialBalance(ctx context.Context, req *pb.GrantInitialBalanceRequest) (*pb.LedgerEntry, error) {
-	e, err := handler.svc.GrantInitialBalance(ctx, req.GetUserId(), req.GetAmount(), req.GetCurrency())
+func (h *WalletHandler) GrantInitialBalance(ctx context.Context, req *pb.GrantInitialBalanceRequest) (*pb.LedgerEntry, error) {
+	e, err := h.svc.GrantInitialBalance(ctx, req.GetUserId(), req.GetAmount(), req.GetCurrency())
 	if err != nil {
 		return nil, err
 	}
 	return entryToProto(e), nil
 }
 
-func (handler *WalletHandler) RedeemCoupon(ctx context.Context, req *pb.RedeemCouponRequest) (*pb.LedgerEntry, error) {
+func (h *WalletHandler) RedeemCoupon(ctx context.Context, req *pb.RedeemCouponRequest) (*pb.LedgerEntry, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	e, err := handler.svc.RedeemCoupon(ctx, uid, req.GetCode())
+	e, err := h.svc.RedeemCoupon(ctx, uid, req.GetCode())
 	if err != nil {
 		return nil, err
 	}
 	return entryToProto(e), nil
 }
 
-func (handler *WalletHandler) Debit(ctx context.Context, req *pb.DebitRequest) (*pb.LedgerEntry, error) {
+func (h *WalletHandler) Debit(ctx context.Context, req *pb.DebitRequest) (*pb.LedgerEntry, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	e, err := handler.svc.Debit(ctx, service.MoveInput{
+	e, err := h.svc.Debit(ctx, service.MoveInput{
 		UserID:         uid,
 		Amount:         req.GetAmount(),
 		Currency:       req.GetCurrency(),
@@ -106,12 +106,12 @@ func (handler *WalletHandler) Debit(ctx context.Context, req *pb.DebitRequest) (
 	return entryToProto(e), nil
 }
 
-func (handler *WalletHandler) Credit(ctx context.Context, req *pb.CreditRequest) (*pb.LedgerEntry, error) {
+func (h *WalletHandler) Credit(ctx context.Context, req *pb.CreditRequest) (*pb.LedgerEntry, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	e, err := handler.svc.Credit(ctx, service.MoveInput{
+	e, err := h.svc.Credit(ctx, service.MoveInput{
 		UserID:         uid,
 		Amount:         req.GetAmount(),
 		Currency:       req.GetCurrency(),
@@ -126,23 +126,27 @@ func (handler *WalletHandler) Credit(ctx context.Context, req *pb.CreditRequest)
 	return entryToProto(e), nil
 }
 
-func entryToProto(entry *domain.LedgerEntry) *pb.LedgerEntry {
+// ---------------------------------------------------------------------------
+// proto<->domain glue
+// ---------------------------------------------------------------------------
+
+func entryToProto(e *domain.LedgerEntry) *pb.LedgerEntry {
 	return &pb.LedgerEntry{
-		Id:             entry.ID,
-		UserId:         entry.UserID,
-		Kind:           kindToProto(entry.Kind),
-		Amount:         entry.Amount,
-		Currency:       entry.Currency,
-		RefType:        refTypeFromString(entry.RefType),
-		RefId:          entry.RefID,
-		IdempotencyKey: entry.IdempotencyKey,
-		Reason:         entry.Reason,
-		CreatedAt:      entry.CreatedAt.Unix(),
+		Id:             e.ID,
+		UserId:         e.UserID,
+		Kind:           kindToProto(e.Kind),
+		Amount:         e.Amount,
+		Currency:       e.Currency,
+		RefType:        refTypeFromString(e.RefType),
+		RefId:          e.RefID,
+		IdempotencyKey: e.IdempotencyKey,
+		Reason:         e.Reason,
+		CreatedAt:      e.CreatedAt.Unix(),
 	}
 }
 
-func kindToProto(kind string) pb.LedgerKind {
-	switch kind {
+func kindToProto(k string) pb.LedgerKind {
+	switch k {
 	case "CREDIT":
 		return pb.LedgerKind_CREDIT
 	case "DEBIT":
@@ -152,8 +156,8 @@ func kindToProto(kind string) pb.LedgerKind {
 	}
 }
 
-func refTypeToString(ref pb.LedgerRef) string {
-	switch ref {
+func refTypeToString(r pb.LedgerRef) string {
+	switch r {
 	case pb.LedgerRef_INITIAL_GRANT:
 		return "INITIAL_GRANT"
 	case pb.LedgerRef_COUPON:
@@ -171,8 +175,8 @@ func refTypeToString(ref pb.LedgerRef) string {
 	}
 }
 
-func refTypeFromString(text string) pb.LedgerRef {
-	switch text {
+func refTypeFromString(s string) pb.LedgerRef {
+	switch s {
 	case "INITIAL_GRANT":
 		return pb.LedgerRef_INITIAL_GRANT
 	case "COUPON":

@@ -122,6 +122,7 @@
     },
     "/travelohi.flight.FlightService/InsertAirline": {
       "post": {
+        "summary": "Admin-only (forwarded by admin-service; we re-check the bearer role)",
         "operationId": "FlightService_InsertAirline",
         "responses": {
           "200": {
@@ -262,7 +263,8 @@
           "type": "string"
         },
         "code": {
-          "type": "string"
+          "type": "string",
+          "title": "IATA"
         },
         "name": {
           "type": "string"
@@ -279,7 +281,8 @@
           "type": "string"
         },
         "code": {
-          "type": "string"
+          "type": "string",
+          "title": "IATA"
         },
         "name": {
           "type": "string"
@@ -312,11 +315,13 @@
         },
         "departureAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds (UTC)"
         },
         "arrivalAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds"
         },
         "transitCount": {
           "type": "integer",
@@ -324,7 +329,8 @@
         },
         "basePrice": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units"
         },
         "currency": {
           "type": "string"
@@ -389,17 +395,20 @@
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "title": "IATA, e.g. \"GA\""
         },
         "name": {
           "type": "string"
         },
         "logoUrl": {
-          "type": "string"
+          "type": "string",
+          "description": "Legacy URL field — still honored by seed code. Admin UI sends logo_data."
         },
         "logoData": {
           "type": "string",
-          "format": "byte"
+          "format": "byte",
+          "description": "Inline file upload. Stored as bytea + content_type on airlines; the public\nAirline.logo_url is rebuilt as `data:\u003cmime\u003e;base64,...` on read."
         },
         "logoContentType": {
           "type": "string"
@@ -506,19 +515,23 @@
           "type": "string"
         },
         "departureDate": {
-          "type": "string"
+          "type": "string",
+          "title": "YYYY-MM-DD; matched against departure_at day (UTC)"
         },
         "maxTransits": {
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "title": "-1 means no cap"
         },
         "minPrice": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units; 0 = no min"
         },
         "maxPrice": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units; 0 = no max"
         },
         "sort": {
           "$ref": "#/definitions/flightFlightSort"
@@ -571,14 +584,16 @@
           "format": "int32"
         },
         "col": {
-          "type": "string"
+          "type": "string",
+          "title": "\"A\"..\"F\""
         },
         "class": {
           "$ref": "#/definitions/flightSeatClass"
         },
         "priceAddon": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units, added to flight base price"
         },
         "isTaken": {
           "type": "boolean"

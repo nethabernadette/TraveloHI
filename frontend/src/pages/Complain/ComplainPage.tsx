@@ -58,6 +58,7 @@ function UserComplainView() {
 
   const [conversationId, setConversationId] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(true);
   const [draft, setDraft] = useState("");
   const [otherTyping, setOtherTyping] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -72,12 +73,14 @@ function UserComplainView() {
   conversationIdRef.current = conversationId;
 
   useEffect(() => {
+    setLoadingMessages(true);
     getMessages("")
       .then((rows) => {
         setMessages(rows);
         if (rows.length > 0) setConversationId(rows[0].conversationId);
       })
-      .catch(() => setMessages([]));
+      .catch(() => setMessages([]))
+      .finally(() => setLoadingMessages(false));
   }, []);
 
   useEffect(() => {
@@ -209,7 +212,9 @@ function UserComplainView() {
           </span>
         </header>
         <div className="complain-page__messages" ref={listRef} data-testid="complain-messages">
-          {messages.length === 0 ? (
+          {loadingMessages ? (
+            <MessagesSkeleton />
+          ) : messages.length === 0 ? (
             <div className="complain-page__empty">No messages yet — say hi to start the conversation.</div>
           ) : (
             messages.map((m) => (
@@ -359,7 +364,7 @@ function AdminComplainView() {
           />
         </div>
         {loadingList ? (
-          <div className="complain-page__loading">Loading…</div>
+          <ConversationListSkeleton />
         ) : conversations.length === 0 ? (
           <div className="complain-page__empty" data-testid="conv-empty">
             {debouncedSearch ? "No conversations found." : "No conversations yet."}
@@ -403,6 +408,7 @@ function AdminConversationPanel({ conversation, onListRefresh }: { conversation:
   const myUserId = state.user?.userId ?? "";
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(true);
   const [draft, setDraft] = useState("");
   const [otherTyping, setOtherTyping] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -413,7 +419,11 @@ function AdminConversationPanel({ conversation, onListRefresh }: { conversation:
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    getMessages(conversation.id).then(setMessages).catch(() => setMessages([]));
+    setLoadingMessages(true);
+    getMessages(conversation.id)
+      .then(setMessages)
+      .catch(() => setMessages([]))
+      .finally(() => setLoadingMessages(false));
   }, [conversation.id]);
 
   useEffect(() => {
@@ -535,7 +545,9 @@ function AdminConversationPanel({ conversation, onListRefresh }: { conversation:
         </span>
       </header>
       <div className="complain-page__messages" ref={listRef} data-testid="admin-messages">
-        {messages.length === 0 ? (
+        {loadingMessages ? (
+          <MessagesSkeleton />
+        ) : messages.length === 0 ? (
           <div className="complain-page__empty">No messages yet.</div>
         ) : (
           messages.map((m) => (
@@ -726,6 +738,44 @@ function Composer({
         Send
       </button>
     </footer>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Loading skeletons (PDF: "loading skeleton" for Message List + Chat Window)
+// ---------------------------------------------------------------------------
+
+// Chat-window skeleton — alternating left/right message bubbles that pulse
+// while the message history loads.
+function MessagesSkeleton() {
+  const rows = [false, true, false, true, false, true];
+  return (
+    <div className="complain-page__skeletons" data-testid="messages-skeleton" aria-hidden>
+      {rows.map((mine, i) => (
+        <div
+          key={i}
+          className={`complain-page__skeleton-bubble ${mine ? "complain-page__skeleton-bubble--mine" : ""}`}
+          style={{ width: `${45 + ((i * 13) % 35)}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// Message-list skeleton — conversation rows (avatar + two text lines).
+function ConversationListSkeleton() {
+  return (
+    <div className="complain-page__list-skeletons" data-testid="conversations-skeleton" aria-hidden>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="complain-page__skeleton-row">
+          <div className="complain-page__skeleton-avatar" />
+          <div className="complain-page__skeleton-lines">
+            <div className="complain-page__skeleton-line complain-page__skeleton-line--title" />
+            <div className="complain-page__skeleton-line" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

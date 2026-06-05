@@ -3,12 +3,12 @@ package repository
 import (
 	"context"
 
-	"github.com/travelohi/backend/services/user/internal/domain"
+	"github.com/travelohi/services/user/internal/domain"
 	"gorm.io/gorm"
 )
 
 type PaymentMethodRepository interface {
-	Create(ctx context.Context, method *domain.PaymentMethod) error
+	Create(ctx context.Context, m *domain.PaymentMethod) error
 	ListByUser(ctx context.Context, userID string) ([]domain.PaymentMethod, error)
 	Delete(ctx context.Context, userID, id string) error
 }
@@ -21,21 +21,23 @@ func NewPaymentMethodRepository(db *gorm.DB) PaymentMethodRepository {
 	return &paymentMethodRepository{db: db}
 }
 
-func (repo *paymentMethodRepository) Create(ctx context.Context, method *domain.PaymentMethod) error {
-	return repo.db.WithContext(ctx).Create(method).Error
+func (r *paymentMethodRepository) Create(ctx context.Context, m *domain.PaymentMethod) error {
+	return r.db.WithContext(ctx).Create(m).Error
 }
 
-func (repo *paymentMethodRepository) ListByUser(ctx context.Context, userID string) ([]domain.PaymentMethod, error) {
+func (r *paymentMethodRepository) ListByUser(ctx context.Context, userID string) ([]domain.PaymentMethod, error) {
 	var out []domain.PaymentMethod
-	err := repo.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at ASC").Find(&out).Error
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at ASC").Find(&out).Error
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (repo *paymentMethodRepository) Delete(ctx context.Context, userID, id string) error {
-	res := repo.db.WithContext(ctx).Where("user_id = ? AND id = ?", userID, id).Delete(&domain.PaymentMethod{})
+// Delete removes a method only when it belongs to the requesting user (defense
+// in depth on top of the AuthInterceptor's user_id binding).
+func (r *paymentMethodRepository) Delete(ctx context.Context, userID, id string) error {
+	res := r.db.WithContext(ctx).Where("user_id = ? AND id = ?", userID, id).Delete(&domain.PaymentMethod{})
 	if res.Error != nil {
 		return res.Error
 	}

@@ -145,16 +145,31 @@ export interface PingResponse {
   message: string;
 }
 
+/**
+ * A cart item snapshots the catalog price + quantity at the moment of add.
+ * Checkout re-validates that the item is still purchasable (flight in future,
+ * hotel rooms available) before debiting the wallet.
+ */
 export interface CartItem {
+  /** cart_item.id (uuid) */
   id: string;
   kind: ItemKind;
+  /** flight_id / room_type_id */
   refId: string;
+  /** "GA-101 CGK→DPS" / "Senopati Suites – Deluxe Queen" */
   displayName: string;
   quantity: number;
+  /** minor units */
   unitPrice: number;
   currency: string;
+  /** for FLIGHT_ITEM: flight.departure_at — used to mark cart "expired" */
   expiresAt: number;
   addedAt: number;
+  /**
+   * HOTEL_ITEM only — the stay dates chosen at add-to-cart time. Empty
+   * strings for flight items. Server-stored as PG date columns; round-
+   * tripped as ISO YYYY-MM-DD strings on the wire.
+   */
   checkInDate: string;
   checkOutDate: string;
 }
@@ -163,10 +178,14 @@ export interface Cart {
   userId: string;
   items: CartItem[];
   promoCode: string;
+  /** minor units */
   discount: number;
+  /** sum(unit_price * quantity) */
   subtotal: number;
+  /** subtotal - discount */
   total: number;
   currency: string;
+  /** true when any item.expires_at < now */
   hasExpiredItems: boolean;
 }
 
@@ -174,15 +193,38 @@ export interface AddToCartRequest {
   kind: ItemKind;
   refId: string;
   quantity: number;
+  /**
+   * For FLIGHT_ITEM only — optional. When set, booking-service resolves the
+   * seat via flight-service, refuses if it's already taken, folds the seat
+   * addon price into unit_price, and suffixes the seat label onto
+   * display_name (e.g. " · 12A"). Empty = no specific seat reserved.
+   */
   seatId: string;
+  /**
+   * For FLIGHT_ITEM only — optional. When set, booking-service resolves the
+   * luggage option, folds its price into unit_price, and suffixes the label
+   * onto display_name (e.g. " · 20kg"). Empty = cabin-only.
+   */
   luggageAddonId: string;
+  /**
+   * For HOTEL_ITEM only — the stay window. ISO YYYY-MM-DD strings. When
+   * both are set, the service computes nights and folds them into
+   * unit_price = room.base_price × nights. Validation: check_out must be
+   * strictly after check_in. Empty = single-night fallback.
+   */
   checkInDate: string;
   checkOutDate: string;
 }
 
 export interface UpdateCartItemRequest {
   itemId: string;
+  /** 0 means remove */
   quantity: number;
+  /**
+   * HOTEL_ITEM date editing (optional). When both are non-empty, the
+   * service recomputes unit_price from the room rate × nights and
+   * overwrites the row's date columns. Empty = leave dates as-is.
+   */
   checkInDate: string;
   checkOutDate: string;
 }
@@ -193,8 +235,10 @@ export interface RemoveCartItemRequest {
 
 export interface PromoCode {
   code: string;
+  /** flat discount in minor units */
   discountAmount: number;
   currency: string;
+  /** unix seconds; 0 = never */
   expiresAt: number;
   maxRedemptions: number;
   redeemedCount: number;
@@ -213,6 +257,7 @@ export interface CreatePromoCodeRequest {
 }
 
 export interface UpdatePromoCodeRequest {
+  /** key — must already exist */
   code: string;
   discountAmount: number;
   expiresAt: number;
@@ -225,7 +270,13 @@ export interface ApplyPromoRequest {
 
 export interface CheckoutRequest {
   paymentMethod: PaymentMethod;
+  /** forwarded to wallet on WALLET */
   idempotencyKey: string;
+  /**
+   * Required when payment_method=CARD — the user-service payment-method id
+   * the user picked in the cart UI. The server rejects CARD checkouts
+   * without one (defense-in-depth on top of the frontend gate).
+   */
   paymentMethodId: string;
 }
 
@@ -239,7 +290,6 @@ export interface OrderItem {
 }
 
 export interface Order {
-  reservationDate: number;
   id: string;
   userId: string;
   status: OrderStatus;
@@ -251,6 +301,13 @@ export interface Order {
   currency: string;
   createdAt: number;
   items: OrderItem[];
+  /**
+   * Latest reservation moment across items (flight departure / hotel
+   * check-out), unix seconds. Lets My Tickets (ongoing) vs History (expired)
+   * partition by date instead of a static status — no expiry cron needed.
+   * 0 when unknown (treated as ongoing).
+   */
+  reservationDate: number;
 }
 
 export interface GetOrdersRequest {
@@ -1939,6 +1996,7 @@ function createBaseOrder(): Order {
     currency: "",
     createdAt: 0,
     items: [],
+    reservationDate: 0,
   };
 }
 
@@ -1976,6 +2034,9 @@ export const Order: MessageFns<Order> = {
     }
     for (const v of message.items) {
       OrderItem.encode(v!, writer.uint32(90).fork()).join();
+    }
+    if (message.reservationDate !== 0) {
+      writer.uint32(96).int64(message.reservationDate);
     }
     return writer;
   },
@@ -2075,6 +2136,14 @@ export const Order: MessageFns<Order> = {
           message.items.push(OrderItem.decode(reader, reader.uint32()));
           continue;
         }
+        case 12: {
+          if (tag !== 96) {
+            break;
+          }
+
+          message.reservationDate = longToNumber(reader.int64());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2115,6 +2184,11 @@ export const Order: MessageFns<Order> = {
       items: globalThis.Array.isArray(object?.items)
         ? object.items.map((e: any) => OrderItem.fromJSON(e))
         : [],
+      reservationDate: isSet(object.reservationDate)
+        ? globalThis.Number(object.reservationDate)
+        : isSet(object.reservation_date)
+        ? globalThis.Number(object.reservation_date)
+        : 0,
     };
   },
 
@@ -2153,6 +2227,9 @@ export const Order: MessageFns<Order> = {
     if (message.items?.length) {
       obj.items = message.items.map((e) => OrderItem.toJSON(e));
     }
+    if (message.reservationDate !== 0) {
+      obj.reservationDate = Math.round(message.reservationDate);
+    }
     return obj;
   },
 
@@ -2172,6 +2249,7 @@ export const Order: MessageFns<Order> = {
     message.currency = object.currency ?? "";
     message.createdAt = object.createdAt ?? 0;
     message.items = object.items?.map((e) => OrderItem.fromPartial(e)) || [];
+    message.reservationDate = object.reservationDate ?? 0;
     return message;
   },
 };
@@ -2428,15 +2506,22 @@ export const OrdersPage: MessageFns<OrdersPage> = {
 
 export interface BookingService {
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse>;
+  /** Cart */
   AddToCart(request: DeepPartial<AddToCartRequest>, metadata?: grpc.Metadata): Promise<Cart>;
   GetCart(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<Cart>;
   UpdateCartItem(request: DeepPartial<UpdateCartItemRequest>, metadata?: grpc.Metadata): Promise<Cart>;
   RemoveCartItem(request: DeepPartial<RemoveCartItemRequest>, metadata?: grpc.Metadata): Promise<Cart>;
+  /** Promos */
   ListPromoCodes(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<ListPromoCodesResponse>;
+  /** admin-only via admin-service */
   CreatePromoCode(request: DeepPartial<CreatePromoCodeRequest>, metadata?: grpc.Metadata): Promise<PromoCode>;
+  /** admin-only via admin-service */
   UpdatePromoCode(request: DeepPartial<UpdatePromoCodeRequest>, metadata?: grpc.Metadata): Promise<PromoCode>;
+  /** attaches a promo to the active cart */
   ApplyPromo(request: DeepPartial<ApplyPromoRequest>, metadata?: grpc.Metadata): Promise<Cart>;
+  /** Checkout */
   Checkout(request: DeepPartial<CheckoutRequest>, metadata?: grpc.Metadata): Promise<Order>;
+  /** History / tickets */
   GetOrders(request: DeepPartial<GetOrdersRequest>, metadata?: grpc.Metadata): Promise<OrdersPage>;
   GetOrder(request: DeepPartial<GetOrderRequest>, metadata?: grpc.Metadata): Promise<Order>;
 }

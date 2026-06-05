@@ -1,13 +1,14 @@
 syntax = "proto3";
 
 package travelohi.hotel;
-option go_package = "github.com/travelohi/backend/proto/hotel";
+option go_package = "github.com/travelohi/proto/hotel";
 
 import "common.proto";
 
 service HotelService {
   rpc Ping(travelohi.common.Empty) returns (PingResponse);
 
+  // Public reads
   rpc Search(SearchRequest) returns (SearchResponse);
   rpc GetHotel(GetHotelRequest) returns (Hotel);
   rpc GetRooms(GetRoomsRequest) returns (RoomsResponse);
@@ -16,8 +17,10 @@ service HotelService {
   rpc GetPopularHotels(GetPopularHotelsRequest) returns (PopularHotelsResponse);
   rpc ListFacilities(travelohi.common.Empty) returns (ListFacilitiesResponse);
 
+  // Authenticated
   rpc SubmitReview(SubmitReviewRequest) returns (Review);
 
+  // Admin-only (RoleGate at admin-service forwards the JWT; we re-check here)
   rpc InsertHotel(InsertHotelRequest) returns (Hotel);
 }
 
@@ -27,8 +30,13 @@ message InsertHotelRequest {
   string country = 3;
   string description = 4;
   int32  star_rating = 5;
+  // legacy: seed code may pass external URLs here. Admin UI uploads go through
+  // image_data + image_content_types instead so the bytes live in Postgres.
   repeated string images = 6;
   repeated string facility_ids = 7;
+  // Multi-file upload from the admin form. Each element of image_data is a
+  // raw byte payload, paired index-for-index with image_content_types
+  // ("image/jpeg" etc.). Server stores both columns on hotel_images.
   repeated bytes  image_data          = 8;
   repeated string image_content_types = 9;
 }
@@ -50,11 +58,15 @@ message Hotel {
   int32    star_rating = 6;
   repeated string images = 7;
   repeated Facility facilities = 8;
+  // average ratings across the 4 dimensions; 0..5 with one decimal
   double   avg_cleanliness = 9;
   double   avg_comfort = 10;
   double   avg_location = 11;
   double   avg_service = 12;
   int32    review_count = 13;
+  // Street address (PDF requires displaying the hotel address, distinct from
+  // city/country). Optional; empty until seeded/filled.
+  string   address = 14;
 }
 
 message RoomType {
@@ -62,15 +74,20 @@ message RoomType {
   string hotel_id = 2;
   string name = 3;
   int32  capacity = 4;
-  int64  base_price = 5;
+  int64  base_price = 5;      // minor units / night
   string currency = 6;
   int32  total_rooms = 7;
+  // Per-room amenities (PDF example: "non-smoking, free drinking water,
+  // bathtub"). Stored DB-side as a delimited string; surfaced here as a list.
+  repeated string room_facilities = 8;
 }
 
 message Review {
   string id = 1;
   string hotel_id = 2;
-  string user_id = 3;
+  string user_id = 3;       // empty when anonymous=true
+  // Display name shown next to the review: the reviewer's real name when not
+  // anonymous (loaded from user-service), or "Anonymous User" when anonymous.
   string author_label = 4;
   bool   anonymous = 5;
   int32  rating_cleanliness = 6;
@@ -78,12 +95,18 @@ message Review {
   int32  rating_location = 8;
   int32  rating_service = 9;
   string comment = 10;
-  int64  created_at = 11;
+  int64  created_at = 11;   // unix seconds
+  // Reviewer avatar as a ready-to-render data URL ("data:<mime>;base64,...").
+  // Empty when anonymous, or when the reviewer has no profile picture (the
+  // frontend then shows a default/initial avatar).
+  string author_avatar_url = 12;
+  // The booked order item this review is tied to (one review per booking item).
+  string order_item_id = 13;
 }
 
 message Availability {
   string room_type_id = 1;
-  string date = 2;
+  string date = 2;           // YYYY-MM-DD
   int32  available_count = 3;
 }
 
@@ -92,16 +115,25 @@ enum HotelSort {
   RATING_DESC = 1;
   PRICE_ASC   = 2;
   PRICE_DESC  = 3;
+  // ROOMS_DESC — sort by total room inventory (sum of room_types.total_rooms)
+  // per hotel, descending. Surfaces "most rooms available".
   ROOMS_DESC  = 4;
+  // REVIEWS_DESC — sort by hotel.review_count descending. The column is
+  // already maintained by SubmitReview.
   REVIEWS_DESC = 5;
 }
 
 message SearchRequest {
+  // city is also reused by the global navbar as a free-text query
+  // (name / city / country / description fuzzy match) — see
+  // hotel_handler.Search comment.
   string city = 1;
   int32  min_stars = 2;
   HotelSort sort = 3;
   int32  page = 4;
   int32  page_size = 5;
+  // facility_ids is an AND filter: a hotel must have every listed
+  // facility to match. Empty means no facility filter.
   repeated string facility_ids = 6;
 }
 
@@ -112,53 +144,30 @@ message SearchResponse {
   int32 total = 4;
 }
 
-message GetHotelRequest {
-    string id = 1; 
-}
-
-message GetRoomsRequest    { 
-    string hotel_id = 1; 
-}
-
-message GetReviewsRequest  { 
-    string hotel_id = 1; 
-    int32 page = 2; 
-    int32 page_size = 3; 
-}
-
+message GetHotelRequest    { string id = 1; }
+message GetRoomsRequest    { string hotel_id = 1; }
+message GetReviewsRequest  { string hotel_id = 1; int32 page = 2; int32 page_size = 3; }
 message GetAvailabilityRequest {
   string hotel_id = 1;
-  string from = 2;
-  string to = 3;
+  string from = 2;            // YYYY-MM-DD inclusive
+  string to = 3;              // YYYY-MM-DD inclusive
 }
-
-message GetPopularHotelsRequest {
-    int32 limit = 1; 
-}
-
-message ListFacilitiesResponse { 
-    repeated Facility facilities = 1;
-}
-
-message RoomsResponse {
-    repeated RoomType rooms = 1; 
-}
-
+message GetPopularHotelsRequest { int32 limit = 1; }
+message ListFacilitiesResponse  { repeated Facility facilities = 1; }
+message RoomsResponse           { repeated RoomType rooms = 1; }
 message ReviewsResponse {
   repeated Review reviews = 1;
   int32 page = 2;
   int32 page_size = 3;
   int32 total = 4;
 }
-message AvailabilityResponse { 
-    repeated Availability availabilities = 1; 
-}
-
-message PopularHotelsResponse { 
-    repeated Hotel hotels = 1; 
-}
+message AvailabilityResponse { repeated Availability availabilities = 1; }
+message PopularHotelsResponse { repeated Hotel hotels = 1; }
 
 message SubmitReviewRequest {
+  // hotel_id is advisory only — the server derives the authoritative hotel from
+  // the booked order item (below) so a client can't spoof a hotel it never
+  // stayed at. Reviews are gated to a paid + completed hotel booking.
   string hotel_id = 1;
   bool   anonymous = 2;
   int32  rating_cleanliness = 3;
@@ -166,4 +175,9 @@ message SubmitReviewRequest {
   int32  rating_location = 5;
   int32  rating_service = 6;
   string comment = 7;
+  // The completed booking being reviewed. Required: the server loads this order
+  // (scoped to the caller) and verifies it's CONFIRMED, past its reservation
+  // date, the item is a HOTEL item, and hasn't already been reviewed.
+  string order_id = 8;
+  string order_item_id = 9;
 }

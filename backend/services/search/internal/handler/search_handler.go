@@ -3,10 +3,10 @@ package handler
 import (
 	"context"
 
-	"github.com/travelohi/backend/services/search/internal/interceptor"
-	commonpb "github.com/travelohi/backend/services/search/internal/pb/common"
-	pb "github.com/travelohi/backend/services/search/internal/pb/search"
-	"github.com/travelohi/backend/services/search/internal/service"
+	"github.com/travelohi/services/search/internal/interceptor"
+	commonpb "github.com/travelohi/services/search/internal/pb/common"
+	pb "github.com/travelohi/services/search/internal/pb/search"
+	"github.com/travelohi/services/search/internal/service"
 )
 
 type SearchHandler struct {
@@ -16,12 +16,12 @@ type SearchHandler struct {
 
 func NewSearchHandler(svc service.SearchService) *SearchHandler { return &SearchHandler{svc: svc} }
 
-func (handler *SearchHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
+func (h *SearchHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
 	return &pb.PingResponse{Message: "pong from search-service"}, nil
 }
 
-func (handler *SearchHandler) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
-	res, err := handler.svc.Search(ctx, service.SearchInput{
+func (h *SearchHandler) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
+	res, err := h.svc.Search(ctx, service.SearchInput{
 		Query:    req.GetQuery(),
 		Kind:     kindFromProto(req.GetKind()),
 		PageSize: int(req.GetPageSize()),
@@ -29,9 +29,11 @@ func (handler *SearchHandler) Search(ctx context.Context, req *pb.SearchRequest)
 	if err != nil {
 		return nil, err
 	}
+	// Record the search asynchronously so the read path stays fast. Anonymous
+	// users still contribute to popular-term counts; userID is empty in that case.
 	uid, _ := interceptor.UserIDFrom(ctx)
-	go func(query string, kind service.SearchKind, user string) {
-		_ = handler.svc.RecordSearch(context.Background(), user, query, kind)
+	go func(q string, kind service.SearchKind, user string) {
+		_ = h.svc.RecordSearch(context.Background(), user, q, kind)
 	}(req.GetQuery(), kindFromProto(req.GetKind()), uid)
 
 	out := &pb.SearchResponse{
@@ -63,27 +65,27 @@ func (handler *SearchHandler) Search(ctx context.Context, req *pb.SearchRequest)
 	return out, nil
 }
 
-func (handler *SearchHandler) RecordSearch(ctx context.Context, req *pb.RecordSearchRequest) (*commonpb.Empty, error) {
+func (h *SearchHandler) RecordSearch(ctx context.Context, req *pb.RecordSearchRequest) (*commonpb.Empty, error) {
 	uid, _ := interceptor.UserIDFrom(ctx)
-	_ = handler.svc.RecordSearch(ctx, uid, req.GetQuery(), kindFromProto(req.GetKind()))
+	_ = h.svc.RecordSearch(ctx, uid, req.GetQuery(), kindFromProto(req.GetKind()))
 	return &commonpb.Empty{}, nil
 }
 
-func (handler *SearchHandler) GetPopularSearches(ctx context.Context, req *pb.GetPopularSearchesRequest) (*pb.PopularSearchesResponse, error) {
-	terms, err := handler.svc.Popular(ctx, int(req.GetLimit()))
+func (h *SearchHandler) GetPopularSearches(ctx context.Context, req *pb.GetPopularSearchesRequest) (*pb.PopularSearchesResponse, error) {
+	terms, err := h.svc.Popular(ctx, int(req.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
 	out := &pb.PopularSearchesResponse{}
-	for _, terms := range terms {
-		out.Terms = append(out.Terms, &pb.PopularTerm{Query: terms.Query, Count: int32(terms.Count)})
+	for _, t := range terms {
+		out.Terms = append(out.Terms, &pb.PopularTerm{Query: t.Query, Count: int32(t.Count)})
 	}
 	return out, nil
 }
 
-func (handler *SearchHandler) GetUserHistory(ctx context.Context, req *pb.GetUserHistoryRequest) (*pb.UserHistoryResponse, error) {
+func (h *SearchHandler) GetUserHistory(ctx context.Context, req *pb.GetUserHistoryRequest) (*pb.UserHistoryResponse, error) {
 	uid, _ := interceptor.UserIDFrom(ctx)
-	rows, err := handler.svc.UserHistory(ctx, uid, int(req.GetLimit()))
+	rows, err := h.svc.UserHistory(ctx, uid, int(req.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
@@ -98,8 +100,8 @@ func (handler *SearchHandler) GetUserHistory(ctx context.Context, req *pb.GetUse
 	return out, nil
 }
 
-func kindFromProto(kind pb.SearchKind) service.SearchKind {
-	switch kind {
+func kindFromProto(k pb.SearchKind) service.SearchKind {
+	switch k {
 	case pb.SearchKind_FLIGHT:
 		return service.KindFlight
 	case pb.SearchKind_HOTEL:
@@ -109,8 +111,8 @@ func kindFromProto(kind pb.SearchKind) service.SearchKind {
 	}
 }
 
-func kindToProto(kind service.SearchKind) pb.SearchKind {
-	switch kind {
+func kindToProto(k service.SearchKind) pb.SearchKind {
+	switch k {
 	case service.KindFlight:
 		return pb.SearchKind_FLIGHT
 	case service.KindHotel:

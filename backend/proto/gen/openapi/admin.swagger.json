@@ -44,6 +44,7 @@
     },
     "/travelohi.admin.AdminService/GetAuditLog": {
       "post": {
+        "summary": "Audit",
         "operationId": "AdminService_GetAuditLog",
         "responses": {
           "200": {
@@ -96,6 +97,7 @@
     },
     "/travelohi.admin.AdminService/InsertHotel": {
       "post": {
+        "summary": "Catalog onboarding (delegates to hotel-service / flight-service)",
         "operationId": "AdminService_InsertHotel",
         "responses": {
           "200": {
@@ -148,6 +150,7 @@
     },
     "/travelohi.admin.AdminService/ListPromoCodes": {
       "post": {
+        "summary": "Promos",
         "operationId": "AdminService_ListPromoCodes",
         "responses": {
           "200": {
@@ -174,6 +177,7 @@
     },
     "/travelohi.admin.AdminService/ListUsers": {
       "post": {
+        "summary": "Users",
         "operationId": "AdminService_ListUsers",
         "responses": {
           "200": {
@@ -226,6 +230,7 @@
     },
     "/travelohi.admin.AdminService/SendNewsletter": {
       "post": {
+        "summary": "Comms",
         "operationId": "AdminService_SendNewsletter",
         "responses": {
           "200": {
@@ -335,13 +340,16 @@
           "type": "string"
         },
         "action": {
-          "type": "string"
+          "type": "string",
+          "title": "e.g. \"BAN_USER\", \"INSERT_PROMO\", \"SEND_NEWSLETTER\""
         },
         "target": {
-          "type": "string"
+          "type": "string",
+          "title": "user_id or promo_code or \"\""
         },
         "metadataJson": {
-          "type": "string"
+          "type": "string",
+          "title": "free-form payload"
         },
         "createdAt": {
           "type": "string",
@@ -407,11 +415,13 @@
           "type": "string"
         },
         "logoUrl": {
-          "type": "string"
+          "type": "string",
+          "description": "Legacy: kept for seed data. Admin UI uses logo_data instead."
         },
         "logoData": {
           "type": "string",
-          "format": "byte"
+          "format": "byte",
+          "description": "Single-file upload — the airline logo. Server stores bytea + content_type\nand serves it back as a `data:` URL through the Airline.logo_url field."
         },
         "logoContentType": {
           "type": "string"
@@ -452,7 +462,8 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "Legacy: external URLs. Admin UI uploads use image_data + image_content_types."
         },
         "facilityIds": {
           "type": "array",
@@ -465,7 +476,8 @@
           "items": {
             "type": "string",
             "format": "byte"
-          }
+          },
+          "description": "Multi-file upload: byte payloads + their MIME types. Stored as bytea."
         },
         "imageContentTypes": {
           "type": "array",
@@ -533,7 +545,8 @@
           "format": "int32"
         },
         "emailContains": {
-          "type": "string"
+          "type": "string",
+          "title": "case-insensitive substring filter"
         }
       }
     },
@@ -606,7 +619,8 @@
           "type": "string"
         },
         "subscribersOnly": {
-          "type": "boolean"
+          "type": "boolean",
+          "title": "true filters to user.subscribed_to_newsletter"
         }
       }
     },

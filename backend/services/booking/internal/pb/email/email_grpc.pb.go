@@ -8,7 +8,7 @@ package email
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/booking/internal/pb/common"
+	common "github.com/travelohi/services/booking/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -38,7 +38,10 @@ type EmailServiceClient interface {
 	SendPaymentReceipt(ctx context.Context, in *SendPaymentReceiptRequest, opts ...grpc.CallOption) (*SendEmailResponse, error)
 	SendNewsletter(ctx context.Context, in *SendNewsletterRequest, opts ...grpc.CallOption) (*SendEmailResponse, error)
 	SendPasswordResetEmail(ctx context.Context, in *SendPasswordResetEmailRequest, opts ...grpc.CallOption) (*SendEmailResponse, error)
+	// Passwordless sign-in OTP — distinct from password reset so the inbox
+	// copy clearly says "verify your login", not "reset your password".
 	SendLoginOtpEmail(ctx context.Context, in *SendLoginOtpEmailRequest, opts ...grpc.CallOption) (*SendEmailResponse, error)
+	// Confirmation that the user just successfully activated their account.
 	SendAccountActivatedEmail(ctx context.Context, in *SendAccountActivatedEmailRequest, opts ...grpc.CallOption) (*SendEmailResponse, error)
 }
 
@@ -129,7 +132,10 @@ type EmailServiceServer interface {
 	SendPaymentReceipt(context.Context, *SendPaymentReceiptRequest) (*SendEmailResponse, error)
 	SendNewsletter(context.Context, *SendNewsletterRequest) (*SendEmailResponse, error)
 	SendPasswordResetEmail(context.Context, *SendPasswordResetEmailRequest) (*SendEmailResponse, error)
+	// Passwordless sign-in OTP — distinct from password reset so the inbox
+	// copy clearly says "verify your login", not "reset your password".
 	SendLoginOtpEmail(context.Context, *SendLoginOtpEmailRequest) (*SendEmailResponse, error)
+	// Confirmation that the user just successfully activated their account.
 	SendAccountActivatedEmail(context.Context, *SendAccountActivatedEmailRequest) (*SendEmailResponse, error)
 	mustEmbedUnimplementedEmailServiceServer()
 }

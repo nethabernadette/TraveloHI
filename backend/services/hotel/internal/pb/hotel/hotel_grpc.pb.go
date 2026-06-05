@@ -8,7 +8,7 @@ package hotel
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/hotel/internal/pb/common"
+	common "github.com/travelohi/services/hotel/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -37,6 +37,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type HotelServiceClient interface {
 	Ping(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*PingResponse, error)
+	// Public reads
 	Search(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*SearchResponse, error)
 	GetHotel(ctx context.Context, in *GetHotelRequest, opts ...grpc.CallOption) (*Hotel, error)
 	GetRooms(ctx context.Context, in *GetRoomsRequest, opts ...grpc.CallOption) (*RoomsResponse, error)
@@ -44,7 +45,9 @@ type HotelServiceClient interface {
 	GetAvailability(ctx context.Context, in *GetAvailabilityRequest, opts ...grpc.CallOption) (*AvailabilityResponse, error)
 	GetPopularHotels(ctx context.Context, in *GetPopularHotelsRequest, opts ...grpc.CallOption) (*PopularHotelsResponse, error)
 	ListFacilities(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*ListFacilitiesResponse, error)
+	// Authenticated
 	SubmitReview(ctx context.Context, in *SubmitReviewRequest, opts ...grpc.CallOption) (*Review, error)
+	// Admin-only (RoleGate at admin-service forwards the JWT; we re-check here)
 	InsertHotel(ctx context.Context, in *InsertHotelRequest, opts ...grpc.CallOption) (*Hotel, error)
 }
 
@@ -161,6 +164,7 @@ func (c *hotelServiceClient) InsertHotel(ctx context.Context, in *InsertHotelReq
 // for forward compatibility.
 type HotelServiceServer interface {
 	Ping(context.Context, *common.Empty) (*PingResponse, error)
+	// Public reads
 	Search(context.Context, *SearchRequest) (*SearchResponse, error)
 	GetHotel(context.Context, *GetHotelRequest) (*Hotel, error)
 	GetRooms(context.Context, *GetRoomsRequest) (*RoomsResponse, error)
@@ -168,7 +172,9 @@ type HotelServiceServer interface {
 	GetAvailability(context.Context, *GetAvailabilityRequest) (*AvailabilityResponse, error)
 	GetPopularHotels(context.Context, *GetPopularHotelsRequest) (*PopularHotelsResponse, error)
 	ListFacilities(context.Context, *common.Empty) (*ListFacilitiesResponse, error)
+	// Authenticated
 	SubmitReview(context.Context, *SubmitReviewRequest) (*Review, error)
+	// Admin-only (RoleGate at admin-service forwards the JWT; we re-check here)
 	InsertHotel(context.Context, *InsertHotelRequest) (*Hotel, error)
 	mustEmbedUnimplementedHotelServiceServer()
 }

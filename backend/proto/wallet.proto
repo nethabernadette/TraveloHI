@@ -1,18 +1,21 @@
 syntax = "proto3";
 
 package travelohi.wallet;
-option go_package = "github.com/travelohi/backend/proto/wallet";
+option go_package = "github.com/travelohi/proto/wallet";
 
 import "common.proto";
 
 service WalletService {
   rpc Ping(travelohi.common.Empty) returns (PingResponse);
 
+  // Read
   rpc GetBalance(GetBalanceRequest) returns (Balance);
   rpc GetLedger(GetLedgerRequest) returns (LedgerPage);
 
+  // Lifecycle
   rpc GrantInitialBalance(GrantInitialBalanceRequest) returns (LedgerEntry);
 
+  // Mutations
   rpc RedeemCoupon(RedeemCouponRequest) returns (LedgerEntry);
   rpc Debit(DebitRequest) returns (LedgerEntry);
   rpc Credit(CreditRequest) returns (LedgerEntry);
@@ -22,10 +25,11 @@ message PingResponse {
   string message = 1;
 }
 
+// Balance amounts are integer minor units (cents) for the active currency.
 message Balance {
   string user_id = 1;
-  string currency = 2;
-  int64  amount = 3;
+  string currency = 2;       // "USD"
+  int64  amount = 3;         // sum(credits) - sum(debits)
 }
 
 enum LedgerKind {
@@ -48,21 +52,21 @@ message LedgerEntry {
   string     id = 1;
   string     user_id = 2;
   LedgerKind kind = 3;
-  int64      amount = 4;
+  int64      amount = 4;       // positive value in minor units
   string     currency = 5;
   LedgerRef  ref_type = 6;
-  string     ref_id = 7;
+  string     ref_id = 7;       // e.g. order_id, coupon_code, match_id
   string     idempotency_key = 8;
   string     reason = 9;
-  int64      created_at = 10;
+  int64      created_at = 10;  // unix seconds
 }
 
 message GetBalanceRequest {
-  string user_id = 1;
+  string user_id = 1;          // ignored when called via AuthInterceptor
 }
 
 message GetLedgerRequest {
-  string user_id = 1;
+  string user_id = 1;          // ignored when called via AuthInterceptor
   int32  page = 2;
   int32  page_size = 3;
 }
@@ -75,8 +79,8 @@ message LedgerPage {
 }
 
 message GrantInitialBalanceRequest {
-  string user_id = 1;
-  int64  amount = 2;
+  string user_id = 1;          // server-to-server: trusts the caller
+  int64  amount = 2;           // minor units; 0 means use server default
   string currency = 3;
 }
 
@@ -91,7 +95,7 @@ message DebitRequest {
   string currency = 3;
   LedgerRef ref_type = 4;
   string ref_id = 5;
-  string idempotency_key = 6;
+  string idempotency_key = 6;  // required for safe retries
   string reason = 7;
 }
 

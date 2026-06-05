@@ -8,7 +8,7 @@ package admin
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/admin/internal/pb/common"
+	common "github.com/travelohi/services/admin/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -36,17 +36,26 @@ const (
 // AdminServiceClient is the client API for AdminService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// AdminService is role-gated end-to-end: every RPC requires JWT.role == "admin"
+// (RoleInterceptor enforces). All mutations are persisted into admin_audit_log
+// for compliance review.
 type AdminServiceClient interface {
 	Ping(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*PingResponse, error)
+	// Users
 	ListUsers(ctx context.Context, in *ListUsersRequest, opts ...grpc.CallOption) (*ListUsersResponse, error)
 	BanUser(ctx context.Context, in *BanUserRequest, opts ...grpc.CallOption) (*common.Empty, error)
 	UnbanUser(ctx context.Context, in *UnbanUserRequest, opts ...grpc.CallOption) (*common.Empty, error)
+	// Promos
 	ListPromoCodes(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*ListPromoCodesResponse, error)
 	InsertPromoCode(ctx context.Context, in *InsertPromoCodeRequest, opts ...grpc.CallOption) (*PromoCode, error)
 	UpdatePromoCode(ctx context.Context, in *UpdatePromoCodeRequest, opts ...grpc.CallOption) (*PromoCode, error)
+	// Catalog onboarding (delegates to hotel-service / flight-service)
 	InsertHotel(ctx context.Context, in *InsertHotelRequest, opts ...grpc.CallOption) (*InsertHotelResponse, error)
 	InsertAirline(ctx context.Context, in *InsertAirlineRequest, opts ...grpc.CallOption) (*InsertAirlineResponse, error)
+	// Comms
 	SendNewsletter(ctx context.Context, in *SendNewsletterRequest, opts ...grpc.CallOption) (*SendNewsletterResponse, error)
+	// Audit
 	GetAuditLog(ctx context.Context, in *GetAuditLogRequest, opts ...grpc.CallOption) (*AuditLogPage, error)
 }
 
@@ -171,17 +180,26 @@ func (c *adminServiceClient) GetAuditLog(ctx context.Context, in *GetAuditLogReq
 // AdminServiceServer is the server API for AdminService service.
 // All implementations must embed UnimplementedAdminServiceServer
 // for forward compatibility.
+//
+// AdminService is role-gated end-to-end: every RPC requires JWT.role == "admin"
+// (RoleInterceptor enforces). All mutations are persisted into admin_audit_log
+// for compliance review.
 type AdminServiceServer interface {
 	Ping(context.Context, *common.Empty) (*PingResponse, error)
+	// Users
 	ListUsers(context.Context, *ListUsersRequest) (*ListUsersResponse, error)
 	BanUser(context.Context, *BanUserRequest) (*common.Empty, error)
 	UnbanUser(context.Context, *UnbanUserRequest) (*common.Empty, error)
+	// Promos
 	ListPromoCodes(context.Context, *common.Empty) (*ListPromoCodesResponse, error)
 	InsertPromoCode(context.Context, *InsertPromoCodeRequest) (*PromoCode, error)
 	UpdatePromoCode(context.Context, *UpdatePromoCodeRequest) (*PromoCode, error)
+	// Catalog onboarding (delegates to hotel-service / flight-service)
 	InsertHotel(context.Context, *InsertHotelRequest) (*InsertHotelResponse, error)
 	InsertAirline(context.Context, *InsertAirlineRequest) (*InsertAirlineResponse, error)
+	// Comms
 	SendNewsletter(context.Context, *SendNewsletterRequest) (*SendNewsletterResponse, error)
+	// Audit
 	GetAuditLog(context.Context, *GetAuditLogRequest) (*AuditLogPage, error)
 	mustEmbedUnimplementedAdminServiceServer()
 }

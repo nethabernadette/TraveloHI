@@ -25,8 +25,10 @@ export interface InsertHotelRequest {
   country: string;
   description: string;
   starRating: number;
+  /** Legacy: external URLs. Admin UI uploads use image_data + image_content_types. */
   images: string[];
   facilityIds: string[];
+  /** Multi-file upload: byte payloads + their MIME types. Stored as bytea. */
   imageData: Uint8Array[];
   imageContentTypes: string[];
 }
@@ -39,7 +41,12 @@ export interface InsertHotelResponse {
 export interface InsertAirlineRequest {
   code: string;
   name: string;
+  /** Legacy: kept for seed data. Admin UI uses logo_data instead. */
   logoUrl: string;
+  /**
+   * Single-file upload — the airline logo. Server stores bytea + content_type
+   * and serves it back as a `data:` URL through the Airline.logo_url field.
+   */
   logoData: Uint8Array;
   logoContentType: string;
 }
@@ -64,6 +71,7 @@ export interface AdminUser {
 export interface ListUsersRequest {
   page: number;
   pageSize: number;
+  /** case-insensitive substring filter */
   emailContains: string;
 }
 
@@ -107,6 +115,7 @@ export interface InsertPromoCodeRequest {
 export interface SendNewsletterRequest {
   subject: string;
   bodyHtml: string;
+  /** true filters to user.subscribed_to_newsletter */
   subscribersOnly: boolean;
 }
 
@@ -123,8 +132,11 @@ export interface GetAuditLogRequest {
 export interface AuditLogEntry {
   id: string;
   adminUserId: string;
+  /** e.g. "BAN_USER", "INSERT_PROMO", "SEND_NEWSLETTER" */
   action: string;
+  /** user_id or promo_code or "" */
   target: string;
+  /** free-form payload */
   metadataJson: string;
   createdAt: number;
 }
@@ -2198,20 +2210,30 @@ export const AuditLogPage: MessageFns<AuditLogPage> = {
   },
 };
 
+/**
+ * AdminService is role-gated end-to-end: every RPC requires JWT.role == "admin"
+ * (RoleInterceptor enforces). All mutations are persisted into admin_audit_log
+ * for compliance review.
+ */
 export interface AdminService {
   Ping(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<PingResponse>;
+  /** Users */
   ListUsers(request: DeepPartial<ListUsersRequest>, metadata?: grpc.Metadata): Promise<ListUsersResponse>;
   BanUser(request: DeepPartial<BanUserRequest>, metadata?: grpc.Metadata): Promise<Empty>;
   UnbanUser(request: DeepPartial<UnbanUserRequest>, metadata?: grpc.Metadata): Promise<Empty>;
+  /** Promos */
   ListPromoCodes(request: DeepPartial<Empty>, metadata?: grpc.Metadata): Promise<ListPromoCodesResponse>;
   InsertPromoCode(request: DeepPartial<InsertPromoCodeRequest>, metadata?: grpc.Metadata): Promise<PromoCode>;
   UpdatePromoCode(request: DeepPartial<UpdatePromoCodeRequest>, metadata?: grpc.Metadata): Promise<PromoCode>;
+  /** Catalog onboarding (delegates to hotel-service / flight-service) */
   InsertHotel(request: DeepPartial<InsertHotelRequest>, metadata?: grpc.Metadata): Promise<InsertHotelResponse>;
   InsertAirline(request: DeepPartial<InsertAirlineRequest>, metadata?: grpc.Metadata): Promise<InsertAirlineResponse>;
+  /** Comms */
   SendNewsletter(
     request: DeepPartial<SendNewsletterRequest>,
     metadata?: grpc.Metadata,
   ): Promise<SendNewsletterResponse>;
+  /** Audit */
   GetAuditLog(request: DeepPartial<GetAuditLogRequest>, metadata?: grpc.Metadata): Promise<AuditLogPage>;
 }
 

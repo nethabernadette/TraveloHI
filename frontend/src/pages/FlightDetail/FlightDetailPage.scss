@@ -17,6 +17,12 @@
     a { margin-top: var(--sp-4); display: inline-block; }
   }
 
+  // ---- Header ----
+  // Solid brand navy. The earlier --gradient-auth-bg alias was repurposed
+  // for the page-neutral background after the gradient cleanup, which made
+  // the white-on-white text vanish on light theme. Pinning to brand-700
+  // keeps the header readable in both themes without depending on the
+  // legacy alias.
   &__header {
     background: var(--c-brand-700);
     border-radius: var(--r-lg);
@@ -133,7 +139,7 @@
     opacity: 0.7;
   }
 
-  
+  // ---- Body sections ----
   &__body {
     display: flex;
     flex-direction: column;
@@ -156,6 +162,8 @@
     }
   }
 
+  // ---- Seat Map ----
+  // Per-class seat availability summary chips.
   &__class-availability {
     display: flex;
     flex-wrap: wrap;
@@ -305,6 +313,7 @@
     animation: fadeIn 0.2s ease;
   }
 
+  // ---- Luggage ----
   &__luggage-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -340,6 +349,7 @@
   &__luggage-label { font-size: var(--fs-sm); font-weight: 600; color: var(--c-text); }
   &__luggage-price { font-size: var(--fs-xs); color: var(--c-text-muted); }
 
+  // ---- Price Summary ----
   &__price-lines {
     display: flex;
     flex-direction: column;
@@ -374,6 +384,7 @@
   }
 }
 
+// Admin read-only preview note (shown in place of Add to Cart / Buy Now).
 .flight-detail__admin-note {
   margin: 0;
   font-size: var(--fs-sm);

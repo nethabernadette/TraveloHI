@@ -5,6 +5,7 @@ import { listPaymentMethods } from "../../api/users";
 import { getWalletBalance } from "../../api/wallet";
 import type { Cart, CartItem, PaymentMethodInfo, PaymentMethodType } from "../../data/types";
 import { formatPrice, formatDateTime } from "../../utils/format";
+import { ShoppingCart, CheckCircle2, Plane, Hotel, X, AlertTriangle, Wallet, CreditCard, ArrowRight } from "lucide-react";
 import "./CartPage.scss";
 
 export function CartPage() {
@@ -20,6 +21,7 @@ export function CartPage() {
   const [orderSuccess, setOrderSuccess] = useState("");
   const [removingId, setRemovingId] = useState<string | null>(null);
 
+  // Real balances + cards rather than the previous hardcoded mock.
   const [walletBalance, setWalletBalance] = useState(0);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodInfo[]>([]);
   const [selectedCardId, setSelectedCardId] = useState<string>("");
@@ -41,6 +43,9 @@ export function CartPage() {
 
   const now = Math.floor(Date.now() / 1000);
 
+  // expires_at is flight-specific per the booking.proto comment: it equals
+  // flight.departure_at for FLIGHT_ITEM and is unset (0) for HOTEL_ITEM. So
+  // "0 < now" doesn't mean expired — it means "no expiry was provided".
   const isExpired = (item: CartItem) => item.expiresAt > 0 && item.expiresAt < now;
 
   const handleRemove = async (itemId: string) => {
@@ -63,6 +68,11 @@ export function CartPage() {
     }
   };
 
+  // Card-payment guard: enforce the user has at least one registered card
+  // before letting them attempt CARD checkout. Wallet payment has its own
+  // server-side insufficient-funds check so we don't pre-validate it here —
+  // letting the server return a clean error keeps the source of truth in
+  // wallet-service.
   const cardPaymentBlocked = paymentMethod === "CARD" && paymentMethods.length === 0;
 
   const handleCheckout = async () => {
@@ -72,12 +82,17 @@ export function CartPage() {
       setCheckoutError("No credit card on file. Please add one on your profile first.");
       return;
     }
+    // Defense-in-depth client side: block checkout when any cart row has
+    // expired. The button is also visually disabled below; backend also
+    // rejects with FailedPrecondition for any forged request.
     if (cart?.hasExpiredItems) {
       setCheckoutError("Your cart contains expired items. Remove them before checking out.");
       return;
     }
     setCheckingOut(true);
-    
+    // For CARD checkouts pass the user's chosen payment_method_id so the
+    // backend records which card was used (and so the server-side guard
+    // rejects empty ids).
     const cardId = paymentMethod === "CARD" ? selectedCardId : "";
     const { order, error } = await checkout(paymentMethod, cardId);
     setCheckingOut(false);
@@ -89,6 +104,12 @@ export function CartPage() {
     }
   };
 
+  // Per-row hotel date editor: stores the in-flight edits keyed by item id
+  // so each row maintains its own pending state. On Save we validate
+  // check-out > check-in client-side, then call updateCartItemDates which
+  // round-trips the row (server recomputes unit_price from room rate ×
+  // nights). The cart reload from the response refreshes the displayed
+  // total automatically.
   const [dateEdits, setDateEdits] = useState<Record<string, { checkIn: string; checkOut: string }>>({});
   const [savingDatesId, setSavingDatesId] = useState<string | null>(null);
   const [dateErrorByItem, setDateErrorByItem] = useState<Record<string, string>>({});
@@ -146,7 +167,7 @@ export function CartPage() {
   return (
     <div className="cart-page" data-testid="cart-page">
       <div className="cart-page__header">
-        <h1>🛒 Your Cart</h1>
+        <h1><ShoppingCart size={24} aria-hidden="true" /> Your Cart</h1>
         <span className="cart-page__count" data-testid="cart-count">
           {cart?.items.length ?? 0} item{(cart?.items.length ?? 0) !== 1 ? "s" : ""}
         </span>
@@ -154,7 +175,7 @@ export function CartPage() {
 
       {orderSuccess && (
         <div className="cart-page__success-banner" data-testid="checkout-success">
-          <span className="cart-page__success-icon">✅</span>
+          <span className="cart-page__success-icon"><CheckCircle2 size={20} aria-hidden="true" /></span>
           <div>
             <strong>{orderSuccess}</strong>
             <p>A payment receipt has been sent to your email.</p>
@@ -167,7 +188,7 @@ export function CartPage() {
 
       {cart?.items.length === 0 && !orderSuccess && (
         <div className="cart-page__empty" data-testid="cart-empty">
-          <span className="cart-page__empty-icon">🛒</span>
+          <span className="cart-page__empty-icon"><ShoppingCart size={28} aria-hidden="true" /></span>
           <h2>Your cart is empty</h2>
           <p>Browse flights and hotels to start your journey!</p>
           <Link to="/search?type=flight" className="btn btn-gradient" style={{ marginTop: 8 }}>Explore Flights</Link>
@@ -176,9 +197,9 @@ export function CartPage() {
 
       {(cart?.items.length ?? 0) > 0 && (
         <div className="cart-page__layout">
-          
+          {/* ---- Items List ---- */}
           <div className="cart-page__items">
-          
+            {/* Ongoing items */}
             {ongoingItems.length > 0 && (
               <div className="cart-page__group">
                 <h2 className="cart-page__group-title">Active Items</h2>
@@ -188,7 +209,7 @@ export function CartPage() {
                   return (
                   <div key={item.id} className="cart-page__item" data-testid={`cart-item-${item.id}`}>
                     <div className="cart-page__item-icon">
-                      {item.kind === "FLIGHT_ITEM" ? "✈️" : "🏨"}
+                      {item.kind === "FLIGHT_ITEM" ? <Plane size={20} aria-hidden="true" /> : <Hotel size={20} aria-hidden="true" />}
                     </div>
                     <div className="cart-page__item-info">
                       <h3>{item.displayName}</h3>
@@ -252,7 +273,7 @@ export function CartPage() {
                         disabled={removingId === item.id}
                         data-testid={`remove-${item.id}`}
                       >
-                        {removingId === item.id ? "…" : "✕ Remove"}
+                        {removingId === item.id ? "…" : <><X size={14} aria-hidden="true" /> Remove</>}
                       </button>
                     </div>
                   </div>
@@ -261,15 +282,16 @@ export function CartPage() {
               </div>
             )}
 
+            {/* Expired items */}
             {expiredItems.length > 0 && (
               <div className="cart-page__group">
                 <h2 className="cart-page__group-title cart-page__group-title--expired">
-                  ⚠️ Expired Items ({expiredItems.length})
+                  <AlertTriangle size={18} aria-hidden="true" /> Expired Items ({expiredItems.length})
                 </h2>
                 {expiredItems.map((item) => (
                   <div key={item.id} className="cart-page__item cart-page__item--expired" data-testid={`cart-item-expired-${item.id}`}>
                     <div className="cart-page__item-icon">
-                      {item.kind === "FLIGHT_ITEM" ? "✈️" : "🏨"}
+                      {item.kind === "FLIGHT_ITEM" ? <Plane size={20} aria-hidden="true" /> : <Hotel size={20} aria-hidden="true" />}
                     </div>
                     <div className="cart-page__item-info">
                       <h3>{item.displayName}</h3>
@@ -286,7 +308,7 @@ export function CartPage() {
                         disabled={removingId === item.id}
                         data-testid={`remove-expired-${item.id}`}
                       >
-                        {removingId === item.id ? "…" : "✕ Remove"}
+                        {removingId === item.id ? "…" : <><X size={14} aria-hidden="true" /> Remove</>}
                       </button>
                     </div>
                   </div>
@@ -295,7 +317,9 @@ export function CartPage() {
             )}
           </div>
 
+          {/* ---- Sidebar: Promo + Payment + Summary ---- */}
           <aside className="cart-page__sidebar" data-testid="cart-sidebar">
+            {/* Promo Code */}
             <div className="cart-page__section">
               <h3>Promo Code</h3>
               <div className="cart-page__promo-row">
@@ -319,7 +343,7 @@ export function CartPage() {
               )}
             </div>
 
-            
+            {/* Payment Method */}
             <div className="cart-page__section">
               <h3>Payment Method</h3>
               <div className="cart-page__payment-options">
@@ -333,7 +357,7 @@ export function CartPage() {
                     data-testid="pay-wallet"
                   />
                   <div>
-                    <span className="cart-page__payment-label">💰 HI-Wallet</span>
+                    <span className="cart-page__payment-label"><Wallet size={16} aria-hidden="true" /> HI-Wallet</span>
                     <span className="cart-page__payment-balance">Balance: {formatPrice(walletBalance)}</span>
                   </div>
                 </label>
@@ -347,7 +371,7 @@ export function CartPage() {
                     data-testid="pay-card"
                   />
                   <div style={{ flex: 1 }}>
-                    <span className="cart-page__payment-label">💳 Credit Card</span>
+                    <span className="cart-page__payment-label"><CreditCard size={16} aria-hidden="true" /> Credit Card</span>
                     {paymentMethods.length === 0 ? (
                       <span className="cart-page__payment-balance" data-testid="pay-card-empty">
                         No card on file
@@ -375,16 +399,18 @@ export function CartPage() {
                 </label>
               </div>
 
+              {/* CTA when CARD is selected but no card on file */}
               {cardPaymentBlocked && (
                 <div className="banner banner-error" data-testid="card-required-warning" style={{ marginTop: 12 }}>
                   Add a credit card to your profile before paying with card.{" "}
                   <Link to="/profile" data-testid="card-add-link" style={{ fontWeight: 600 }}>
-                    Add one →
+                    Add one <ArrowRight size={14} aria-hidden="true" />
                   </Link>
                 </div>
               )}
             </div>
 
+            {/* Price Summary */}
             <div className="cart-page__section">
               <h3>Order Summary</h3>
               <div className="cart-page__summary-lines">
@@ -426,7 +452,7 @@ export function CartPage() {
 
               {cart?.hasExpiredItems && (
                 <p className="cart-page__expired-notice">
-                  ⚠️ Expired items are excluded from the total.
+                  <AlertTriangle size={14} aria-hidden="true" /> Expired items are excluded from the total.
                 </p>
               )}
             </div>

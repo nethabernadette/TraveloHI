@@ -8,7 +8,7 @@ package user
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/auth/internal/pb/common"
+	common "github.com/travelohi/services/auth/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -32,6 +32,7 @@ const (
 	UserService_AddBankAccount_FullMethodName            = "/travelohi.user.UserService/AddBankAccount"
 	UserService_RemoveBankAccount_FullMethodName         = "/travelohi.user.UserService/RemoveBankAccount"
 	UserService_LookupUsers_FullMethodName               = "/travelohi.user.UserService/LookupUsers"
+	UserService_GetPublicProfiles_FullMethodName         = "/travelohi.user.UserService/GetPublicProfiles"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -43,13 +44,26 @@ type UserServiceClient interface {
 	GetProfile(ctx context.Context, in *GetProfileRequest, opts ...grpc.CallOption) (*Profile, error)
 	UpdateProfile(ctx context.Context, in *UpdateProfileRequest, opts ...grpc.CallOption) (*Profile, error)
 	SetNewsletterSubscription(ctx context.Context, in *SetNewsletterRequest, opts ...grpc.CallOption) (*Profile, error)
+	// Payment methods (PSP-tokenized — server never stores PAN, only brand + last4)
 	ListPaymentMethods(ctx context.Context, in *ListPaymentMethodsRequest, opts ...grpc.CallOption) (*ListPaymentMethodsResponse, error)
 	AddPaymentMethod(ctx context.Context, in *AddPaymentMethodRequest, opts ...grpc.CallOption) (*PaymentMethod, error)
 	RemovePaymentMethod(ctx context.Context, in *RemovePaymentMethodRequest, opts ...grpc.CallOption) (*common.Empty, error)
+	// Bank accounts — separate from cards. We mask to last4 before persisting.
 	ListBankAccounts(ctx context.Context, in *ListBankAccountsRequest, opts ...grpc.CallOption) (*ListBankAccountsResponse, error)
 	AddBankAccount(ctx context.Context, in *AddBankAccountRequest, opts ...grpc.CallOption) (*BankAccount, error)
 	RemoveBankAccount(ctx context.Context, in *RemoveBankAccountRequest, opts ...grpc.CallOption) (*common.Empty, error)
+	// LookupUsers is a server-to-server lookup used by chat-service to enrich
+	// the admin's conversation list with real user identity (name + avatar).
+	// Admin-role JWT required — re-checked here. Returns a stripped-down view
+	// (no PII beyond what's needed for the chat header / list-item card).
 	LookupUsers(ctx context.Context, in *LookupUsersRequest, opts ...grpc.CallOption) (*LookupUsersResponse, error)
+	// GetPublicProfiles is a server-to-server lookup for PUBLIC display identity
+	// (name + avatar) used to enrich publicly-visible content such as hotel
+	// reviews. Unlike LookupUsers it requires NO admin role (it's in the
+	// public-methods allowlist) because it only returns display data that is
+	// already shown publicly, and reviews are viewable by guests. Missing ids
+	// are dropped so the caller can fall back gracefully.
+	GetPublicProfiles(ctx context.Context, in *LookupUsersRequest, opts ...grpc.CallOption) (*LookupUsersResponse, error)
 }
 
 type userServiceClient struct {
@@ -180,6 +194,16 @@ func (c *userServiceClient) LookupUsers(ctx context.Context, in *LookupUsersRequ
 	return out, nil
 }
 
+func (c *userServiceClient) GetPublicProfiles(ctx context.Context, in *LookupUsersRequest, opts ...grpc.CallOption) (*LookupUsersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LookupUsersResponse)
+	err := c.cc.Invoke(ctx, UserService_GetPublicProfiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -189,13 +213,26 @@ type UserServiceServer interface {
 	GetProfile(context.Context, *GetProfileRequest) (*Profile, error)
 	UpdateProfile(context.Context, *UpdateProfileRequest) (*Profile, error)
 	SetNewsletterSubscription(context.Context, *SetNewsletterRequest) (*Profile, error)
+	// Payment methods (PSP-tokenized — server never stores PAN, only brand + last4)
 	ListPaymentMethods(context.Context, *ListPaymentMethodsRequest) (*ListPaymentMethodsResponse, error)
 	AddPaymentMethod(context.Context, *AddPaymentMethodRequest) (*PaymentMethod, error)
 	RemovePaymentMethod(context.Context, *RemovePaymentMethodRequest) (*common.Empty, error)
+	// Bank accounts — separate from cards. We mask to last4 before persisting.
 	ListBankAccounts(context.Context, *ListBankAccountsRequest) (*ListBankAccountsResponse, error)
 	AddBankAccount(context.Context, *AddBankAccountRequest) (*BankAccount, error)
 	RemoveBankAccount(context.Context, *RemoveBankAccountRequest) (*common.Empty, error)
+	// LookupUsers is a server-to-server lookup used by chat-service to enrich
+	// the admin's conversation list with real user identity (name + avatar).
+	// Admin-role JWT required — re-checked here. Returns a stripped-down view
+	// (no PII beyond what's needed for the chat header / list-item card).
 	LookupUsers(context.Context, *LookupUsersRequest) (*LookupUsersResponse, error)
+	// GetPublicProfiles is a server-to-server lookup for PUBLIC display identity
+	// (name + avatar) used to enrich publicly-visible content such as hotel
+	// reviews. Unlike LookupUsers it requires NO admin role (it's in the
+	// public-methods allowlist) because it only returns display data that is
+	// already shown publicly, and reviews are viewable by guests. Missing ids
+	// are dropped so the caller can fall back gracefully.
+	GetPublicProfiles(context.Context, *LookupUsersRequest) (*LookupUsersResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -241,6 +278,9 @@ func (UnimplementedUserServiceServer) RemoveBankAccount(context.Context, *Remove
 }
 func (UnimplementedUserServiceServer) LookupUsers(context.Context, *LookupUsersRequest) (*LookupUsersResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LookupUsers not implemented")
+}
+func (UnimplementedUserServiceServer) GetPublicProfiles(context.Context, *LookupUsersRequest) (*LookupUsersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPublicProfiles not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -479,6 +519,24 @@ func _UserService_LookupUsers_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_GetPublicProfiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LookupUsersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetPublicProfiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetPublicProfiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetPublicProfiles(ctx, req.(*LookupUsersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -533,6 +591,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "LookupUsers",
 			Handler:    _UserService_LookupUsers_Handler,
+		},
+		{
+			MethodName: "GetPublicProfiles",
+			Handler:    _UserService_GetPublicProfiles_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

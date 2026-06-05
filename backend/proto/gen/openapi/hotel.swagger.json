@@ -148,6 +148,7 @@
     },
     "/travelohi.hotel.HotelService/InsertHotel": {
       "post": {
+        "summary": "Admin-only (RoleGate at admin-service forwards the JWT; we re-check here)",
         "operationId": "HotelService_InsertHotel",
         "responses": {
           "200": {
@@ -226,6 +227,7 @@
     },
     "/travelohi.hotel.HotelService/Search": {
       "post": {
+        "summary": "Public reads",
         "operationId": "HotelService_Search",
         "responses": {
           "200": {
@@ -252,6 +254,7 @@
     },
     "/travelohi.hotel.HotelService/SubmitReview": {
       "post": {
+        "summary": "Authenticated",
         "operationId": "HotelService_SubmitReview",
         "responses": {
           "200": {
@@ -288,7 +291,8 @@
           "type": "string"
         },
         "date": {
-          "type": "string"
+          "type": "string",
+          "title": "YYYY-MM-DD"
         },
         "availableCount": {
           "type": "integer",
@@ -329,10 +333,12 @@
           "type": "string"
         },
         "from": {
-          "type": "string"
+          "type": "string",
+          "title": "YYYY-MM-DD inclusive"
         },
         "to": {
-          "type": "string"
+          "type": "string",
+          "title": "YYYY-MM-DD inclusive"
         }
       }
     },
@@ -414,7 +420,8 @@
         },
         "avgCleanliness": {
           "type": "number",
-          "format": "double"
+          "format": "double",
+          "title": "average ratings across the 4 dimensions; 0..5 with one decimal"
         },
         "avgComfort": {
           "type": "number",
@@ -431,6 +438,10 @@
         "reviewCount": {
           "type": "integer",
           "format": "int32"
+        },
+        "address": {
+          "type": "string",
+          "description": "Street address (PDF requires displaying the hotel address, distinct from\ncity/country). Optional; empty until seeded/filled."
         }
       }
     },
@@ -444,7 +455,8 @@
         "ROOMS_DESC",
         "REVIEWS_DESC"
       ],
-      "default": "HOTEL_SORT_UNSPECIFIED"
+      "default": "HOTEL_SORT_UNSPECIFIED",
+      "description": " - ROOMS_DESC: ROOMS_DESC — sort by total room inventory (sum of room_types.total_rooms)\nper hotel, descending. Surfaces \"most rooms available\".\n - REVIEWS_DESC: REVIEWS_DESC — sort by hotel.review_count descending. The column is\nalready maintained by SubmitReview."
     },
     "hotelInsertHotelRequest": {
       "type": "object",
@@ -469,7 +481,8 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "legacy: seed code may pass external URLs here. Admin UI uploads go through\nimage_data + image_content_types instead so the bytes live in Postgres."
         },
         "facilityIds": {
           "type": "array",
@@ -482,7 +495,8 @@
           "items": {
             "type": "string",
             "format": "byte"
-          }
+          },
+          "description": "Multi-file upload from the admin form. Each element of image_data is a\nraw byte payload, paired index-for-index with image_content_types\n(\"image/jpeg\" etc.). Server stores both columns on hotel_images."
         },
         "imageContentTypes": {
           "type": "array",
@@ -534,10 +548,12 @@
           "type": "string"
         },
         "userId": {
-          "type": "string"
+          "type": "string",
+          "title": "empty when anonymous=true"
         },
         "authorLabel": {
-          "type": "string"
+          "type": "string",
+          "description": "Display name shown next to the review: the reviewer's real name when not\nanonymous (loaded from user-service), or \"Anonymous User\" when anonymous."
         },
         "anonymous": {
           "type": "boolean"
@@ -563,7 +579,16 @@
         },
         "createdAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds"
+        },
+        "authorAvatarUrl": {
+          "type": "string",
+          "description": "Reviewer avatar as a ready-to-render data URL (\"data:\u003cmime\u003e;base64,...\").\nEmpty when anonymous, or when the reviewer has no profile picture (the\nfrontend then shows a default/initial avatar)."
+        },
+        "orderItemId": {
+          "type": "string",
+          "description": "The booked order item this review is tied to (one review per booking item)."
         }
       }
     },
@@ -609,7 +634,8 @@
         },
         "basePrice": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units / night"
         },
         "currency": {
           "type": "string"
@@ -617,6 +643,13 @@
         "totalRooms": {
           "type": "integer",
           "format": "int32"
+        },
+        "roomFacilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Per-room amenities (PDF example: \"non-smoking, free drinking water,\nbathtub\"). Stored DB-side as a delimited string; surfaced here as a list."
         }
       }
     },
@@ -636,7 +669,8 @@
       "type": "object",
       "properties": {
         "city": {
-          "type": "string"
+          "type": "string",
+          "description": "city is also reused by the global navbar as a free-text query\n(name / city / country / description fuzzy match) — see\nhotel_handler.Search comment."
         },
         "minStars": {
           "type": "integer",
@@ -657,7 +691,8 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "facility_ids is an AND filter: a hotel must have every listed\nfacility to match. Empty means no facility filter."
         }
       }
     },
@@ -689,7 +724,8 @@
       "type": "object",
       "properties": {
         "hotelId": {
-          "type": "string"
+          "type": "string",
+          "description": "hotel_id is advisory only — the server derives the authoritative hotel from\nthe booked order item (below) so a client can't spoof a hotel it never\nstayed at. Reviews are gated to a paid + completed hotel booking."
         },
         "anonymous": {
           "type": "boolean"
@@ -711,6 +747,13 @@
           "format": "int32"
         },
         "comment": {
+          "type": "string"
+        },
+        "orderId": {
+          "type": "string",
+          "description": "The completed booking being reviewed. Required: the server loads this order\n(scoped to the caller) and verifies it's CONFIRMED, past its reservation\ndate, the item is a HOTEL item, and hasn't already been reviewed."
+        },
+        "orderItemId": {
           "type": "string"
         }
       }

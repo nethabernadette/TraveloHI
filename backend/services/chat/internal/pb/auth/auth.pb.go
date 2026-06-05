@@ -7,7 +7,7 @@
 package auth
 
 import (
-	common "github.com/travelohi/backend/services/chat/internal/pb/common"
+	common "github.com/travelohi/services/chat/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -22,14 +22,16 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// All about OTP
 type OTPPurpose int32
 
 const (
 	OTPPurpose_OTP_PURPOSE_UNSPECIFIED    OTPPurpose = 0
 	OTPPurpose_OTP_PURPOSE_PASSWORD_RESET OTPPurpose = 1
 	OTPPurpose_OTP_PURPOSE_ACTIVATION     OTPPurpose = 2
-	OTPPurpose_OTP_PURPOSE_LOGIN          OTPPurpose = 3
+	// OTP_PURPOSE_LOGIN — single-use code issued for passwordless login.
+	// RequestOTP with this purpose mails a 6-digit code; LoginWithOTP
+	// verifies the code and issues a normal access+refresh token pair.
+	OTPPurpose_OTP_PURPOSE_LOGIN OTPPurpose = 3
 )
 
 // Enum value maps for OTPPurpose.
@@ -125,13 +127,13 @@ type RegisterRequest struct {
 	Password               string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	FirstName              string                 `protobuf:"bytes,3,opt,name=first_name,json=firstName,proto3" json:"first_name,omitempty"`
 	LastName               string                 `protobuf:"bytes,4,opt,name=last_name,json=lastName,proto3" json:"last_name,omitempty"`
-	Dob                    string                 `protobuf:"bytes,5,opt,name=dob,proto3" json:"dob,omitempty"`
-	Gender                 string                 `protobuf:"bytes,6,opt,name=gender,proto3" json:"gender,omitempty"`
+	Dob                    string                 `protobuf:"bytes,5,opt,name=dob,proto3" json:"dob,omitempty"`       // YYYY-MM-DD
+	Gender                 string                 `protobuf:"bytes,6,opt,name=gender,proto3" json:"gender,omitempty"` // "male" | "female"
 	SubscribeNewsletter    bool                   `protobuf:"varint,7,opt,name=subscribe_newsletter,json=subscribeNewsletter,proto3" json:"subscribe_newsletter,omitempty"`
 	SecurityQuestionId     int32                  `protobuf:"varint,8,opt,name=security_question_id,json=securityQuestionId,proto3" json:"security_question_id,omitempty"`
 	SecurityQuestionAnswer string                 `protobuf:"bytes,9,opt,name=security_question_answer,json=securityQuestionAnswer,proto3" json:"security_question_answer,omitempty"`
-	RecaptchaToken         string                 `protobuf:"bytes,10,opt,name=recaptcha_token,json=recaptchaToken,proto3" json:"recaptcha_token,omitempty"`
-	AvatarDataUrl          string                 `protobuf:"bytes,11,opt,name=avatar_data_url,json=avatarDataUrl,proto3" json:"avatar_data_url,omitempty"`
+	RecaptchaToken         string                 `protobuf:"bytes,10,opt,name=recaptcha_token,json=recaptchaToken,proto3" json:"recaptcha_token,omitempty"` // optional in MVP
+	AvatarDataUrl          string                 `protobuf:"bytes,11,opt,name=avatar_data_url,json=avatarDataUrl,proto3" json:"avatar_data_url,omitempty"`  // optional inline avatar uploaded at registration
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -299,7 +301,7 @@ type LoginRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Email          string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
 	Password       string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
-	RecaptchaToken string                 `protobuf:"bytes,3,opt,name=recaptcha_token,json=recaptchaToken,proto3" json:"recaptcha_token,omitempty"`
+	RecaptchaToken string                 `protobuf:"bytes,3,opt,name=recaptcha_token,json=recaptchaToken,proto3" json:"recaptcha_token,omitempty"` // optional in MVP
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -361,8 +363,8 @@ type LoginResponse struct {
 	RefreshToken     string                 `protobuf:"bytes,2,opt,name=refresh_token,json=refreshToken,proto3" json:"refresh_token,omitempty"`
 	UserId           string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Role             string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
-	ExpiresAt        int64                  `protobuf:"varint,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	RefreshExpiresAt int64                  `protobuf:"varint,6,opt,name=refresh_expires_at,json=refreshExpiresAt,proto3" json:"refresh_expires_at,omitempty"`
+	ExpiresAt        int64                  `protobuf:"varint,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`                        // unix seconds (access token)
+	RefreshExpiresAt int64                  `protobuf:"varint,6,opt,name=refresh_expires_at,json=refreshExpiresAt,proto3" json:"refresh_expires_at,omitempty"` // unix seconds (refresh token)
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -489,7 +491,7 @@ type ValidateTokenResponse struct {
 	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
 	Jti           string                 `protobuf:"bytes,4,opt,name=jti,proto3" json:"jti,omitempty"`
-	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"` // when invalid
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -658,7 +660,7 @@ func (x *RequestOTPRequest) GetPurpose() OTPPurpose {
 type RequestOTPResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sent          bool                   `protobuf:"varint,1,opt,name=sent,proto3" json:"sent,omitempty"`
-	ExpiresAt     int64                  `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // unix seconds; clients may poll the email
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -770,7 +772,7 @@ func (x *VerifyOTPRequest) GetPurpose() OTPPurpose {
 type VerifyOTPResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Verified      bool                   `protobuf:"varint,1,opt,name=verified,proto3" json:"verified,omitempty"`
-	ResetToken    string                 `protobuf:"bytes,2,opt,name=reset_token,json=resetToken,proto3" json:"reset_token,omitempty"`
+	ResetToken    string                 `protobuf:"bytes,2,opt,name=reset_token,json=resetToken,proto3" json:"reset_token,omitempty"` // short-lived token consumed by ResetPassword
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -822,8 +824,8 @@ func (x *VerifyOTPResponse) GetResetToken() string {
 type LoginWithOTPRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Email          string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	Code           string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
-	RecaptchaToken string                 `protobuf:"bytes,3,opt,name=recaptcha_token,json=recaptchaToken,proto3" json:"recaptcha_token,omitempty"`
+	Code           string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`                                           // 6-digit OTP from the login email
+	RecaptchaToken string                 `protobuf:"bytes,3,opt,name=recaptcha_token,json=recaptchaToken,proto3" json:"recaptcha_token,omitempty"` // verified the same way as password Login
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -879,7 +881,6 @@ func (x *LoginWithOTPRequest) GetRecaptchaToken() string {
 	return ""
 }
 
-// All about Security Questions
 type SecurityQuestion struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1080,12 +1081,11 @@ func (x *LookupSecurityQuestionResponse) GetQuestionText() string {
 	return ""
 }
 
-// All about Password Reset
 type ResetPasswordRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Email          string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	ResetToken     string                 `protobuf:"bytes,2,opt,name=reset_token,json=resetToken,proto3" json:"reset_token,omitempty"`
-	SecurityAnswer string                 `protobuf:"bytes,3,opt,name=security_answer,json=securityAnswer,proto3" json:"security_answer,omitempty"`
+	ResetToken     string                 `protobuf:"bytes,2,opt,name=reset_token,json=resetToken,proto3" json:"reset_token,omitempty"`             // returned by VerifyOTP
+	SecurityAnswer string                 `protobuf:"bytes,3,opt,name=security_answer,json=securityAnswer,proto3" json:"security_answer,omitempty"` // must match the stored bcrypt hash
 	NewPassword    string                 `protobuf:"bytes,4,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1193,7 +1193,6 @@ func (x *ResetPasswordResponse) GetChanged() bool {
 	return false
 }
 
-// All about Admin
 type AdminUserView struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -1680,7 +1679,7 @@ const file_auth_proto_rawDesc = "" +
 	"\tListUsers\x12 .travelohi.auth.ListUsersRequest\x1a!.travelohi.auth.ListUsersResponse\x12B\n" +
 	"\aBanUser\x12\x1e.travelohi.auth.BanUserRequest\x1a\x17.travelohi.common.Empty\x12F\n" +
 	"\tUnbanUser\x12 .travelohi.auth.UnbanUserRequest\x1a\x17.travelohi.common.Empty\x12B\n" +
-	"\aSetRole\x12\x1e.travelohi.auth.SetRoleRequest\x1a\x17.travelohi.common.EmptyB)Z'github.com/travelohi/backend/proto/authb\x06proto3"
+	"\aSetRole\x12\x1e.travelohi.auth.SetRoleRequest\x1a\x17.travelohi.common.EmptyB!Z\x1fgithub.com/travelohi/proto/authb\x06proto3"
 
 var (
 	file_auth_proto_rawDescOnce sync.Once

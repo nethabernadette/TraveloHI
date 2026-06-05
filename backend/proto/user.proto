@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 package travelohi.user;
-option go_package = "github.com/travelohi/backend/proto/user";
+option go_package = "github.com/travelohi/proto/user";
 
 import "common.proto";
 
@@ -13,28 +13,33 @@ service UserService {
   rpc UpdateProfile(UpdateProfileRequest) returns (Profile);
   rpc SetNewsletterSubscription(SetNewsletterRequest) returns (Profile);
 
+  // Payment methods (PSP-tokenized — server never stores PAN, only brand + last4)
   rpc ListPaymentMethods(ListPaymentMethodsRequest) returns (ListPaymentMethodsResponse);
   rpc AddPaymentMethod(AddPaymentMethodRequest) returns (PaymentMethod);
   rpc RemovePaymentMethod(RemovePaymentMethodRequest) returns (travelohi.common.Empty);
 
+  // Bank accounts — separate from cards. We mask to last4 before persisting.
   rpc ListBankAccounts(ListBankAccountsRequest) returns (ListBankAccountsResponse);
   rpc AddBankAccount(AddBankAccountRequest) returns (BankAccount);
   rpc RemoveBankAccount(RemoveBankAccountRequest) returns (travelohi.common.Empty);
 
+  // LookupUsers is a server-to-server lookup used by chat-service to enrich
+  // the admin's conversation list with real user identity (name + avatar).
+  // Admin-role JWT required — re-checked here. Returns a stripped-down view
+  // (no PII beyond what's needed for the chat header / list-item card).
   rpc LookupUsers(LookupUsersRequest) returns (LookupUsersResponse);
+
+  // GetPublicProfiles is a server-to-server lookup for PUBLIC display identity
+  // (name + avatar) used to enrich publicly-visible content such as hotel
+  // reviews. Unlike LookupUsers it requires NO admin role (it's in the
+  // public-methods allowlist) because it only returns display data that is
+  // already shown publicly, and reviews are viewable by guests. Missing ids
+  // are dropped so the caller can fall back gracefully.
+  rpc GetPublicProfiles(LookupUsersRequest) returns (LookupUsersResponse);
 }
 
 message PingResponse {
   string message = 1;
-}
-
-message UploadAvatarRequest {
-  bytes            chunk = 2;
-}
-
-message UploadAvatarResponse {
-  string avatar_url = 1;
-  int64  size_bytes = 2;
 }
 
 message Profile {
@@ -46,9 +51,14 @@ message Profile {
   string gender = 6;
   string phone = 7;
   string address = 8;
-  bytes  avatar_data = 9;
-  string avatar_content_type = 10;
-  bool   subscribed_to_newsletter = 11;
+  // Avatar is stored in Postgres as bytea; the wire shape is the raw bytes
+  // plus the original content type so the client can render the image with
+  // a `data:<mime>;base64,<payload>` URL without a separate file fetch.
+  reserved 9;                        // was string avatar_url (filesystem URL)
+  reserved "avatar_url";
+  bytes  avatar_data = 11;
+  string avatar_content_type = 12;   // e.g. "image/png" — empty when no avatar
+  bool   subscribed_to_newsletter = 10;
 }
 
 message CreateProfileRequest {
@@ -59,41 +69,51 @@ message CreateProfileRequest {
   string dob = 5;
   string gender = 6;
   bool   subscribed_to_newsletter = 7;
+  // Optional inline avatar uploaded at registration time. When set, the bytes
+  // are decoded and stored in the profile row's `avatar_data` bytea column.
+  // Format: "data:image/png;base64,iVBORw0KGgo…". Empty → no avatar yet.
   string avatar_data_url = 8;
 }
 
 message GetProfileRequest {
-  string user_id = 1;
+  string user_id = 1;            // ignored when called through AuthInterceptor; sourced from JWT
 }
 
 message UpdateProfileRequest {
-  string user_id = 1;
+  string user_id = 1;            // ignored when called through AuthInterceptor; sourced from JWT
   string first_name = 2;
   string last_name = 3;
   string phone = 4;
   string address = 5;
-  string avatar_data_url = 6;
+  reserved 6;                    // was string avatar_url
+  reserved "avatar_url";
+  // Optional inline avatar upload (data:image/...;base64,…). When set, the
+  // server decodes the bytes and stores them in the profile's `avatar_data`
+  // column. Empty → avatar untouched.
+  string avatar_data_url = 7;
 }
 
 message SetNewsletterRequest {
-  string user_id = 1;
+  string user_id = 1;            // ignored when called through AuthInterceptor; sourced from JWT
   bool   subscribed = 2;
 }
 
+// ---- Payment methods ----
+
 message PaymentMethod {
-  string id = 1;
+  string id = 1;                 // server-issued uuid
   string user_id = 2;
-  string brand = 3;
+  string brand = 3;              // "VISA" | "MASTERCARD" | "AMEX" | ...
   string last4 = 4;
   string holder_name = 5;
   int32  exp_month = 6;
   int32  exp_year = 7;
-  string psp_token = 8;
-  int64  created_at = 9;
+  string psp_token = 8;          // opaque token from PSP (mock locally)
+  int64  created_at = 9;         // unix seconds
 }
 
 message ListPaymentMethodsRequest {
-  string user_id = 1;
+  string user_id = 1;            // ignored when called through AuthInterceptor; sourced from JWT
 }
 
 message ListPaymentMethodsResponse {
@@ -101,25 +121,27 @@ message ListPaymentMethodsResponse {
 }
 
 message AddPaymentMethodRequest {
-  string user_id = 1;
-  string card_number = 2;
+  string user_id = 1;            // ignored when called through AuthInterceptor; sourced from JWT
+  string card_number = 2;        // PAN — used only to tokenize + extract brand/last4, never persisted
   string holder_name = 3;
   int32  exp_month = 4;
   int32  exp_year = 5;
-  string cvv = 6;
+  string cvv = 6;                // used by the PSP, never persisted by us
 }
 
 message RemovePaymentMethodRequest {
-  string user_id = 1;
+  string user_id = 1;            // ignored when called through AuthInterceptor; sourced from JWT
   string id = 2;
 }
+
+// ---- Bank accounts ----
 
 message BankAccount {
   string id = 1;
   string user_id = 2;
   string bank_name = 3;
   string holder_name = 4;
-  string account_last4 = 5;
+  string account_last4 = 5;       // masked
   int64  created_at = 6;
 }
 
@@ -133,8 +155,8 @@ message ListBankAccountsResponse {
 
 message AddBankAccountRequest {
   string user_id = 1;
-  string bank_name = 2;
-  string account_number = 3;
+  string bank_name = 2;            // "BCA", "Mandiri", "DBS", etc.
+  string account_number = 3;       // full account number — masked server-side
   string holder_name = 4;
 }
 
@@ -143,11 +165,14 @@ message RemoveBankAccountRequest {
   string id = 2;
 }
 
+// ---- Cross-service identity lookup ----
+
 message UserInfo {
   string user_id = 1;
   string email = 2;
   string first_name = 3;
   string last_name = 4;
+  // Avatar as raw bytes + content type; consumer rebuilds `data:` URL.
   bytes  avatar_data = 5;
   string avatar_content_type = 6;
 }

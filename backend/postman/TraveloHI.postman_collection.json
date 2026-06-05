@@ -1,0 +1,669 @@
+{
+  "info": {
+    "_postman_id": "travelohi-grpc-collection-v1",
+    "name": "TraveloHI gRPC",
+    "description": "End-to-end gRPC requests for every TraveloHI service. Two ways to send each call:\n\n1. **Direct gRPC** (recommended in Postman 11+): `Connect to gRPC server` against `localhost:9001..9011` per service. The `.proto` files live in the repo's `proto/` directory.\n2. **gRPC-Web via Envoy**: POST to `http://localhost:8080/travelohi.<svc>.<Service>/<RPC>` with the JSON body shown.\n\n## Variables\n- `gateway` — `http://localhost:8080` (Envoy gRPC-Web)\n- `bearer` — set after `Auth/Login` returns an access_token\n\n## Auth flow\nRun `Auth → Register`, then `Auth → Login` (set `bearer` variable from the response), then any auth-gated request. Admin-only calls require promoting the user with `UPDATE users SET role='admin' WHERE email='...'` in the auth_db.\n\n## Suggested order\n1. `Auth/ListSecurityQuestions`\n2. `Auth/Register` → `Auth/Login` (save `accessToken` → `bearer`)\n3. `Wallet/GetBalance`\n4. `Flight/Search` (CGK→DPS), `Flight/GetSeatMap`, `Flight/GetLuggageOptions`\n5. `Hotel/Search`, `Hotel/GetHotel`, `Hotel/GetRooms`, `Hotel/GetReviews`\n6. `Search/Search` (federated), `Search/GetPopularSearches`\n7. `Booking/AddToCart`, `Booking/ApplyPromo` (`SAVE20`), `Booking/Checkout`\n8. `User/GetProfile`, `User/AddPaymentMethod`, `User/ListPaymentMethods`\n9. `Admin/*` (requires role=admin)\n10. `Chat/ListConversations`, `Chat/GetMessages` (unary; `Connect` is a bidi stream — open in Postman's gRPC streaming UI)\n11. `Game/GetRateLimit`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway", "value": "http://localhost:8080", "type": "string" },
+    { "key": "bearer", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Auth (port 9001)",
+      "description": "auth-service: bcrypt-12, HS256 JWT, single-session JTI, OTP, security questions.",
+      "item": [
+        {
+          "name": "Ping",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/grpc-web+json" }],
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/Ping", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "Ping"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "ListSecurityQuestions",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/ListSecurityQuestions", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "ListSecurityQuestions"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/Register", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "Register"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@example.com\",\n  \"password\": \"Strong1!Pass\",\n  \"first_name\": \"Demo\",\n  \"last_name\": \"Tester\",\n  \"dob\": \"1995-08-15\",\n  \"gender\": \"male\",\n  \"subscribe_newsletter\": true,\n  \"security_question_id\": 1,\n  \"security_question_answer\": \"Blue\"\n}" }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/Login", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "Login"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@example.com\",\n  \"password\": \"Strong1!Pass\"\n}" }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/Logout", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "Logout"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "ValidateToken",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/ValidateToken", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "ValidateToken"] },
+            "body": { "mode": "raw", "raw": "{\n  \"access_token\": \"{{bearer}}\"\n}" }
+          }
+        },
+        {
+          "name": "RefreshToken",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/RefreshToken", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "RefreshToken"] },
+            "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"<paste the refresh_token from Login>\"\n}" }
+          }
+        },
+        {
+          "name": "RequestOTP",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/RequestOTP", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "RequestOTP"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@example.com\",\n  \"purpose\": \"OTP_PURPOSE_PASSWORD_RESET\"\n}" }
+          }
+        },
+        {
+          "name": "VerifyOTP",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/VerifyOTP", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "VerifyOTP"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@example.com\",\n  \"code\": \"<6-digit code from your email inbox>\",\n  \"purpose\": \"OTP_PURPOSE_PASSWORD_RESET\"\n}" }
+          }
+        },
+        {
+          "name": "LookupSecurityQuestion",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/LookupSecurityQuestion", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "LookupSecurityQuestion"] },
+            "body": { "mode": "raw", "raw": "{ \"email\": \"demo@example.com\" }" }
+          }
+        },
+        {
+          "name": "ResetPassword",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/ResetPassword", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "ResetPassword"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@example.com\",\n  \"reset_token\": \"<token from VerifyOTP>\",\n  \"security_answer\": \"Blue\",\n  \"new_password\": \"Different1!Pass\"\n}" }
+          }
+        },
+        {
+          "name": "LoginWithOTP",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/LoginWithOTP", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "LoginWithOTP"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@example.com\",\n  \"code\": \"123456\",\n  \"recaptcha_token\": \"\"\n}" }
+          }
+        },
+        {
+          "name": "ActivateAccount",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.auth.AuthService/ActivateAccount", "host": ["{{gateway}}"], "path": ["travelohi.auth.AuthService", "ActivateAccount"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@example.com\",\n  \"code\": \"123456\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet (port 9006)",
+      "item": [
+        {
+          "name": "GetBalance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.wallet.WalletService/GetBalance", "host": ["{{gateway}}"], "path": ["travelohi.wallet.WalletService", "GetBalance"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "GetLedger",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.wallet.WalletService/GetLedger", "host": ["{{gateway}}"], "path": ["travelohi.wallet.WalletService", "GetLedger"] },
+            "body": { "mode": "raw", "raw": "{ \"page\": 1, \"page_size\": 50 }" }
+          }
+        },
+        {
+          "name": "RedeemCoupon",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.wallet.WalletService/RedeemCoupon", "host": ["{{gateway}}"], "path": ["travelohi.wallet.WalletService", "RedeemCoupon"] },
+            "body": { "mode": "raw", "raw": "{ \"code\": \"WELCOME50\" }" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Flight (port 9003)",
+      "item": [
+        {
+          "name": "ListAirlines",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.flight.FlightService/ListAirlines", "host": ["{{gateway}}"], "path": ["travelohi.flight.FlightService", "ListAirlines"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "ListAirports",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.flight.FlightService/ListAirports", "host": ["{{gateway}}"], "path": ["travelohi.flight.FlightService", "ListAirports"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "Search CGK -> DPS",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.flight.FlightService/Search", "host": ["{{gateway}}"], "path": ["travelohi.flight.FlightService", "Search"] },
+            "body": { "mode": "raw", "raw": "{\n  \"origin_code\": \"CGK\",\n  \"destination_code\": \"DPS\",\n  \"sort\": \"PRICE_ASC\",\n  \"page\": 1,\n  \"page_size\": 20\n}" }
+          }
+        },
+        {
+          "name": "GetFlight",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.flight.FlightService/GetFlight", "host": ["{{gateway}}"], "path": ["travelohi.flight.FlightService", "GetFlight"] },
+            "body": { "mode": "raw", "raw": "{ \"id\": \"<paste UUID from Search>\" }" }
+          }
+        },
+        {
+          "name": "GetSeatMap",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.flight.FlightService/GetSeatMap", "host": ["{{gateway}}"], "path": ["travelohi.flight.FlightService", "GetSeatMap"] },
+            "body": { "mode": "raw", "raw": "{ \"flight_id\": \"<paste UUID from Search>\" }" }
+          }
+        },
+        {
+          "name": "GetLuggageOptions",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.flight.FlightService/GetLuggageOptions", "host": ["{{gateway}}"], "path": ["travelohi.flight.FlightService", "GetLuggageOptions"] },
+            "body": { "mode": "raw", "raw": "{ \"flight_id\": \"<paste UUID from Search>\" }" }
+          }
+        },
+        {
+          "name": "GetPopularDestinations",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.flight.FlightService/GetPopularDestinations", "host": ["{{gateway}}"], "path": ["travelohi.flight.FlightService", "GetPopularDestinations"] },
+            "body": { "mode": "raw", "raw": "{ \"limit\": 5 }" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hotel (port 9004)",
+      "item": [
+        {
+          "name": "Search city=Jakarta",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.hotel.HotelService/Search", "host": ["{{gateway}}"], "path": ["travelohi.hotel.HotelService", "Search"] },
+            "body": { "mode": "raw", "raw": "{\n  \"city\": \"Jakarta\",\n  \"sort\": \"RATING_DESC\",\n  \"page\": 1,\n  \"page_size\": 20\n}" }
+          }
+        },
+        {
+          "name": "GetHotel",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.hotel.HotelService/GetHotel", "host": ["{{gateway}}"], "path": ["travelohi.hotel.HotelService", "GetHotel"] },
+            "body": { "mode": "raw", "raw": "{ \"id\": \"<paste UUID from Search>\" }" }
+          }
+        },
+        {
+          "name": "GetRooms",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.hotel.HotelService/GetRooms", "host": ["{{gateway}}"], "path": ["travelohi.hotel.HotelService", "GetRooms"] },
+            "body": { "mode": "raw", "raw": "{ \"hotel_id\": \"<paste UUID>\" }" }
+          }
+        },
+        {
+          "name": "GetReviews",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.hotel.HotelService/GetReviews", "host": ["{{gateway}}"], "path": ["travelohi.hotel.HotelService", "GetReviews"] },
+            "body": { "mode": "raw", "raw": "{ \"hotel_id\": \"<paste UUID>\", \"page\": 1, \"page_size\": 10 }" }
+          }
+        },
+        {
+          "name": "GetAvailability (7 days)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.hotel.HotelService/GetAvailability", "host": ["{{gateway}}"], "path": ["travelohi.hotel.HotelService", "GetAvailability"] },
+            "body": { "mode": "raw", "raw": "{\n  \"hotel_id\": \"<paste UUID>\",\n  \"from\": \"2026-06-01\",\n  \"to\": \"2026-06-07\"\n}" }
+          }
+        },
+        {
+          "name": "ListFacilities",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.hotel.HotelService/ListFacilities", "host": ["{{gateway}}"], "path": ["travelohi.hotel.HotelService", "ListFacilities"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "GetPopularHotels",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.hotel.HotelService/GetPopularHotels", "host": ["{{gateway}}"], "path": ["travelohi.hotel.HotelService", "GetPopularHotels"] },
+            "body": { "mode": "raw", "raw": "{ \"limit\": 5 }" }
+          }
+        },
+        {
+          "name": "SubmitReview (auth)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.hotel.HotelService/SubmitReview", "host": ["{{gateway}}"], "path": ["travelohi.hotel.HotelService", "SubmitReview"] },
+            "body": { "mode": "raw", "raw": "{\n  \"hotel_id\": \"<paste UUID>\",\n  \"anonymous\": true,\n  \"rating_cleanliness\": 5,\n  \"rating_comfort\": 5,\n  \"rating_location\": 5,\n  \"rating_service\": 5,\n  \"comment\": \"Loved it\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search (port 9007)",
+      "item": [
+        {
+          "name": "Federated Search (anon)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.search.SearchService/Search", "host": ["{{gateway}}"], "path": ["travelohi.search.SearchService", "Search"] },
+            "body": { "mode": "raw", "raw": "{ \"query\": \"DPS\", \"kind\": \"ALL\", \"page_size\": 5 }" }
+          }
+        },
+        {
+          "name": "GetPopularSearches",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.search.SearchService/GetPopularSearches", "host": ["{{gateway}}"], "path": ["travelohi.search.SearchService", "GetPopularSearches"] },
+            "body": { "mode": "raw", "raw": "{ \"limit\": 5 }" }
+          }
+        },
+        {
+          "name": "GetUserHistory (auth)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.search.SearchService/GetUserHistory", "host": ["{{gateway}}"], "path": ["travelohi.search.SearchService", "GetUserHistory"] },
+            "body": { "mode": "raw", "raw": "{ \"limit\": 3 }" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking (port 9005)",
+      "item": [
+        {
+          "name": "AddToCart (FLIGHT)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.booking.BookingService/AddToCart", "host": ["{{gateway}}"], "path": ["travelohi.booking.BookingService", "AddToCart"] },
+            "body": { "mode": "raw", "raw": "{ \"kind\": \"FLIGHT_ITEM\", \"ref_id\": \"<flight UUID>\", \"quantity\": 1 }" }
+          }
+        },
+        {
+          "name": "GetCart",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.booking.BookingService/GetCart", "host": ["{{gateway}}"], "path": ["travelohi.booking.BookingService", "GetCart"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "ApplyPromo SAVE20",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.booking.BookingService/ApplyPromo", "host": ["{{gateway}}"], "path": ["travelohi.booking.BookingService", "ApplyPromo"] },
+            "body": { "mode": "raw", "raw": "{ \"code\": \"SAVE20\" }" }
+          }
+        },
+        {
+          "name": "Checkout WALLET",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.booking.BookingService/Checkout", "host": ["{{gateway}}"], "path": ["travelohi.booking.BookingService", "Checkout"] },
+            "body": { "mode": "raw", "raw": "{ \"payment_method\": \"WALLET\", \"idempotency_key\": \"checkout-demo-1\" }" }
+          }
+        },
+        {
+          "name": "GetOrders",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.booking.BookingService/GetOrders", "host": ["{{gateway}}"], "path": ["travelohi.booking.BookingService", "GetOrders"] },
+            "body": { "mode": "raw", "raw": "{ \"page\": 1, \"page_size\": 20 }" }
+          }
+        },
+        {
+          "name": "UpdateCartItem (hotel dates)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.booking.BookingService/UpdateCartItem", "host": ["{{gateway}}"], "path": ["travelohi.booking.BookingService", "UpdateCartItem"] },
+            "body": { "mode": "raw", "raw": "{\n  \"item_id\": \"<cart_item_id>\",\n  \"check_in_date\": \"2026-07-01\",\n  \"check_out_date\": \"2026-07-04\"\n}" }
+          }
+        },
+        {
+          "name": "RemoveFromCart",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.booking.BookingService/RemoveFromCart", "host": ["{{gateway}}"], "path": ["travelohi.booking.BookingService", "RemoveFromCart"] },
+            "body": { "mode": "raw", "raw": "{ \"item_id\": \"<cart_item_id>\" }" }
+          }
+        },
+        {
+          "name": "ListPromoCodes",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.booking.BookingService/ListPromoCodes", "host": ["{{gateway}}"], "path": ["travelohi.booking.BookingService", "ListPromoCodes"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "User (port 9002)",
+      "item": [
+        {
+          "name": "GetProfile",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.user.UserService/GetProfile", "host": ["{{gateway}}"], "path": ["travelohi.user.UserService", "GetProfile"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "UpdateProfile",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.user.UserService/UpdateProfile", "host": ["{{gateway}}"], "path": ["travelohi.user.UserService", "UpdateProfile"] },
+            "body": { "mode": "raw", "raw": "{\n  \"first_name\": \"Demo\",\n  \"last_name\": \"Updated\",\n  \"phone\": \"+62 812 0000 0000\",\n  \"address\": \"Jl. Sudirman 1, Jakarta\"\n}" }
+          }
+        },
+        {
+          "name": "AddPaymentMethod",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.user.UserService/AddPaymentMethod", "host": ["{{gateway}}"], "path": ["travelohi.user.UserService", "AddPaymentMethod"] },
+            "body": { "mode": "raw", "raw": "{\n  \"card_number\": \"4111 1111 1111 1111\",\n  \"holder_name\": \"Demo Tester\",\n  \"exp_month\": 12,\n  \"exp_year\": 2028,\n  \"cvv\": \"123\"\n}" }
+          }
+        },
+        {
+          "name": "ListPaymentMethods",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.user.UserService/ListPaymentMethods", "host": ["{{gateway}}"], "path": ["travelohi.user.UserService", "ListPaymentMethods"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "SetNewsletterSubscription",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.user.UserService/SetNewsletterSubscription", "host": ["{{gateway}}"], "path": ["travelohi.user.UserService", "SetNewsletterSubscription"] },
+            "body": { "mode": "raw", "raw": "{ \"subscribed\": false }" }
+          }
+        },
+        {
+          "name": "AddBankAccount",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.user.UserService/AddBankAccount", "host": ["{{gateway}}"], "path": ["travelohi.user.UserService", "AddBankAccount"] },
+            "body": { "mode": "raw", "raw": "{\n  \"bank_name\": \"BCA\",\n  \"holder_name\": \"Demo User\",\n  \"account_number\": \"1234567890\"\n}" }
+          }
+        },
+        {
+          "name": "ListBankAccounts",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.user.UserService/ListBankAccounts", "host": ["{{gateway}}"], "path": ["travelohi.user.UserService", "ListBankAccounts"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin (port 9011, requires role=admin)",
+      "item": [
+        {
+          "name": "ListUsers",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/ListUsers", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "ListUsers"] },
+            "body": { "mode": "raw", "raw": "{ \"page\": 1, \"page_size\": 50 }" }
+          }
+        },
+        {
+          "name": "BanUser",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/BanUser", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "BanUser"] },
+            "body": { "mode": "raw", "raw": "{ \"user_id\": \"<target uuid>\", \"reason\": \"Spam\" }" }
+          }
+        },
+        {
+          "name": "UnbanUser",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/UnbanUser", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "UnbanUser"] },
+            "body": { "mode": "raw", "raw": "{ \"user_id\": \"<target uuid>\" }" }
+          }
+        },
+        {
+          "name": "ListPromoCodes",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/ListPromoCodes", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "ListPromoCodes"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        },
+        {
+          "name": "InsertPromoCode",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/InsertPromoCode", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "InsertPromoCode"] },
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"WINTER25\",\n  \"discount_amount\": 2500,\n  \"currency\": \"USD\",\n  \"expires_at\": 0,\n  \"max_redemptions\": 50\n}" }
+          }
+        },
+        {
+          "name": "SendNewsletter",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/SendNewsletter", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "SendNewsletter"] },
+            "body": { "mode": "raw", "raw": "{\n  \"subject\": \"Winter Promo\",\n  \"body_html\": \"<p>25% off!</p>\",\n  \"subscribers_only\": true\n}" }
+          }
+        },
+        {
+          "name": "GetAuditLog",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/GetAuditLog", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "GetAuditLog"] },
+            "body": { "mode": "raw", "raw": "{ \"page\": 1, \"page_size\": 50 }" }
+          }
+        },
+        {
+          "name": "UpdatePromoCode",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/UpdatePromoCode", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "UpdatePromoCode"] },
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"SAVE20\",\n  \"discount_amount\": 2500,\n  \"expires_at\": 0,\n  \"max_redemptions\": 200\n}" }
+          }
+        },
+        {
+          "name": "InsertHotel",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/InsertHotel", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "InsertHotel"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"New Demo Hotel\",\n  \"city\": \"Jakarta\",\n  \"country\": \"Indonesia\",\n  \"description\": \"Added via admin\",\n  \"star_rating\": 4,\n  \"images\": [],\n  \"facility_ids\": []\n}" }
+          }
+        },
+        {
+          "name": "InsertAirline",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.admin.AdminService/InsertAirline", "host": ["{{gateway}}"], "path": ["travelohi.admin.AdminService", "InsertAirline"] },
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"QZ\",\n  \"name\": \"Indonesia AirAsia\",\n  \"logo_url\": \"\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Chat (port 9008)",
+      "description": "Connect is a bidi stream — open it in Postman's gRPC streaming UI against `localhost:9008` using `proto/chat.proto`. Listed unary RPCs work over Envoy.",
+      "item": [
+        {
+          "name": "ListConversations (admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.chat.ChatService/ListConversations", "host": ["{{gateway}}"], "path": ["travelohi.chat.ChatService", "ListConversations"] },
+            "body": { "mode": "raw", "raw": "{ \"search\": \"\" }" }
+          }
+        },
+        {
+          "name": "GetMessages",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.chat.ChatService/GetMessages", "host": ["{{gateway}}"], "path": ["travelohi.chat.ChatService", "GetMessages"] },
+            "body": { "mode": "raw", "raw": "{ \"conversation_id\": \"<conv uuid>\", \"page\": 1, \"page_size\": 50 }" }
+          }
+        },
+        {
+          "name": "MarkSeen",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.chat.ChatService/MarkSeen", "host": ["{{gateway}}"], "path": ["travelohi.chat.ChatService", "MarkSeen"] },
+            "body": { "mode": "raw", "raw": "{ \"conversation_id\": \"<conv uuid>\" }" }
+          }
+        },
+        {
+          "name": "SendMessage",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.chat.ChatService/SendMessage", "host": ["{{gateway}}"], "path": ["travelohi.chat.ChatService", "SendMessage"] },
+            "body": { "mode": "raw", "raw": "{\n  \"conversation_id\": \"\",\n  \"body\": \"Hello from Postman\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Game (port 9009)",
+      "description": "JoinRoom is a bidi stream — use Postman's gRPC streaming UI against `localhost:9009` with `proto/game.proto`.",
+      "item": [
+        {
+          "name": "GetRateLimit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{bearer}}" }],
+            "url": { "raw": "{{gateway}}/travelohi.game.GameService/GetRateLimit", "host": ["{{gateway}}"], "path": ["travelohi.game.GameService", "GetRateLimit"] },
+            "body": { "mode": "raw", "raw": "{}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Email (port 9010)",
+      "description": "Stateless — usually called server-to-server from auth/booking/admin. Included here for completeness.",
+      "item": [
+        {
+          "name": "SendRegistrationEmail",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.email.EmailService/SendRegistrationEmail", "host": ["{{gateway}}"], "path": ["travelohi.email.EmailService", "SendRegistrationEmail"] },
+            "body": { "mode": "raw", "raw": "{\n  \"to_email\": \"demo@example.com\",\n  \"first_name\": \"Demo\",\n  \"otp_code\": \"123456\",\n  \"expires_at\": 0\n}" }
+          }
+        },
+        {
+          "name": "SendPaymentReceipt",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.email.EmailService/SendPaymentReceipt", "host": ["{{gateway}}"], "path": ["travelohi.email.EmailService", "SendPaymentReceipt"] },
+            "body": { "mode": "raw", "raw": "{\n  \"to_email\": \"demo@example.com\",\n  \"first_name\": \"Demo\",\n  \"order_id\": \"demo-order\",\n  \"total\": 5200,\n  \"currency\": \"USD\"\n}" }
+          }
+        },
+        {
+          "name": "SendPasswordResetEmail",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.email.EmailService/SendPasswordResetEmail", "host": ["{{gateway}}"], "path": ["travelohi.email.EmailService", "SendPasswordResetEmail"] },
+            "body": { "mode": "raw", "raw": "{\n  \"to_email\": \"demo@example.com\",\n  \"first_name\": \"Demo\",\n  \"otp_code\": \"123456\",\n  \"expires_at\": 0\n}" }
+          }
+        },
+        {
+          "name": "SendLoginOtpEmail",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.email.EmailService/SendLoginOtpEmail", "host": ["{{gateway}}"], "path": ["travelohi.email.EmailService", "SendLoginOtpEmail"] },
+            "body": { "mode": "raw", "raw": "{\n  \"to_email\": \"demo@example.com\",\n  \"first_name\": \"Demo\",\n  \"otp_code\": \"123456\",\n  \"expires_at\": 0\n}" }
+          }
+        },
+        {
+          "name": "SendAccountActivatedEmail",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.email.EmailService/SendAccountActivatedEmail", "host": ["{{gateway}}"], "path": ["travelohi.email.EmailService", "SendAccountActivatedEmail"] },
+            "body": { "mode": "raw", "raw": "{\n  \"to_email\": \"demo@example.com\",\n  \"first_name\": \"Demo\"\n}" }
+          }
+        },
+        {
+          "name": "SendNewsletter (direct)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{gateway}}/travelohi.email.EmailService/SendNewsletter", "host": ["{{gateway}}"], "path": ["travelohi.email.EmailService", "SendNewsletter"] },
+            "body": { "mode": "raw", "raw": "{\n  \"to_email\": \"demo@example.com\",\n  \"subject\": \"Summer deals\",\n  \"body_html\": \"<h1>Hello traveler!</h1><p>Latest deals…</p>\"\n}" }
+          }
+        }
+      ]
+    }
+  ]
+}

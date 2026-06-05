@@ -1,7 +1,12 @@
+// GameSocket — native WebSocket client for the game-service WS endpoint.
+// See docs/websocket-migration.md for the wire protocol.
+
 import { session } from "../api/client";
 
 const WS_URL = (import.meta as { env?: { VITE_GAME_WS_URL?: string } }).env?.VITE_GAME_WS_URL ?? "ws://localhost:9109";
 
+// Action-state names mirror the arena FSM (services/game/internal/arena/engine.go).
+// The renderer picks an animation from this string.
 export type ActionState =
   | "idle"
   | "walking"
@@ -74,21 +79,26 @@ export class GameSocket {
           case "error":      this.handlers.onError?.(frame); break;
         }
       } catch {
-
+        // ignore malformed
       }
     };
 
     ws.onerror = () => {
-
+      // surface via onclose
     };
 
     ws.onclose = () => {
       this.ws = null;
       this.handlers.onClose?.();
-      
+      // Game sockets are single-match: no auto-reconnect (would resurrect a
+      // dead match). The page reloads to start a new one.
     };
   }
 
+  /**
+   * Send a per-tick input. Throttle in the caller — typical pattern: send on
+   * key state change. `attackKind` is only meaningful when `attack` is true.
+   */
   sendInput(moveX: number, moveY: number, attack: boolean, attackKind?: AttackKind) {
     this.send({
       kind: "input",

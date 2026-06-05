@@ -70,6 +70,7 @@
     },
     "/travelohi.wallet.WalletService/GetBalance": {
       "post": {
+        "summary": "Read",
         "operationId": "WalletService_GetBalance",
         "responses": {
           "200": {
@@ -122,6 +123,7 @@
     },
     "/travelohi.wallet.WalletService/GrantInitialBalance": {
       "post": {
+        "summary": "Lifecycle",
         "operationId": "WalletService_GrantInitialBalance",
         "responses": {
           "200": {
@@ -174,6 +176,7 @@
     },
     "/travelohi.wallet.WalletService/RedeemCoupon": {
       "post": {
+        "summary": "Mutations",
         "operationId": "WalletService_RedeemCoupon",
         "responses": {
           "200": {
@@ -210,13 +213,16 @@
           "type": "string"
         },
         "currency": {
-          "type": "string"
+          "type": "string",
+          "title": "\"USD\""
         },
         "amount": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "sum(credits) - sum(debits)"
         }
-      }
+      },
+      "description": "Balance amounts are integer minor units (cents) for the active currency."
     },
     "walletCreditRequest": {
       "type": "object",
@@ -265,7 +271,8 @@
           "type": "string"
         },
         "idempotencyKey": {
-          "type": "string"
+          "type": "string",
+          "title": "required for safe retries"
         },
         "reason": {
           "type": "string"
@@ -276,7 +283,8 @@
       "type": "object",
       "properties": {
         "userId": {
-          "type": "string"
+          "type": "string",
+          "title": "ignored when called via AuthInterceptor"
         }
       }
     },
@@ -284,7 +292,8 @@
       "type": "object",
       "properties": {
         "userId": {
-          "type": "string"
+          "type": "string",
+          "title": "ignored when called via AuthInterceptor"
         },
         "page": {
           "type": "integer",
@@ -300,11 +309,13 @@
       "type": "object",
       "properties": {
         "userId": {
-          "type": "string"
+          "type": "string",
+          "title": "server-to-server: trusts the caller"
         },
         "amount": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units; 0 means use server default"
         },
         "currency": {
           "type": "string"
@@ -325,7 +336,8 @@
         },
         "amount": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "positive value in minor units"
         },
         "currency": {
           "type": "string"
@@ -334,7 +346,8 @@
           "$ref": "#/definitions/walletLedgerRef"
         },
         "refId": {
-          "type": "string"
+          "type": "string",
+          "title": "e.g. order_id, coupon_code, match_id"
         },
         "idempotencyKey": {
           "type": "string"
@@ -344,7 +357,8 @@
         },
         "createdAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds"
         }
       }
     },

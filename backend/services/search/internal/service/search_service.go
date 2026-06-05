@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/travelohi/backend/services/search/internal/cache"
-	"github.com/travelohi/backend/services/search/internal/domain"
-	flightpb "github.com/travelohi/backend/services/search/internal/pb/flight"
-	hotelpb "github.com/travelohi/backend/services/search/internal/pb/hotel"
-	"github.com/travelohi/backend/services/search/internal/repository"
+	"github.com/travelohi/services/search/internal/cache"
+	"github.com/travelohi/services/search/internal/domain"
+	flightpb "github.com/travelohi/services/search/internal/pb/flight"
+	hotelpb "github.com/travelohi/services/search/internal/pb/hotel"
+	"github.com/travelohi/services/search/internal/repository"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -45,7 +45,7 @@ type SearchResult struct {
 }
 
 type SearchService interface {
-	Search(ctx context.Context, input SearchInput) (*SearchResult, error)
+	Search(ctx context.Context, in SearchInput) (*SearchResult, error)
 	RecordSearch(ctx context.Context, userID, query string, kind SearchKind) error
 	Popular(ctx context.Context, limit int) ([]repository.PopularTerm, error)
 	UserHistory(ctx context.Context, userID string, limit int) ([]domain.SearchEvent, error)
@@ -59,7 +59,7 @@ type searchService struct {
 	logger    *slog.Logger
 }
 
-type Dependencies struct {
+type Deps struct {
 	Repo      repository.SearchRepository
 	Cache     *cache.Cache
 	FlightCli flightpb.FlightServiceClient
@@ -67,19 +67,22 @@ type Dependencies struct {
 	Logger    *slog.Logger
 }
 
-func NewSearchService(deps Dependencies) SearchService {
+func NewSearchService(d Deps) SearchService {
 	return &searchService{
-		repo: deps.Repo, cache: deps.Cache,
-		flightCli: deps.FlightCli, hotelCli: deps.HotelCli,
-		logger: deps.Logger,
+		repo: d.Repo, cache: d.Cache,
+		flightCli: d.FlightCli, hotelCli: d.HotelCli,
+		logger: d.Logger,
 	}
 }
 
-func (service *searchService) Search(ctx context.Context, input SearchInput) (*SearchResult, error) {
-	if input.PageSize <= 0 {
-		input.PageSize = 5
+// Search fans out to flight + hotel in parallel via errgroup. Either catalog
+// being slow or unreachable degrades that half only; the other half still
+// returns. Anonymous calls are fine; we never need userID here.
+func (s *searchService) Search(ctx context.Context, in SearchInput) (*SearchResult, error) {
+	if in.PageSize <= 0 {
+		in.PageSize = 5
 	}
-	q := strings.TrimSpace(input.Query)
+	q := strings.TrimSpace(in.Query)
 	if q == "" {
 		return &SearchResult{}, nil
 	}
@@ -87,14 +90,17 @@ func (service *searchService) Search(ctx context.Context, input SearchInput) (*S
 	out := &SearchResult{}
 	g, gctx := errgroup.WithContext(ctx)
 
-	wantFlights := input.Kind == KindAll || input.Kind == KindFlight || input.Kind == ""
-	wantHotels := input.Kind == KindAll || input.Kind == KindHotel || input.Kind == ""
+	wantFlights := in.Kind == KindAll || in.Kind == KindFlight || in.Kind == ""
+	wantHotels := in.Kind == KindAll || in.Kind == KindHotel || in.Kind == ""
 
-	if wantFlights && service.flightCli != nil {
+	if wantFlights && s.flightCli != nil {
 		g.Go(func() error {
-			origin, err := service.flightCli.Search(gctx, &flightpb.SearchRequest{
+			// Free-text matches against airport IATA code; we try origin first
+			// and fall back to destination so a single-leg query "DPS" still
+			// surfaces both "from Bali" and "to Bali" flights.
+			origin, err := s.flightCli.Search(gctx, &flightpb.SearchRequest{
 				OriginCode: strings.ToUpper(q),
-				PageSize:   int32(input.PageSize),
+				PageSize:   int32(in.PageSize),
 				Sort:       flightpb.FlightSort_PRICE_ASC,
 			})
 			if err == nil && origin.GetTotal() > 0 {
@@ -102,13 +108,13 @@ func (service *searchService) Search(ctx context.Context, input SearchInput) (*S
 				out.FlightTotal = int(origin.GetTotal())
 				return nil
 			}
-			dest, err := service.flightCli.Search(gctx, &flightpb.SearchRequest{
+			dest, err := s.flightCli.Search(gctx, &flightpb.SearchRequest{
 				DestinationCode: strings.ToUpper(q),
-				PageSize:        int32(input.PageSize),
+				PageSize:        int32(in.PageSize),
 				Sort:            flightpb.FlightSort_PRICE_ASC,
 			})
 			if err != nil {
-				service.logger.Warn("flight search fan-out failed", "err", err)
+				s.logger.Warn("flight search fan-out failed", "err", err)
 				return nil
 			}
 			out.Flights = dest.GetFlights()
@@ -117,15 +123,15 @@ func (service *searchService) Search(ctx context.Context, input SearchInput) (*S
 		})
 	}
 
-	if wantHotels && service.hotelCli != nil {
+	if wantHotels && s.hotelCli != nil {
 		g.Go(func() error {
-			res, err := service.hotelCli.Search(gctx, &hotelpb.SearchRequest{
+			res, err := s.hotelCli.Search(gctx, &hotelpb.SearchRequest{
 				City:     q,
-				PageSize: int32(input.PageSize),
+				PageSize: int32(in.PageSize),
 				Sort:     hotelpb.HotelSort_RATING_DESC,
 			})
 			if err != nil {
-				service.logger.Warn("hotel search fan-out failed", "err", err)
+				s.logger.Warn("hotel search fan-out failed", "err", err)
 				return nil
 			}
 			out.Hotels = res.GetHotels()
@@ -140,7 +146,9 @@ func (service *searchService) Search(ctx context.Context, input SearchInput) (*S
 	return out, nil
 }
 
-func (service *searchService) RecordSearch(ctx context.Context, userID, query string, kind SearchKind) error {
+// RecordSearch is fire-and-forget — callers spawn a goroutine; we still propagate
+// the user_id (empty when anonymous) so per-user history works.
+func (s *searchService) RecordSearch(ctx context.Context, userID, query string, kind SearchKind) error {
 	q := strings.TrimSpace(query)
 	if q == "" {
 		return nil
@@ -148,37 +156,37 @@ func (service *searchService) RecordSearch(ctx context.Context, userID, query st
 	if kind == "" {
 		kind = KindAll
 	}
-	return service.repo.Insert(ctx, &domain.SearchEvent{
+	return s.repo.Insert(ctx, &domain.SearchEvent{
 		UserID: userID,
 		Query:  q,
 		Kind:   string(kind),
 	})
 }
 
-func (service *searchService) Popular(ctx context.Context, limit int) ([]repository.PopularTerm, error) {
+func (s *searchService) Popular(ctx context.Context, limit int) ([]repository.PopularTerm, error) {
 	if limit <= 0 {
 		limit = 5
 	}
 	key := popularCacheKey + strconv.Itoa(limit)
-	if raw, ok, _ := service.cache.Get(key); ok {
+	if raw, ok, _ := s.cache.Get(key); ok {
 		var out []repository.PopularTerm
 		if err := json.Unmarshal(raw, &out); err == nil {
 			return out, nil
 		}
 	}
-	out, err := service.repo.Popular(ctx, limit)
+	out, err := s.repo.Popular(ctx, limit)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if raw, err := json.Marshal(out); err == nil {
-		_ = service.cache.Set(key, raw, popularTTL)
+		_ = s.cache.Set(key, raw, popularTTL)
 	}
 	return out, nil
 }
 
-func (service *searchService) UserHistory(ctx context.Context, userID string, limit int) ([]domain.SearchEvent, error) {
+func (s *searchService) UserHistory(ctx context.Context, userID string, limit int) ([]domain.SearchEvent, error) {
 	if userID == "" {
 		return nil, status.Error(codes.Unauthenticated, "user_id required")
 	}
-	return service.repo.UserHistory(ctx, userID, limit)
+	return s.repo.UserHistory(ctx, userID, limit)
 }

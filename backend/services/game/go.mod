@@ -1,4 +1,4 @@
-module github.com/travelohi/backend/services/game
+module github.com/travelohi/services/game
 
 go 1.22
 

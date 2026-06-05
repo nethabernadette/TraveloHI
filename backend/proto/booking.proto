@@ -1,25 +1,29 @@
 syntax = "proto3";
 
 package travelohi.booking;
-option go_package = "github.com/travelohi/backend/proto/booking";
+option go_package = "github.com/travelohi/proto/booking";
 
 import "common.proto";
 
 service BookingService {
   rpc Ping(travelohi.common.Empty) returns (PingResponse);
 
+  // Cart
   rpc AddToCart(AddToCartRequest) returns (Cart);
   rpc GetCart(travelohi.common.Empty) returns (Cart);
   rpc UpdateCartItem(UpdateCartItemRequest) returns (Cart);
   rpc RemoveCartItem(RemoveCartItemRequest) returns (Cart);
 
+  // Promos
   rpc ListPromoCodes(travelohi.common.Empty) returns (ListPromoCodesResponse);
-  rpc CreatePromoCode(CreatePromoCodeRequest) returns (PromoCode);
-  rpc UpdatePromoCode(UpdatePromoCodeRequest) returns (PromoCode);
-  rpc ApplyPromo(ApplyPromoRequest) returns (Cart);
+  rpc CreatePromoCode(CreatePromoCodeRequest) returns (PromoCode);     // admin-only via admin-service
+  rpc UpdatePromoCode(UpdatePromoCodeRequest) returns (PromoCode);     // admin-only via admin-service
+  rpc ApplyPromo(ApplyPromoRequest) returns (Cart);                    // attaches a promo to the active cart
 
+  // Checkout
   rpc Checkout(CheckoutRequest) returns (Order);
 
+  // History / tickets
   rpc GetOrders(GetOrdersRequest) returns (OrdersPage);
   rpc GetOrder(GetOrderRequest) returns (Order);
 }
@@ -46,16 +50,22 @@ enum OrderStatus {
   CANCELLED = 4;
 }
 
+// A cart item snapshots the catalog price + quantity at the moment of add.
+// Checkout re-validates that the item is still purchasable (flight in future,
+// hotel rooms available) before debiting the wallet.
 message CartItem {
-  string   id = 1;
+  string   id = 1;             // cart_item.id (uuid)
   ItemKind kind = 2;
-  string   ref_id = 3;
-  string   display_name = 4;
+  string   ref_id = 3;         // flight_id / room_type_id
+  string   display_name = 4;   // "GA-101 CGK→DPS" / "Senopati Suites – Deluxe Queen"
   int32    quantity = 5;
-  int64    unit_price = 6;
+  int64    unit_price = 6;     // minor units
   string   currency = 7;
-  int64    expires_at = 8;
+  int64    expires_at = 8;     // for FLIGHT_ITEM: flight.departure_at — used to mark cart "expired"
   int64    added_at = 9;
+  // HOTEL_ITEM only — the stay dates chosen at add-to-cart time. Empty
+  // strings for flight items. Server-stored as PG date columns; round-
+  // tripped as ISO YYYY-MM-DD strings on the wire.
   string   check_in_date  = 10;
   string   check_out_date = 11;
 }
@@ -64,46 +74,56 @@ message Cart {
   string user_id = 1;
   repeated CartItem items = 2;
   string promo_code = 3;
-  int64  discount = 4;
-  int64  subtotal = 5;
-  int64  total = 6;
+  int64  discount = 4;          // minor units
+  int64  subtotal = 5;          // sum(unit_price * quantity)
+  int64  total = 6;             // subtotal - discount
   string currency = 7;
-  bool   has_expired_items = 8;
+  bool   has_expired_items = 8; // true when any item.expires_at < now
 }
 
 message AddToCartRequest {
   ItemKind kind = 1;
   string   ref_id = 2;
   int32    quantity = 3;
+  // For FLIGHT_ITEM only — optional. When set, booking-service resolves the
+  // seat via flight-service, refuses if it's already taken, folds the seat
+  // addon price into unit_price, and suffixes the seat label onto
+  // display_name (e.g. " · 12A"). Empty = no specific seat reserved.
   string   seat_id = 4;
+  // For FLIGHT_ITEM only — optional. When set, booking-service resolves the
+  // luggage option, folds its price into unit_price, and suffixes the label
+  // onto display_name (e.g. " · 20kg"). Empty = cabin-only.
   string   luggage_addon_id = 5;
+  // For HOTEL_ITEM only — the stay window. ISO YYYY-MM-DD strings. When
+  // both are set, the service computes nights and folds them into
+  // unit_price = room.base_price × nights. Validation: check_out must be
+  // strictly after check_in. Empty = single-night fallback.
   string   check_in_date  = 6;
   string   check_out_date = 7;
 }
 
 message UpdateCartItemRequest {
   string item_id = 1;
-  int32  quantity = 2;
+  int32  quantity = 2;          // 0 means remove
+  // HOTEL_ITEM date editing (optional). When both are non-empty, the
+  // service recomputes unit_price from the room rate × nights and
+  // overwrites the row's date columns. Empty = leave dates as-is.
   string check_in_date  = 3;
   string check_out_date = 4;
 }
 
-message RemoveCartItemRequest { 
-    string item_id = 1; 
-}
+message RemoveCartItemRequest { string item_id = 1; }
 
 message PromoCode {
   string code = 1;
-  int64  discount_amount = 2;
+  int64  discount_amount = 2;   // flat discount in minor units
   string currency = 3;
-  int64  expires_at = 4;
+  int64  expires_at = 4;        // unix seconds; 0 = never
   int32  max_redemptions = 5;
   int32  redeemed_count = 6;
 }
 
-message ListPromoCodesResponse { 
-    repeated PromoCode codes = 1; 
-}
+message ListPromoCodesResponse { repeated PromoCode codes = 1; }
 
 message CreatePromoCodeRequest {
   string code = 1;
@@ -114,19 +134,20 @@ message CreatePromoCodeRequest {
 }
 
 message UpdatePromoCodeRequest {
-  string code = 1;
+  string code = 1;             // key — must already exist
   int64  discount_amount = 2;
   int64  expires_at = 3;
   int32  max_redemptions = 4;
 }
 
-message ApplyPromoRequest { 
-    string code = 1; 
-}
+message ApplyPromoRequest { string code = 1; }
 
 message CheckoutRequest {
   PaymentMethod payment_method = 1;
-  string idempotency_key = 2;
+  string idempotency_key = 2;     // forwarded to wallet on WALLET
+  // Required when payment_method=CARD — the user-service payment-method id
+  // the user picked in the cart UI. The server rejects CARD checkouts
+  // without one (defense-in-depth on top of the frontend gate).
   string payment_method_id = 3;
 }
 
@@ -151,16 +172,15 @@ message Order {
   string      currency = 9;
   int64       created_at = 10;
   repeated OrderItem items = 11;
+  // Latest reservation moment across items (flight departure / hotel
+  // check-out), unix seconds. Lets My Tickets (ongoing) vs History (expired)
+  // partition by date instead of a static status — no expiry cron needed.
+  // 0 when unknown (treated as ongoing).
+  int64       reservation_date = 12;
 }
 
-message GetOrdersRequest { 
-    int32 page = 1; 
-    int32 page_size = 2; 
-}
-
-message GetOrderRequest { 
-    string id = 1; 
-}
+message GetOrdersRequest { int32 page = 1; int32 page_size = 2; }
+message GetOrderRequest  { string id = 1; }
 
 message OrdersPage {
   repeated Order orders = 1;

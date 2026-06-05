@@ -10,12 +10,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/travelohi/backend/services/game/internal/arena"
-	"github.com/travelohi/backend/services/game/internal/domain"
-	authpb "github.com/travelohi/backend/services/game/internal/pb/auth"
-	pb "github.com/travelohi/backend/services/game/internal/pb/game"
-	walletpb "github.com/travelohi/backend/services/game/internal/pb/wallet"
-	"github.com/travelohi/backend/services/game/internal/repository"
+	"github.com/travelohi/services/game/internal/arena"
+	"github.com/travelohi/services/game/internal/domain"
+	authpb "github.com/travelohi/services/game/internal/pb/auth"
+	pb "github.com/travelohi/services/game/internal/pb/game"
+	walletpb "github.com/travelohi/services/game/internal/pb/wallet"
+	"github.com/travelohi/services/game/internal/repository"
 	"google.golang.org/grpc/metadata"
 )
 

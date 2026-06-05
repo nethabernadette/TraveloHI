@@ -7,7 +7,7 @@
 package booking
 
 import (
-	common "github.com/travelohi/backend/services/admin/internal/pb/common"
+	common "github.com/travelohi/services/admin/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -219,19 +219,25 @@ func (x *PingResponse) GetMessage() string {
 	return ""
 }
 
+// A cart item snapshots the catalog price + quantity at the moment of add.
+// Checkout re-validates that the item is still purchasable (flight in future,
+// hotel rooms available) before debiting the wallet.
 type CartItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind          ItemKind               `protobuf:"varint,2,opt,name=kind,proto3,enum=travelohi.booking.ItemKind" json:"kind,omitempty"`
-	RefId         string                 `protobuf:"bytes,3,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"`
-	DisplayName   string                 `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	Quantity      int32                  `protobuf:"varint,5,opt,name=quantity,proto3" json:"quantity,omitempty"`
-	UnitPrice     int64                  `protobuf:"varint,6,opt,name=unit_price,json=unitPrice,proto3" json:"unit_price,omitempty"`
-	Currency      string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
-	ExpiresAt     int64                  `protobuf:"varint,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	AddedAt       int64                  `protobuf:"varint,9,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
-	CheckInDate   string                 `protobuf:"bytes,10,opt,name=check_in_date,json=checkInDate,proto3" json:"check_in_date,omitempty"`
-	CheckOutDate  string                 `protobuf:"bytes,11,opt,name=check_out_date,json=checkOutDate,proto3" json:"check_out_date,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // cart_item.id (uuid)
+	Kind        ItemKind               `protobuf:"varint,2,opt,name=kind,proto3,enum=travelohi.booking.ItemKind" json:"kind,omitempty"`
+	RefId       string                 `protobuf:"bytes,3,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"`                   // flight_id / room_type_id
+	DisplayName string                 `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"` // "GA-101 CGK→DPS" / "Senopati Suites – Deluxe Queen"
+	Quantity    int32                  `protobuf:"varint,5,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	UnitPrice   int64                  `protobuf:"varint,6,opt,name=unit_price,json=unitPrice,proto3" json:"unit_price,omitempty"` // minor units
+	Currency    string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
+	ExpiresAt   int64                  `protobuf:"varint,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // for FLIGHT_ITEM: flight.departure_at — used to mark cart "expired"
+	AddedAt     int64                  `protobuf:"varint,9,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
+	// HOTEL_ITEM only — the stay dates chosen at add-to-cart time. Empty
+	// strings for flight items. Server-stored as PG date columns; round-
+	// tripped as ISO YYYY-MM-DD strings on the wire.
+	CheckInDate   string `protobuf:"bytes,10,opt,name=check_in_date,json=checkInDate,proto3" json:"check_in_date,omitempty"`
+	CheckOutDate  string `protobuf:"bytes,11,opt,name=check_out_date,json=checkOutDate,proto3" json:"check_out_date,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -348,11 +354,11 @@ type Cart struct {
 	UserId          string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Items           []*CartItem            `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
 	PromoCode       string                 `protobuf:"bytes,3,opt,name=promo_code,json=promoCode,proto3" json:"promo_code,omitempty"`
-	Discount        int64                  `protobuf:"varint,4,opt,name=discount,proto3" json:"discount,omitempty"`
-	Subtotal        int64                  `protobuf:"varint,5,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
-	Total           int64                  `protobuf:"varint,6,opt,name=total,proto3" json:"total,omitempty"`
+	Discount        int64                  `protobuf:"varint,4,opt,name=discount,proto3" json:"discount,omitempty"` // minor units
+	Subtotal        int64                  `protobuf:"varint,5,opt,name=subtotal,proto3" json:"subtotal,omitempty"` // sum(unit_price * quantity)
+	Total           int64                  `protobuf:"varint,6,opt,name=total,proto3" json:"total,omitempty"`       // subtotal - discount
 	Currency        string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
-	HasExpiredItems bool                   `protobuf:"varint,8,opt,name=has_expired_items,json=hasExpiredItems,proto3" json:"has_expired_items,omitempty"`
+	HasExpiredItems bool                   `protobuf:"varint,8,opt,name=has_expired_items,json=hasExpiredItems,proto3" json:"has_expired_items,omitempty"` // true when any item.expires_at < now
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -444,16 +450,27 @@ func (x *Cart) GetHasExpiredItems() bool {
 }
 
 type AddToCartRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Kind           ItemKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=travelohi.booking.ItemKind" json:"kind,omitempty"`
-	RefId          string                 `protobuf:"bytes,2,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"`
-	Quantity       int32                  `protobuf:"varint,3,opt,name=quantity,proto3" json:"quantity,omitempty"`
-	SeatId         string                 `protobuf:"bytes,4,opt,name=seat_id,json=seatId,proto3" json:"seat_id,omitempty"`
-	LuggageAddonId string                 `protobuf:"bytes,5,opt,name=luggage_addon_id,json=luggageAddonId,proto3" json:"luggage_addon_id,omitempty"`
-	CheckInDate    string                 `protobuf:"bytes,6,opt,name=check_in_date,json=checkInDate,proto3" json:"check_in_date,omitempty"`
-	CheckOutDate   string                 `protobuf:"bytes,7,opt,name=check_out_date,json=checkOutDate,proto3" json:"check_out_date,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Kind     ItemKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=travelohi.booking.ItemKind" json:"kind,omitempty"`
+	RefId    string                 `protobuf:"bytes,2,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"`
+	Quantity int32                  `protobuf:"varint,3,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	// For FLIGHT_ITEM only — optional. When set, booking-service resolves the
+	// seat via flight-service, refuses if it's already taken, folds the seat
+	// addon price into unit_price, and suffixes the seat label onto
+	// display_name (e.g. " · 12A"). Empty = no specific seat reserved.
+	SeatId string `protobuf:"bytes,4,opt,name=seat_id,json=seatId,proto3" json:"seat_id,omitempty"`
+	// For FLIGHT_ITEM only — optional. When set, booking-service resolves the
+	// luggage option, folds its price into unit_price, and suffixes the label
+	// onto display_name (e.g. " · 20kg"). Empty = cabin-only.
+	LuggageAddonId string `protobuf:"bytes,5,opt,name=luggage_addon_id,json=luggageAddonId,proto3" json:"luggage_addon_id,omitempty"`
+	// For HOTEL_ITEM only — the stay window. ISO YYYY-MM-DD strings. When
+	// both are set, the service computes nights and folds them into
+	// unit_price = room.base_price × nights. Validation: check_out must be
+	// strictly after check_in. Empty = single-night fallback.
+	CheckInDate   string `protobuf:"bytes,6,opt,name=check_in_date,json=checkInDate,proto3" json:"check_in_date,omitempty"`
+	CheckOutDate  string `protobuf:"bytes,7,opt,name=check_out_date,json=checkOutDate,proto3" json:"check_out_date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AddToCartRequest) Reset() {
@@ -536,11 +553,14 @@ func (x *AddToCartRequest) GetCheckOutDate() string {
 }
 
 type UpdateCartItemRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ItemId        string                 `protobuf:"bytes,1,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
-	Quantity      int32                  `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
-	CheckInDate   string                 `protobuf:"bytes,3,opt,name=check_in_date,json=checkInDate,proto3" json:"check_in_date,omitempty"`
-	CheckOutDate  string                 `protobuf:"bytes,4,opt,name=check_out_date,json=checkOutDate,proto3" json:"check_out_date,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ItemId   string                 `protobuf:"bytes,1,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	Quantity int32                  `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"` // 0 means remove
+	// HOTEL_ITEM date editing (optional). When both are non-empty, the
+	// service recomputes unit_price from the room rate × nights and
+	// overwrites the row's date columns. Empty = leave dates as-is.
+	CheckInDate   string `protobuf:"bytes,3,opt,name=check_in_date,json=checkInDate,proto3" json:"check_in_date,omitempty"`
+	CheckOutDate  string `protobuf:"bytes,4,opt,name=check_out_date,json=checkOutDate,proto3" json:"check_out_date,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -650,9 +670,9 @@ func (x *RemoveCartItemRequest) GetItemId() string {
 type PromoCode struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Code           string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
-	DiscountAmount int64                  `protobuf:"varint,2,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`
+	DiscountAmount int64                  `protobuf:"varint,2,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"` // flat discount in minor units
 	Currency       string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
-	ExpiresAt      int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpiresAt      int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // unix seconds; 0 = never
 	MaxRedemptions int32                  `protobuf:"varint,5,opt,name=max_redemptions,json=maxRedemptions,proto3" json:"max_redemptions,omitempty"`
 	RedeemedCount  int32                  `protobuf:"varint,6,opt,name=redeemed_count,json=redeemedCount,proto3" json:"redeemed_count,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -853,7 +873,7 @@ func (x *CreatePromoCodeRequest) GetMaxRedemptions() int32 {
 
 type UpdatePromoCodeRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	Code           string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Code           string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"` // key — must already exist
 	DiscountAmount int64                  `protobuf:"varint,2,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`
 	ExpiresAt      int64                  `protobuf:"varint,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	MaxRedemptions int32                  `protobuf:"varint,4,opt,name=max_redemptions,json=maxRedemptions,proto3" json:"max_redemptions,omitempty"`
@@ -964,10 +984,13 @@ func (x *ApplyPromoRequest) GetCode() string {
 }
 
 type CheckoutRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	PaymentMethod   PaymentMethod          `protobuf:"varint,1,opt,name=payment_method,json=paymentMethod,proto3,enum=travelohi.booking.PaymentMethod" json:"payment_method,omitempty"`
-	IdempotencyKey  string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	PaymentMethodId string                 `protobuf:"bytes,3,opt,name=payment_method_id,json=paymentMethodId,proto3" json:"payment_method_id,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	PaymentMethod  PaymentMethod          `protobuf:"varint,1,opt,name=payment_method,json=paymentMethod,proto3,enum=travelohi.booking.PaymentMethod" json:"payment_method,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"` // forwarded to wallet on WALLET
+	// Required when payment_method=CARD — the user-service payment-method id
+	// the user picked in the cart UI. The server rejects CARD checkouts
+	// without one (defense-in-depth on top of the frontend gate).
+	PaymentMethodId string `protobuf:"bytes,3,opt,name=payment_method_id,json=paymentMethodId,proto3" json:"payment_method_id,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1120,8 +1143,13 @@ type Order struct {
 	Currency      string                 `protobuf:"bytes,9,opt,name=currency,proto3" json:"currency,omitempty"`
 	CreatedAt     int64                  `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	Items         []*OrderItem           `protobuf:"bytes,11,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Latest reservation moment across items (flight departure / hotel
+	// check-out), unix seconds. Lets My Tickets (ongoing) vs History (expired)
+	// partition by date instead of a static status — no expiry cron needed.
+	// 0 when unknown (treated as ongoing).
+	ReservationDate int64 `protobuf:"varint,12,opt,name=reservation_date,json=reservationDate,proto3" json:"reservation_date,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Order) Reset() {
@@ -1229,6 +1257,13 @@ func (x *Order) GetItems() []*OrderItem {
 		return x.Items
 	}
 	return nil
+}
+
+func (x *Order) GetReservationDate() int64 {
+	if x != nil {
+		return x.ReservationDate
+	}
+	return 0
 }
 
 type GetOrdersRequest struct {
@@ -1478,7 +1513,7 @@ const file_booking_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12\x1a\n" +
 	"\bquantity\x18\x05 \x01(\x05R\bquantity\x12\x1d\n" +
 	"\n" +
-	"unit_price\x18\x06 \x01(\x03R\tunitPrice\"\x8d\x03\n" +
+	"unit_price\x18\x06 \x01(\x03R\tunitPrice\"\xb8\x03\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x126\n" +
@@ -1493,7 +1528,8 @@ const file_booking_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\n" +
 	" \x01(\x03R\tcreatedAt\x122\n" +
-	"\x05items\x18\v \x03(\v2\x1c.travelohi.booking.OrderItemR\x05items\"C\n" +
+	"\x05items\x18\v \x03(\v2\x1c.travelohi.booking.OrderItemR\x05items\x12)\n" +
+	"\x10reservation_date\x18\f \x01(\x03R\x0freservationDate\"C\n" +
 	"\x10GetOrdersRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"!\n" +
@@ -1534,7 +1570,7 @@ const file_booking_proto_rawDesc = "" +
 	"ApplyPromo\x12$.travelohi.booking.ApplyPromoRequest\x1a\x17.travelohi.booking.Cart\x12H\n" +
 	"\bCheckout\x12\".travelohi.booking.CheckoutRequest\x1a\x18.travelohi.booking.Order\x12O\n" +
 	"\tGetOrders\x12#.travelohi.booking.GetOrdersRequest\x1a\x1d.travelohi.booking.OrdersPage\x12H\n" +
-	"\bGetOrder\x12\".travelohi.booking.GetOrderRequest\x1a\x18.travelohi.booking.OrderB,Z*github.com/travelohi/backend/proto/bookingb\x06proto3"
+	"\bGetOrder\x12\".travelohi.booking.GetOrderRequest\x1a\x18.travelohi.booking.OrderB$Z\"github.com/travelohi/proto/bookingb\x06proto3"
 
 var (
 	file_booking_proto_rawDescOnce sync.Once

@@ -14,14 +14,12 @@ func Logging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 		start := time.Now()
 		resp, err := handler(ctx, req)
 		code := status.Code(err)
-		logger.Info(
-			"grpc request",
+		logger.Info("grpc request",
 			"method", info.FullMethod,
 			"duration_ms", time.Since(start).Milliseconds(),
 			"code", code.String(),
 			"err", errString(err),
 		)
-
 		return resp, err
 	}
 }

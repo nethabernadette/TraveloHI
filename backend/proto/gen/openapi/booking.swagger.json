@@ -18,6 +18,7 @@
   "paths": {
     "/travelohi.booking.BookingService/AddToCart": {
       "post": {
+        "summary": "Cart",
         "operationId": "BookingService_AddToCart",
         "responses": {
           "200": {
@@ -44,6 +45,7 @@
     },
     "/travelohi.booking.BookingService/ApplyPromo": {
       "post": {
+        "summary": "attaches a promo to the active cart",
         "operationId": "BookingService_ApplyPromo",
         "responses": {
           "200": {
@@ -70,6 +72,7 @@
     },
     "/travelohi.booking.BookingService/Checkout": {
       "post": {
+        "summary": "Checkout",
         "operationId": "BookingService_Checkout",
         "responses": {
           "200": {
@@ -96,6 +99,7 @@
     },
     "/travelohi.booking.BookingService/CreatePromoCode": {
       "post": {
+        "summary": "admin-only via admin-service",
         "operationId": "BookingService_CreatePromoCode",
         "responses": {
           "200": {
@@ -174,6 +178,7 @@
     },
     "/travelohi.booking.BookingService/GetOrders": {
       "post": {
+        "summary": "History / tickets",
         "operationId": "BookingService_GetOrders",
         "responses": {
           "200": {
@@ -200,6 +205,7 @@
     },
     "/travelohi.booking.BookingService/ListPromoCodes": {
       "post": {
+        "summary": "Promos",
         "operationId": "BookingService_ListPromoCodes",
         "responses": {
           "200": {
@@ -304,6 +310,7 @@
     },
     "/travelohi.booking.BookingService/UpdatePromoCode": {
       "post": {
+        "summary": "admin-only via admin-service",
         "operationId": "BookingService_UpdatePromoCode",
         "responses": {
           "200": {
@@ -344,13 +351,16 @@
           "format": "int32"
         },
         "seatId": {
-          "type": "string"
+          "type": "string",
+          "description": "For FLIGHT_ITEM only — optional. When set, booking-service resolves the\nseat via flight-service, refuses if it's already taken, folds the seat\naddon price into unit_price, and suffixes the seat label onto\ndisplay_name (e.g. \" · 12A\"). Empty = no specific seat reserved."
         },
         "luggageAddonId": {
-          "type": "string"
+          "type": "string",
+          "description": "For FLIGHT_ITEM only — optional. When set, booking-service resolves the\nluggage option, folds its price into unit_price, and suffixes the label\nonto display_name (e.g. \" · 20kg\"). Empty = cabin-only."
         },
         "checkInDate": {
-          "type": "string"
+          "type": "string",
+          "description": "For HOTEL_ITEM only — the stay window. ISO YYYY-MM-DD strings. When\nboth are set, the service computes nights and folds them into\nunit_price = room.base_price × nights. Validation: check_out must be\nstrictly after check_in. Empty = single-night fallback."
         },
         "checkOutDate": {
           "type": "string"
@@ -383,21 +393,25 @@
         },
         "discount": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units"
         },
         "subtotal": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "sum(unit_price * quantity)"
         },
         "total": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "subtotal - discount"
         },
         "currency": {
           "type": "string"
         },
         "hasExpiredItems": {
-          "type": "boolean"
+          "type": "boolean",
+          "title": "true when any item.expires_at \u003c now"
         }
       }
     },
@@ -405,16 +419,19 @@
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "title": "cart_item.id (uuid)"
         },
         "kind": {
           "$ref": "#/definitions/bookingItemKind"
         },
         "refId": {
-          "type": "string"
+          "type": "string",
+          "title": "flight_id / room_type_id"
         },
         "displayName": {
-          "type": "string"
+          "type": "string",
+          "title": "\"GA-101 CGK→DPS\" / \"Senopati Suites – Deluxe Queen\""
         },
         "quantity": {
           "type": "integer",
@@ -422,26 +439,30 @@
         },
         "unitPrice": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "minor units"
         },
         "currency": {
           "type": "string"
         },
         "expiresAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "for FLIGHT_ITEM: flight.departure_at — used to mark cart \"expired\""
         },
         "addedAt": {
           "type": "string",
           "format": "int64"
         },
         "checkInDate": {
-          "type": "string"
+          "type": "string",
+          "description": "HOTEL_ITEM only — the stay dates chosen at add-to-cart time. Empty\nstrings for flight items. Server-stored as PG date columns; round-\ntripped as ISO YYYY-MM-DD strings on the wire."
         },
         "checkOutDate": {
           "type": "string"
         }
-      }
+      },
+      "description": "A cart item snapshots the catalog price + quantity at the moment of add.\nCheckout re-validates that the item is still purchasable (flight in future,\nhotel rooms available) before debiting the wallet."
     },
     "bookingCheckoutRequest": {
       "type": "object",
@@ -450,10 +471,12 @@
           "$ref": "#/definitions/bookingPaymentMethod"
         },
         "idempotencyKey": {
-          "type": "string"
+          "type": "string",
+          "title": "forwarded to wallet on WALLET"
         },
         "paymentMethodId": {
-          "type": "string"
+          "type": "string",
+          "description": "Required when payment_method=CARD — the user-service payment-method id\nthe user picked in the cart UI. The server rejects CARD checkouts\nwithout one (defense-in-depth on top of the frontend gate)."
         }
       }
     },
@@ -565,6 +588,11 @@
             "type": "object",
             "$ref": "#/definitions/bookingOrderItem"
           }
+        },
+        "reservationDate": {
+          "type": "string",
+          "format": "int64",
+          "description": "Latest reservation moment across items (flight departure / hotel\ncheck-out), unix seconds. Lets My Tickets (ongoing) vs History (expired)\npartition by date instead of a static status — no expiry cron needed.\n0 when unknown (treated as ongoing)."
         }
       }
     },
@@ -653,14 +681,16 @@
         },
         "discountAmount": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "flat discount in minor units"
         },
         "currency": {
           "type": "string"
         },
         "expiresAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds; 0 = never"
         },
         "maxRedemptions": {
           "type": "integer",
@@ -688,10 +718,12 @@
         },
         "quantity": {
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "title": "0 means remove"
         },
         "checkInDate": {
-          "type": "string"
+          "type": "string",
+          "description": "HOTEL_ITEM date editing (optional). When both are non-empty, the\nservice recomputes unit_price from the room rate × nights and\noverwrites the row's date columns. Empty = leave dates as-is."
         },
         "checkOutDate": {
           "type": "string"
@@ -702,7 +734,8 @@
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "title": "key — must already exist"
         },
         "discountAmount": {
           "type": "string",

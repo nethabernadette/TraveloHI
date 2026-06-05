@@ -7,7 +7,7 @@
 package search
 
 import (
-	common "github.com/travelohi/backend/services/search/internal/pb/common"
+	common "github.com/travelohi/services/search/internal/pb/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -22,6 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// SearchKind tells the federator which catalogs to query. ALL fans out to both.
 type SearchKind int32
 
 const (
@@ -125,7 +126,7 @@ type FlightHit struct {
 	FlightNumber    string                 `protobuf:"bytes,3,opt,name=flight_number,json=flightNumber,proto3" json:"flight_number,omitempty"`
 	OriginCode      string                 `protobuf:"bytes,4,opt,name=origin_code,json=originCode,proto3" json:"origin_code,omitempty"`
 	DestinationCode string                 `protobuf:"bytes,5,opt,name=destination_code,json=destinationCode,proto3" json:"destination_code,omitempty"`
-	DepartureAt     int64                  `protobuf:"varint,6,opt,name=departure_at,json=departureAt,proto3" json:"departure_at,omitempty"`
+	DepartureAt     int64                  `protobuf:"varint,6,opt,name=departure_at,json=departureAt,proto3" json:"departure_at,omitempty"` // unix seconds
 	BasePrice       int64                  `protobuf:"varint,7,opt,name=base_price,json=basePrice,proto3" json:"base_price,omitempty"`
 	Currency        string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
 	TransitCount    int32                  `protobuf:"varint,9,opt,name=transit_count,json=transitCount,proto3" json:"transit_count,omitempty"`
@@ -320,9 +321,9 @@ func (x *HotelHit) GetCurrency() string {
 
 type SearchRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"` // free-text — currently matched against city/code
 	Kind          SearchKind             `protobuf:"varint,2,opt,name=kind,proto3,enum=travelohi.search.SearchKind" json:"kind,omitempty"`
-	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"` // per-catalog cap (default 5)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -855,7 +856,7 @@ const file_search_proto_rawDesc = "" +
 	"\x06Search\x12\x1f.travelohi.search.SearchRequest\x1a .travelohi.search.SearchResponse\x12N\n" +
 	"\fRecordSearch\x12%.travelohi.search.RecordSearchRequest\x1a\x17.travelohi.common.Empty\x12l\n" +
 	"\x12GetPopularSearches\x12+.travelohi.search.GetPopularSearchesRequest\x1a).travelohi.search.PopularSearchesResponse\x12`\n" +
-	"\x0eGetUserHistory\x12'.travelohi.search.GetUserHistoryRequest\x1a%.travelohi.search.UserHistoryResponseB+Z)github.com/travelohi/backend/proto/searchb\x06proto3"
+	"\x0eGetUserHistory\x12'.travelohi.search.GetUserHistoryRequest\x1a%.travelohi.search.UserHistoryResponseB#Z!github.com/travelohi/proto/searchb\x06proto3"
 
 var (
 	file_search_proto_rawDescOnce sync.Once

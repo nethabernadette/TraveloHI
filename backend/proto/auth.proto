@@ -1,42 +1,44 @@
 syntax = "proto3";
 
 package travelohi.auth;
-option go_package = "github.com/travelohi/backend/proto/auth";
+option go_package = "github.com/travelohi/proto/auth";
 
 import "common.proto";
 
 service AuthService {
-    //Tes
-    rpc Ping(travelohi.common.Empty) returns (PingResponse);
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
 
-    //Basic Authentication
-    rpc Register(RegisterRequest) returns (RegisterResponse);
-    rpc Login(LoginRequest) returns (LoginResponse);
-    rpc Logout(travelohi.common.Empty) returns (travelohi.common.Empty);
-    rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
-    rpc RefreshToken(RefreshTokenRequest) returns (LoginResponse);
+  // Core flow
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc Logout(travelohi.common.Empty) returns (travelohi.common.Empty);
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (LoginResponse);
 
-    //Buat OTP
-    rpc RequestOTP(RequestOTPRequest) returns (RequestOTPResponse);
-    rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
-    rpc LoginWithOTP(LoginWithOTPRequest) returns (LoginResponse);
+  // OTP (used for activation + password reset + passwordless login)
+  rpc RequestOTP(RequestOTPRequest) returns (RequestOTPResponse);
+  rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
+  // Passwordless login. Caller must first hit RequestOTP with
+  // purpose=OTP_PURPOSE_LOGIN and read the 6-digit code from email, then
+  // submit it here to receive a normal access+refresh token pair.
+  rpc LoginWithOTP(LoginWithOTPRequest) returns (LoginResponse);
 
-    //Buat Security Question
-    rpc ListSecurityQuestions(travelohi.common.Empty) returns (ListSecurityQuestionsResponse);
-    rpc LookupSecurityQuestion(LookupSecurityQuestionRequest) returns (LookupSecurityQuestionResponse);
+  // Security questions (registration UI + password reset)
+  rpc ListSecurityQuestions(travelohi.common.Empty) returns (ListSecurityQuestionsResponse);
+  rpc LookupSecurityQuestion(LookupSecurityQuestionRequest) returns (LookupSecurityQuestionResponse);
 
-    //Buat Reset Password
-    rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+  // Password reset (requires verified OTP + correct security answer)
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
 
-    //Admin Only
-    rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
-    rpc BanUser(BanUserRequest) returns (travelohi.common.Empty);
-    rpc UnbanUser(UnbanUserRequest) returns (travelohi.common.Empty);
-    rpc SetRole(SetRoleRequest) returns (travelohi.common.Empty);
+  // ----- Admin-only (caller must present a JWT with role == "admin") -----
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc BanUser(BanUserRequest) returns (travelohi.common.Empty);
+  rpc UnbanUser(UnbanUserRequest) returns (travelohi.common.Empty);
+  rpc SetRole(SetRoleRequest) returns (travelohi.common.Empty);
 }
 
 message PingResponse {
-    string message = 1;
+  string message = 1;
 }
 
 message RegisterRequest {
@@ -44,13 +46,13 @@ message RegisterRequest {
   string password = 2;
   string first_name = 3;
   string last_name = 4;
-  string dob = 5;
-  string gender = 6;
-  bool   subscribe_newsletter = 7;
+  string dob = 5;             // YYYY-MM-DD
+  string gender = 6;          // "male" | "female"
+  bool subscribe_newsletter = 7;
   int32  security_question_id = 8;
   string security_question_answer = 9;
-  string recaptcha_token = 10;
-  string avatar_data_url = 11;
+  string recaptcha_token = 10;   // optional in MVP
+  string avatar_data_url = 11;   // optional inline avatar uploaded at registration
 }
 
 message RegisterResponse {
@@ -61,7 +63,7 @@ message RegisterResponse {
 message LoginRequest {
   string email = 1;
   string password = 2;
-  string recaptcha_token = 3;
+  string recaptcha_token = 3;    // optional in MVP
 }
 
 message LoginResponse {
@@ -69,8 +71,8 @@ message LoginResponse {
   string refresh_token = 2;
   string user_id = 3;
   string role = 4;
-  int64  expires_at = 5;
-  int64  refresh_expires_at = 6;
+  int64  expires_at = 5;         // unix seconds (access token)
+  int64  refresh_expires_at = 6; // unix seconds (refresh token)
 }
 
 message ValidateTokenRequest {
@@ -82,18 +84,22 @@ message ValidateTokenResponse {
   string user_id = 2;
   string role = 3;
   string jti = 4;
-  string reason = 5;
+  string reason = 5;             // when invalid
 }
 
 message RefreshTokenRequest {
   string refresh_token = 1;
 }
 
-// All about OTP
+// ---- OTP ----
+
 enum OTPPurpose {
   OTP_PURPOSE_UNSPECIFIED = 0;
   OTP_PURPOSE_PASSWORD_RESET = 1;
   OTP_PURPOSE_ACTIVATION = 2;
+  // OTP_PURPOSE_LOGIN — single-use code issued for passwordless login.
+  // RequestOTP with this purpose mails a 6-digit code; LoginWithOTP
+  // verifies the code and issues a normal access+refresh token pair.
   OTP_PURPOSE_LOGIN = 3;
 }
 
@@ -104,7 +110,7 @@ message RequestOTPRequest {
 
 message RequestOTPResponse {
   bool sent = 1;
-  int64 expires_at = 2;
+  int64 expires_at = 2;          // unix seconds; clients may poll the email
 }
 
 message VerifyOTPRequest {
@@ -115,16 +121,17 @@ message VerifyOTPRequest {
 
 message VerifyOTPResponse {
   bool   verified = 1;
-  string reset_token = 2;
+  string reset_token = 2;        // short-lived token consumed by ResetPassword
 }
 
 message LoginWithOTPRequest {
   string email = 1;
-  string code = 2;
-  string recaptcha_token = 3;
+  string code = 2;               // 6-digit OTP from the login email
+  string recaptcha_token = 3;    // verified the same way as password Login
 }
 
-// All about Security Questions
+// ---- Security questions ----
+
 message SecurityQuestion {
   int32  id = 1;
   string text = 2;
@@ -144,11 +151,12 @@ message LookupSecurityQuestionResponse {
   string question_text = 3;
 }
 
-//All about Password Reset
+// ---- Password reset ----
+
 message ResetPasswordRequest {
   string email = 1;
-  string reset_token = 2;
-  string security_answer = 3;
+  string reset_token = 2;        // returned by VerifyOTP
+  string security_answer = 3;    // must match the stored bcrypt hash
   string new_password = 4;
 }
 
@@ -156,7 +164,8 @@ message ResetPasswordResponse {
   bool changed = 1;
 }
 
-//All about Admin
+// ---- Admin ----
+
 message AdminUserView {
   string user_id = 1;
   string email = 2;
@@ -178,16 +187,6 @@ message ListUsersResponse {
   int32 total = 4;
 }
 
-message BanUserRequest {
-    string user_id = 1;
-    string reason = 2;
-}
-
-message UnbanUserRequest {
-    string user_id = 1; 
-}
-
-message SetRoleRequest {
-    string user_id = 1;
-    string role = 2;
-}
+message BanUserRequest   { string user_id = 1; string reason = 2; }
+message UnbanUserRequest { string user_id = 1; }
+message SetRoleRequest   { string user_id = 1; string role = 2; }

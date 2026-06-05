@@ -8,19 +8,21 @@ import (
 	"strings"
 	"time"
 
-	"github.com/travelohi/backend/services/booking/internal/cache"
-	"github.com/travelohi/backend/services/booking/internal/domain"
-	emailpb "github.com/travelohi/backend/services/booking/internal/pb/email"
-	flightpb "github.com/travelohi/backend/services/booking/internal/pb/flight"
-	hotelpb "github.com/travelohi/backend/services/booking/internal/pb/hotel"
-	walletpb "github.com/travelohi/backend/services/booking/internal/pb/wallet"
-	"github.com/travelohi/backend/services/booking/internal/repository"
-
+	"github.com/travelohi/services/booking/internal/cache"
+	"github.com/travelohi/services/booking/internal/domain"
+	emailpb "github.com/travelohi/services/booking/internal/pb/email"
+	flightpb "github.com/travelohi/services/booking/internal/pb/flight"
+	hotelpb "github.com/travelohi/services/booking/internal/pb/hotel"
+	walletpb "github.com/travelohi/services/booking/internal/pb/wallet"
+	"github.com/travelohi/services/booking/internal/repository"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
+// forwardAuth copies the caller's "authorization" metadata onto the outgoing
+// context. Downstream services that require a JWT (e.g. wallet.Debit)
+// re-validate it against auth-service and agree with us on the user_id.
 func forwardAuth(ctx context.Context) context.Context {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
@@ -47,20 +49,33 @@ const (
 )
 
 type AddInput struct {
-	Kind     string
+	Kind     string // "FLIGHT" | "HOTEL"
 	RefID    string
 	Quantity int
+	// SeatID + LuggageAddonID are optional flight-only extras the caller has
+	// picked. The service resolves them against flight-service, refuses on a
+	// taken seat, folds their prices into UnitPrice, and suffixes the seat /
+	// luggage labels onto DisplayName so the cart row is self-describing
+	// without any per-item metadata table.
 	SeatID         string
 	LuggageAddonID string
+	// CheckInDate + CheckOutDate are hotel-only stay dates as ISO YYYY-MM-DD
+	// strings. When both are set, lookupCatalog computes nights and uses
+	// unit_price = room.base_price × nights. Validation: check_out strictly
+	// after check_in. Empty = the legacy single-night behavior.
 	CheckInDate  string
 	CheckOutDate string
 }
 
 type CheckoutInput struct {
 	UserID         string
-	UserEmail      string
-	PaymentMethod  string
+	UserEmail      string // for receipt
+	PaymentMethod  string // "WALLET" | "CARD"
 	IdempotencyKey string
+	// PaymentMethodID is the user-service payment_methods.id picked by the
+	// user on the cart. Required when PaymentMethod=="CARD" — the service
+	// rejects the request when missing as a server-side defense over the
+	// frontend gate. WALLET callers may leave it empty.
 	PaymentMethodID string
 }
 
@@ -74,6 +89,10 @@ type CartView struct {
 	HasExpiredItems bool
 }
 
+// UpdateInput represents an optional, additive patch to an existing cart
+// item. Empty / zero-valued fields mean "leave that field alone". Dates,
+// when both supplied, trigger a HOTEL price recompute against the live
+// room rate via lookupCatalog.
 type UpdateInput struct {
 	Quantity     int
 	CheckInDate  string
@@ -81,18 +100,22 @@ type UpdateInput struct {
 }
 
 type BookingService interface {
-	AddToCart(ctx context.Context, userID string, input AddInput) (*CartView, error)
+	AddToCart(ctx context.Context, userID string, in AddInput) (*CartView, error)
 	GetCart(ctx context.Context, userID string) (*CartView, error)
-	UpdateCartItem(ctx context.Context, userID, itemID string, input UpdateInput) (*CartView, error)
+	UpdateCartItem(ctx context.Context, userID, itemID string, in UpdateInput) (*CartView, error)
 	RemoveCartItem(ctx context.Context, userID, itemID string) (*CartView, error)
 	ApplyPromo(ctx context.Context, userID, code string) (*CartView, error)
 
 	ListPromoCodes(ctx context.Context) ([]domain.PromoCode, error)
-	CreatePromoCode(ctx context.Context, promo *domain.PromoCode) error
+	CreatePromoCode(ctx context.Context, p *domain.PromoCode) error
 	UpdatePromoCode(ctx context.Context, code string, discount int64, expiresAt *time.Time, maxRedemptions int) (*domain.PromoCode, error)
 
-	Checkout(ctx context.Context, input CheckoutInput) (*domain.Order, []domain.OrderItem, error)
+	Checkout(ctx context.Context, in CheckoutInput) (*domain.Order, []domain.OrderItem, error)
 	GetOrders(ctx context.Context, userID string, page, pageSize int) ([]domain.Order, int64, error)
+	// GetOrderItems batch-loads line items for the given order ids, grouped by
+	// order id. The order LIST uses it to attach each order's items (so the
+	// client can filter flights vs hotels) without an N+1 fetch.
+	GetOrderItems(ctx context.Context, orderIDs []string) (map[string][]domain.OrderItem, error)
 	GetOrder(ctx context.Context, userID, orderID string) (*domain.Order, []domain.OrderItem, error)
 }
 
@@ -109,7 +132,7 @@ type bookingService struct {
 	currency string
 }
 
-type Dependencies struct {
+type Deps struct {
 	Carts    repository.CartRepository
 	Promos   repository.PromoRepository
 	Orders   repository.OrderRepository
@@ -122,56 +145,64 @@ type Dependencies struct {
 	Currency string
 }
 
-func NewBookingService(deps Dependencies) BookingService {
-	if deps.Currency == "" {
-		deps.Currency = "USD"
+func NewBookingService(d Deps) BookingService {
+	if d.Currency == "" {
+		d.Currency = "USD"
 	}
 	return &bookingService{
-		carts: deps.Carts, promos: deps.Promos, orders: deps.Orders,
-		cache: deps.Cache, flight: deps.Flight, hotel: deps.Hotel,
-		wallet: deps.Wallet, email: deps.Email,
-		logger: deps.Logger, currency: deps.Currency,
+		carts: d.Carts, promos: d.Promos, orders: d.Orders,
+		cache: d.Cache, flight: d.Flight, hotel: d.Hotel,
+		wallet: d.Wallet, email: d.Email,
+		logger: d.Logger, currency: d.Currency,
 	}
 }
 
-func (service *bookingService) AddToCart(ctx context.Context, userID string, input AddInput) (*CartView, error) {
+// ---------------------------------------------------------------------------
+// Cart
+// ---------------------------------------------------------------------------
+
+func (s *bookingService) AddToCart(ctx context.Context, userID string, in AddInput) (*CartView, error) {
 	if userID == "" {
 		return nil, status.Error(codes.Unauthenticated, "missing user")
 	}
-	if input.Quantity <= 0 {
-		input.Quantity = 1
+	if in.Quantity <= 0 {
+		in.Quantity = 1
 	}
 
-	item, err := service.lookupCatalog(ctx, userID, input)
+	item, err := s.lookupCatalog(ctx, userID, in)
 	if err != nil {
 		return nil, err
 	}
 
-	if _, err := service.carts.Get(ctx, userID); errors.Is(err, repository.ErrNotFound) {
-		if err := service.carts.Upsert(ctx, &domain.Cart{UserID: userID, Currency: service.currency}); err != nil {
+	if _, err := s.carts.Get(ctx, userID); errors.Is(err, repository.ErrNotFound) {
+		if err := s.carts.Upsert(ctx, &domain.Cart{UserID: userID, Currency: s.currency}); err != nil {
 			return nil, status.Error(codes.Internal, err.Error())
 		}
 	} else if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 
-	if err := service.carts.AddItem(ctx, item); err != nil {
+	if err := s.carts.AddItem(ctx, item); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	service.invalidateCart(userID)
-	return service.cartView(ctx, userID)
+	s.invalidateCart(userID)
+	return s.cartView(ctx, userID)
 }
 
-func (service *bookingService) GetCart(ctx context.Context, userID string) (*CartView, error) {
-	return service.cartView(ctx, userID)
+func (s *bookingService) GetCart(ctx context.Context, userID string) (*CartView, error) {
+	return s.cartView(ctx, userID)
 }
 
-func (service *bookingService) UpdateCartItem(ctx context.Context, userID, itemID string, input UpdateInput) (*CartView, error) {
-	if input.Quantity > 0 || (input.Quantity == 0 && input.CheckInDate == "" && input.CheckOutDate == "") {
+// UpdateCartItem applies an additive patch: quantity (when > 0) and / or a
+// new hotel stay window. Hotel-date edits trigger a re-lookup of the live
+// room rate so unit_price stays correct, then persist the new dates + price
+// in one transaction.
+func (s *bookingService) UpdateCartItem(ctx context.Context, userID, itemID string, in UpdateInput) (*CartView, error) {
+	if in.Quantity > 0 || (in.Quantity == 0 && in.CheckInDate == "" && in.CheckOutDate == "") {
 		// Legacy quantity path. Quantity == 0 in the old proto means "remove";
 		// preserve that semantic. When neither dates nor a quantity are
 		// supplied this still touches the row so cache eviction fires.
-		if err := service.carts.UpdateItemQuantity(ctx, userID, itemID, input.Quantity); err != nil {
+		if err := s.carts.UpdateItemQuantity(ctx, userID, itemID, in.Quantity); err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
 				return nil, status.Error(codes.NotFound, "cart item not found")
 			}
@@ -179,8 +210,11 @@ func (service *bookingService) UpdateCartItem(ctx context.Context, userID, itemI
 		}
 	}
 
-	if input.CheckInDate != "" && input.CheckOutDate != "" {
-		item, err := service.carts.GetItem(ctx, userID, itemID)
+	// Hotel-date edit. Both dates required together; one alone is ambiguous.
+	if in.CheckInDate != "" && in.CheckOutDate != "" {
+		// Look up the existing row to recover Kind + RefID (room_type ref).
+		// Only HOTEL items support dates; FLIGHT items get InvalidArgument.
+		item, err := s.carts.GetItem(ctx, userID, itemID)
 		if err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
 				return nil, status.Error(codes.NotFound, "cart item not found")
@@ -190,17 +224,20 @@ func (service *bookingService) UpdateCartItem(ctx context.Context, userID, itemI
 		if item.Kind != "HOTEL" {
 			return nil, status.Error(codes.InvalidArgument, "date edits only apply to hotel items")
 		}
-		repriced, err := service.lookupCatalog(ctx, userID, AddInput{
+		// Reuse lookupCatalog to get the recomputed label + unit_price +
+		// parsed-and-validated date pointers. Identical pricing rules as
+		// AddToCart, single source of truth.
+		repriced, err := s.lookupCatalog(ctx, userID, AddInput{
 			Kind:         "HOTEL",
 			RefID:        item.RefID,
 			Quantity:     item.Quantity,
-			CheckInDate:  input.CheckInDate,
-			CheckOutDate: input.CheckOutDate,
+			CheckInDate:  in.CheckInDate,
+			CheckOutDate: in.CheckOutDate,
 		})
 		if err != nil {
 			return nil, err
 		}
-		if err := service.carts.UpdateHotelDates(ctx, userID, itemID, repriced.CheckInDate, repriced.CheckOutDate, repriced.UnitPrice, repriced.DisplayName); err != nil {
+		if err := s.carts.UpdateHotelDates(ctx, userID, itemID, repriced.CheckInDate, repriced.CheckOutDate, repriced.UnitPrice, repriced.DisplayName); err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
 				return nil, status.Error(codes.NotFound, "cart item not found")
 			}
@@ -208,64 +245,69 @@ func (service *bookingService) UpdateCartItem(ctx context.Context, userID, itemI
 		}
 	}
 
-	service.invalidateCart(userID)
-	return service.cartView(ctx, userID)
+	s.invalidateCart(userID)
+	return s.cartView(ctx, userID)
 }
 
-func (service *bookingService) RemoveCartItem(ctx context.Context, userID, itemID string) (*CartView, error) {
-	if err := service.carts.DeleteItem(ctx, userID, itemID); err != nil {
+func (s *bookingService) RemoveCartItem(ctx context.Context, userID, itemID string) (*CartView, error) {
+	if err := s.carts.DeleteItem(ctx, userID, itemID); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "cart item not found")
 		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	service.invalidateCart(userID)
-	return service.cartView(ctx, userID)
+	s.invalidateCart(userID)
+	return s.cartView(ctx, userID)
 }
 
-func (service *bookingService) ApplyPromo(ctx context.Context, userID, code string) (*CartView, error) {
+func (s *bookingService) ApplyPromo(ctx context.Context, userID, code string) (*CartView, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if code == "" {
-		_ = service.carts.ClearPromo(ctx, userID)
-		service.invalidateCart(userID)
-		return service.cartView(ctx, userID)
+		// Empty code clears the promo without erroring.
+		_ = s.carts.ClearPromo(ctx, userID)
+		s.invalidateCart(userID)
+		return s.cartView(ctx, userID)
 	}
-	promo, err := service.promos.Get(ctx, code)
+	p, err := s.promos.Get(ctx, code)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, ErrPromoInvalid.Error())
 		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	if promo.ExpiresAt != nil && promo.ExpiresAt.Before(time.Now().UTC()) {
+	if p.ExpiresAt != nil && p.ExpiresAt.Before(time.Now().UTC()) {
 		return nil, status.Error(codes.FailedPrecondition, ErrPromoInvalid.Error())
 	}
-	if promo.RedeemedCount >= promo.MaxRedemptions {
+	if p.RedeemedCount >= p.MaxRedemptions {
 		return nil, status.Error(codes.FailedPrecondition, ErrPromoInvalid.Error())
 	}
-	if err := service.carts.Upsert(ctx, &domain.Cart{UserID: userID, PromoCode: code, Currency: service.currency}); err != nil {
+	if err := s.carts.Upsert(ctx, &domain.Cart{UserID: userID, PromoCode: code, Currency: s.currency}); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	service.invalidateCart(userID)
-	return service.cartView(ctx, userID)
+	s.invalidateCart(userID)
+	return s.cartView(ctx, userID)
 }
 
-func (service *bookingService) ListPromoCodes(ctx context.Context) ([]domain.PromoCode, error) {
-	return service.promos.List(ctx)
+// ---------------------------------------------------------------------------
+// Promos (admin-managed)
+// ---------------------------------------------------------------------------
+
+func (s *bookingService) ListPromoCodes(ctx context.Context) ([]domain.PromoCode, error) {
+	return s.promos.List(ctx)
 }
 
-func (service *bookingService) CreatePromoCode(ctx context.Context, promo *domain.PromoCode) error {
-	promo.Code = strings.ToUpper(strings.TrimSpace(promo.Code))
-	if promo.Code == "" || promo.DiscountAmount <= 0 {
+func (s *bookingService) CreatePromoCode(ctx context.Context, p *domain.PromoCode) error {
+	p.Code = strings.ToUpper(strings.TrimSpace(p.Code))
+	if p.Code == "" || p.DiscountAmount <= 0 {
 		return status.Error(codes.InvalidArgument, "code and discount_amount required")
 	}
-	if promo.MaxRedemptions <= 0 {
-		promo.MaxRedemptions = 1
+	if p.MaxRedemptions <= 0 {
+		p.MaxRedemptions = 1
 	}
-	if promo.Currency == "" {
-		promo.Currency = service.currency
+	if p.Currency == "" {
+		p.Currency = s.currency
 	}
-	if err := service.promos.Insert(ctx, promo); err != nil {
+	if err := s.promos.Insert(ctx, p); err != nil {
 		if errors.Is(err, repository.ErrDuplicate) {
 			return status.Error(codes.AlreadyExists, "promo code exists")
 		}
@@ -274,12 +316,14 @@ func (service *bookingService) CreatePromoCode(ctx context.Context, promo *domai
 	return nil
 }
 
-func (service *bookingService) UpdatePromoCode(ctx context.Context, code string, discount int64, expiresAt *time.Time, maxRedemptions int) (*domain.PromoCode, error) {
+// UpdatePromoCode loads the existing row, overlays the changed fields, and
+// writes back. discount=0 or max_redemptions=0 means "leave unchanged".
+func (s *bookingService) UpdatePromoCode(ctx context.Context, code string, discount int64, expiresAt *time.Time, maxRedemptions int) (*domain.PromoCode, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if code == "" {
 		return nil, status.Error(codes.InvalidArgument, "code required")
 	}
-	promo, err := service.promos.Get(ctx, code)
+	p, err := s.promos.Get(ctx, code)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Error(codes.NotFound, "promo not found")
@@ -287,30 +331,37 @@ func (service *bookingService) UpdatePromoCode(ctx context.Context, code string,
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	if discount > 0 {
-		promo.DiscountAmount = discount
+		p.DiscountAmount = discount
 	}
 	if maxRedemptions > 0 {
-		promo.MaxRedemptions = maxRedemptions
+		p.MaxRedemptions = maxRedemptions
 	}
-	promo.ExpiresAt = expiresAt
-	if err := service.promos.Update(ctx, promo); err != nil {
+	p.ExpiresAt = expiresAt
+	if err := s.promos.Update(ctx, p); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	return promo, nil
+	return p, nil
 }
 
-func (service *bookingService) Checkout(ctx context.Context, input CheckoutInput) (*domain.Order, []domain.OrderItem, error) {
-	if input.UserID == "" {
+// ---------------------------------------------------------------------------
+// Checkout (the cross-service ceremony)
+// ---------------------------------------------------------------------------
+
+func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order, []domain.OrderItem, error) {
+	if in.UserID == "" {
 		return nil, nil, status.Error(codes.Unauthenticated, "missing user")
 	}
-	if input.PaymentMethod == "" {
+	if in.PaymentMethod == "" {
 		return nil, nil, status.Error(codes.InvalidArgument, ErrPaymentRequired.Error())
 	}
-	if input.PaymentMethod == "CARD" && input.PaymentMethodID == "" {
+	// Defense-in-depth: a CARD checkout without a registered card id is
+	// rejected here too, not just in the cart UI. Wallet payment doesn't
+	// need an id because the wallet is uniquely identified by user_id.
+	if in.PaymentMethod == "CARD" && in.PaymentMethodID == "" {
 		return nil, nil, status.Error(codes.FailedPrecondition, "credit card payment requires a registered card")
 	}
 
-	cart, err := service.cartView(ctx, input.UserID)
+	cart, err := s.cartView(ctx, in.UserID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -321,18 +372,31 @@ func (service *bookingService) Checkout(ctx context.Context, input CheckoutInput
 		return nil, nil, status.Error(codes.FailedPrecondition, ErrCartExpired.Error())
 	}
 
+	// Build order + items snapshot from cart contents.
 	order := &domain.Order{
-		UserID:        input.UserID,
+		UserID:        in.UserID,
 		Status:        "PENDING",
-		PaymentMethod: input.PaymentMethod,
+		PaymentMethod: in.PaymentMethod,
 		PromoCode:     "",
 		Discount:      cart.Discount,
 		Subtotal:      cart.Subtotal,
 		Total:         cart.Total,
-		Currency:      service.currency,
+		Currency:      s.currency,
 	}
 	if cart.Promo != nil {
 		order.PromoCode = cart.Promo.Code
+	}
+	// Capture the latest reservation moment across items: hotel check-out (the
+	// stay's end) or flight departure (ExpiresAt). This becomes the order's
+	// reservation_date — the moment it ages out of "ongoing" into "expired".
+	var reservation *time.Time
+	consider := func(t *time.Time) {
+		if t == nil {
+			return
+		}
+		if reservation == nil || t.After(*reservation) {
+			reservation = t
+		}
 	}
 	items := make([]domain.OrderItem, len(cart.Items))
 	for i, ci := range cart.Items {
@@ -340,14 +404,21 @@ func (service *bookingService) Checkout(ctx context.Context, input CheckoutInput
 			Kind: ci.Kind, RefID: ci.RefID, DisplayName: ci.DisplayName,
 			Quantity: ci.Quantity, UnitPrice: ci.UnitPrice,
 		}
+		if ci.Kind == "HOTEL" && ci.CheckOutDate != nil {
+			consider(ci.CheckOutDate)
+		} else {
+			consider(ci.ExpiresAt) // flight departure (or generic expiry)
+		}
 	}
-	if err := service.orders.CreateWithItems(ctx, order, items); err != nil {
+	order.ReservationDate = reservation
+	if err := s.orders.CreateWithItems(ctx, order, items); err != nil {
 		return nil, nil, status.Error(codes.Internal, err.Error())
 	}
 
+	// 1) Redeem promo (atomic — fails if already used by this user).
 	if order.PromoCode != "" {
-		if _, err := service.promos.RedeemAtomically(ctx, order.PromoCode, input.UserID, order.ID); err != nil {
-			_ = service.orders.SetStatus(ctx, order.ID, "CANCELLED")
+		if _, err := s.promos.RedeemAtomically(ctx, order.PromoCode, in.UserID, order.ID); err != nil {
+			_ = s.orders.SetStatus(ctx, order.ID, "CANCELLED")
 			switch {
 			case errors.Is(err, repository.ErrDuplicate):
 				return nil, nil, status.Error(codes.AlreadyExists, ErrPromoUsed.Error())
@@ -359,18 +430,20 @@ func (service *bookingService) Checkout(ctx context.Context, input CheckoutInput
 		}
 	}
 
-	switch input.PaymentMethod {
+	// 2) Charge. For WALLET we hit wallet-service.Debit with the caller-provided
+	//    idempotency key; CARD is a mock — we accept anything and move on.
+	switch in.PaymentMethod {
 	case "WALLET":
-		if service.wallet == nil {
-			_ = service.orders.SetStatus(ctx, order.ID, "CANCELLED")
+		if s.wallet == nil {
+			_ = s.orders.SetStatus(ctx, order.ID, "CANCELLED")
 			return nil, nil, status.Error(codes.Unavailable, "wallet-service unreachable")
 		}
-		idem := input.IdempotencyKey
+		idem := in.IdempotencyKey
 		if idem == "" {
 			idem = "checkout:" + order.ID
 		}
-		if _, err := service.wallet.Debit(forwardAuth(ctx), &walletpb.DebitRequest{
-			UserId:         input.UserID,
+		if _, err := s.wallet.Debit(forwardAuth(ctx), &walletpb.DebitRequest{
+			UserId:         in.UserID,
 			Amount:         order.Total,
 			Currency:       order.Currency,
 			RefType:        walletpb.LedgerRef_BOOKING,
@@ -378,80 +451,97 @@ func (service *bookingService) Checkout(ctx context.Context, input CheckoutInput
 			IdempotencyKey: idem,
 			Reason:         fmt.Sprintf("Booking %s", order.ID[:8]),
 		}); err != nil {
-			_ = service.orders.SetStatus(ctx, order.ID, "CANCELLED")
+			_ = s.orders.SetStatus(ctx, order.ID, "CANCELLED")
 			return nil, nil, fmt.Errorf("wallet debit: %w", err)
 		}
 	case "CARD":
+		// mock — production would call a PSP here using the stored token.
 	default:
-		_ = service.orders.SetStatus(ctx, order.ID, "CANCELLED")
+		_ = s.orders.SetStatus(ctx, order.ID, "CANCELLED")
 		return nil, nil, status.Error(codes.InvalidArgument, "unsupported payment method")
 	}
 
-	if err := service.orders.SetStatus(ctx, order.ID, "CONFIRMED"); err != nil {
-		service.logger.Warn("set order status failed", "order_id", order.ID, "err", err)
+	// 3) Commit + housekeeping.
+	if err := s.orders.SetStatus(ctx, order.ID, "CONFIRMED"); err != nil {
+		s.logger.Warn("set order status failed", "order_id", order.ID, "err", err)
 	}
 	order.Status = "CONFIRMED"
-	if err := service.carts.ClearItems(ctx, input.UserID); err != nil {
-		service.logger.Warn("clear cart failed", "err", err)
+	if err := s.carts.ClearItems(ctx, in.UserID); err != nil {
+		s.logger.Warn("clear cart failed", "err", err)
 	}
-	if err := service.carts.ClearPromo(ctx, input.UserID); err != nil {
-		service.logger.Warn("clear promo failed", "err", err)
+	if err := s.carts.ClearPromo(ctx, in.UserID); err != nil {
+		s.logger.Warn("clear promo failed", "err", err)
 	}
-	service.invalidateCart(input.UserID)
+	s.invalidateCart(in.UserID)
 
-	if service.email != nil && input.UserEmail != "" {
-		if _, err := service.email.SendPaymentReceipt(ctx, &emailpb.SendPaymentReceiptRequest{
-			ToEmail:       input.UserEmail,
+	// 4) Best-effort receipt email.
+	if s.email != nil && in.UserEmail != "" {
+		if _, err := s.email.SendPaymentReceipt(ctx, &emailpb.SendPaymentReceiptRequest{
+			ToEmail:       in.UserEmail,
 			FirstName:     "",
 			OrderId:       order.ID,
 			TotalAmount:   fmt.Sprintf("%.2f", float64(order.Total)/100.0),
 			Currency:      order.Currency,
-			PaymentMethod: input.PaymentMethod,
+			PaymentMethod: in.PaymentMethod,
 		}); err != nil {
-			service.logger.Warn("email receipt failed", "order_id", order.ID, "err", err)
+			s.logger.Warn("email receipt failed", "order_id", order.ID, "err", err)
 		}
 	}
 
 	return order, items, nil
 }
 
-func (service *bookingService) GetOrders(ctx context.Context, userID string, page, pageSize int) ([]domain.Order, int64, error) {
-	return service.orders.List(ctx, userID, page, pageSize)
+func (s *bookingService) GetOrders(ctx context.Context, userID string, page, pageSize int) ([]domain.Order, int64, error) {
+	return s.orders.List(ctx, userID, page, pageSize)
 }
 
-func (service *bookingService) GetOrder(ctx context.Context, userID, orderID string) (*domain.Order, []domain.OrderItem, error) {
-	order, items, err := service.orders.Get(ctx, userID, orderID)
+func (s *bookingService) GetOrderItems(ctx context.Context, orderIDs []string) (map[string][]domain.OrderItem, error) {
+	return s.orders.ItemsForOrders(ctx, orderIDs)
+}
+
+func (s *bookingService) GetOrder(ctx context.Context, userID, orderID string) (*domain.Order, []domain.OrderItem, error) {
+	o, items, err := s.orders.Get(ctx, userID, orderID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, nil, status.Error(codes.NotFound, "order not found")
 		}
 		return nil, nil, status.Error(codes.Internal, err.Error())
 	}
-	return order, items, nil
+	return o, items, nil
 }
 
-func (service *bookingService) lookupCatalog(ctx context.Context, userID string, input AddInput) (*domain.CartItem, error) {
-	switch input.Kind {
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+// lookupCatalog asks flight-service / hotel-service for the live price + label
+// so cart items are pre-validated and self-describing.
+func (s *bookingService) lookupCatalog(ctx context.Context, userID string, in AddInput) (*domain.CartItem, error) {
+	switch in.Kind {
 	case "FLIGHT":
-		if service.flight == nil {
+		if s.flight == nil {
 			return nil, status.Error(codes.Unavailable, "flight-service unreachable")
 		}
-		flight, err := service.flight.GetFlight(ctx, &flightpb.GetFlightRequest{Id: input.RefID})
+		f, err := s.flight.GetFlight(ctx, &flightpb.GetFlightRequest{Id: in.RefID})
 		if err != nil {
 			return nil, fmt.Errorf("flight lookup: %w", err)
 		}
-		exp := time.Unix(flight.GetDepartureAt(), 0).UTC()
-		unit := flight.GetBasePrice()
-		label := fmt.Sprintf("%s %s · %s → %s", flight.GetAirline().GetCode(), flight.GetFlightNumber(), flight.GetOrigin().GetCode(), flight.GetDestination().GetCode())
+		exp := time.Unix(f.GetDepartureAt(), 0).UTC()
+		unit := f.GetBasePrice()
+		label := fmt.Sprintf("%s %s · %s → %s", f.GetAirline().GetCode(), f.GetFlightNumber(), f.GetOrigin().GetCode(), f.GetDestination().GetCode())
 
-		if input.SeatID != "" {
-			sm, smErr := service.flight.GetSeatMap(ctx, &flightpb.GetSeatMapRequest{FlightId: flight.GetId()})
+		// Optional seat resolution. We fetch the seat map once and find the
+		// requested seat. Refusing here (rather than relying on the FE-only
+		// "disabled" attribute) means a forged AddToCart can't bypass the
+		// "booked seats can't be selected" rule.
+		if in.SeatID != "" {
+			sm, smErr := s.flight.GetSeatMap(ctx, &flightpb.GetSeatMapRequest{FlightId: f.GetId()})
 			if smErr != nil {
 				return nil, fmt.Errorf("seat-map lookup: %w", smErr)
 			}
 			var picked *flightpb.Seat
 			for _, st := range sm.GetSeats() {
-				if st.GetId() == input.SeatID {
+				if st.GetId() == in.SeatID {
 					picked = st
 					break
 				}
@@ -466,15 +556,16 @@ func (service *bookingService) lookupCatalog(ctx context.Context, userID string,
 			label = fmt.Sprintf("%s · %d%s (%s)", label, picked.GetRow(), picked.GetCol(), picked.GetClass())
 		}
 
-		if input.LuggageAddonID != "" {
-			lo, loErr := service.flight.GetLuggageOptions(ctx, &flightpb.GetLuggageOptionsRequest{FlightId: flight.GetId()})
+		// Optional luggage add-on resolution. Same defense-in-depth pattern.
+		if in.LuggageAddonID != "" {
+			lo, loErr := s.flight.GetLuggageOptions(ctx, &flightpb.GetLuggageOptionsRequest{FlightId: f.GetId()})
 			if loErr != nil {
 				return nil, fmt.Errorf("luggage lookup: %w", loErr)
 			}
 			var lop *flightpb.LuggageOption
-			for _, opt := range lo.GetOptions() {
-				if opt.GetId() == input.LuggageAddonID {
-					lop = opt
+			for _, o := range lo.GetOptions() {
+				if o.GetId() == in.LuggageAddonID {
+					lop = o
 					break
 				}
 			}
@@ -488,26 +579,29 @@ func (service *bookingService) lookupCatalog(ctx context.Context, userID string,
 		return &domain.CartItem{
 			UserID:      userID,
 			Kind:        "FLIGHT",
-			RefID:       flight.GetId(),
+			RefID:       f.GetId(),
 			DisplayName: label,
-			Quantity:    input.Quantity,
+			Quantity:    in.Quantity,
 			UnitPrice:   unit,
-			Currency:    flight.GetCurrency(),
+			Currency:    f.GetCurrency(),
 			ExpiresAt:   &exp,
 		}, nil
 	case "HOTEL":
-		if service.hotel == nil {
+		if s.hotel == nil {
 			return nil, status.Error(codes.Unavailable, "hotel-service unreachable")
 		}
-		hotelID, roomID, ok := strings.Cut(input.RefID, ":")
+		// in.RefID is room_type_id; we resolve it via GetRooms on its parent hotel.
+		// But we don't know the hotel id upfront — so accept the convention
+		// "<hotel_id>:<room_type_id>" for HOTEL items.
+		hotelID, roomID, ok := strings.Cut(in.RefID, ":")
 		if !ok {
 			return nil, status.Errorf(codes.InvalidArgument, "hotel ref_id must be \"<hotel_id>:<room_type_id>\"")
 		}
-		rooms, err := service.hotel.GetRooms(ctx, &hotelpb.GetRoomsRequest{HotelId: hotelID})
+		rooms, err := s.hotel.GetRooms(ctx, &hotelpb.GetRoomsRequest{HotelId: hotelID})
 		if err != nil {
 			return nil, fmt.Errorf("hotel lookup: %w", err)
 		}
-		hotel, err := service.hotel.GetHotel(ctx, &hotelpb.GetHotelRequest{Id: hotelID})
+		hotel, err := s.hotel.GetHotel(ctx, &hotelpb.GetHotelRequest{Id: hotelID})
 		if err != nil {
 			return nil, fmt.Errorf("hotel lookup: %w", err)
 		}
@@ -521,14 +615,18 @@ func (service *bookingService) lookupCatalog(ctx context.Context, userID string,
 		if match == nil {
 			return nil, status.Error(codes.NotFound, "room type not found")
 		}
+		// Stay-window handling. When both dates are supplied we compute
+		// nights and use unit_price = room.base_price × nights so the cart
+		// row carries the true stay cost; refresh-safe because the dates
+		// are persisted alongside. Empty dates → legacy one-night fallback.
 		nights := 1
 		var checkIn, checkOut *time.Time
-		if input.CheckInDate != "" && input.CheckOutDate != "" {
-			ci, err := time.Parse("2006-01-02", input.CheckInDate)
+		if in.CheckInDate != "" && in.CheckOutDate != "" {
+			ci, err := time.Parse("2006-01-02", in.CheckInDate)
 			if err != nil {
 				return nil, status.Errorf(codes.InvalidArgument, "check_in_date must be YYYY-MM-DD: %v", err)
 			}
-			co, err := time.Parse("2006-01-02", input.CheckOutDate)
+			co, err := time.Parse("2006-01-02", in.CheckOutDate)
 			if err != nil {
 				return nil, status.Errorf(codes.InvalidArgument, "check_out_date must be YYYY-MM-DD: %v", err)
 			}
@@ -551,9 +649,9 @@ func (service *bookingService) lookupCatalog(ctx context.Context, userID string,
 		return &domain.CartItem{
 			UserID:       userID,
 			Kind:         "HOTEL",
-			RefID:        input.RefID,
+			RefID:        in.RefID,
 			DisplayName:  label,
-			Quantity:     input.Quantity,
+			Quantity:     in.Quantity,
 			UnitPrice:    match.GetBasePrice() * int64(nights),
 			Currency:     match.GetCurrency(),
 			CheckInDate:  checkIn,
@@ -564,15 +662,15 @@ func (service *bookingService) lookupCatalog(ctx context.Context, userID string,
 	}
 }
 
-func (service *bookingService) cartView(ctx context.Context, userID string) (*CartView, error) {
-	cart, err := service.carts.Get(ctx, userID)
+func (s *bookingService) cartView(ctx context.Context, userID string) (*CartView, error) {
+	cart, err := s.carts.Get(ctx, userID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return &CartView{Cart: &domain.Cart{UserID: userID, Currency: service.currency}}, nil
+			return &CartView{Cart: &domain.Cart{UserID: userID, Currency: s.currency}}, nil
 		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	items, err := service.carts.ListItems(ctx, userID)
+	items, err := s.carts.ListItems(ctx, userID)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -586,9 +684,9 @@ func (service *bookingService) cartView(ctx context.Context, userID string) (*Ca
 		}
 	}
 	if cart.PromoCode != "" {
-		if promo, err := service.promos.Get(ctx, cart.PromoCode); err == nil {
-			view.Promo = promo
-			view.Discount = min64(promo.DiscountAmount, view.Subtotal)
+		if p, err := s.promos.Get(ctx, cart.PromoCode); err == nil {
+			view.Promo = p
+			view.Discount = min64(p.DiscountAmount, view.Subtotal)
 		}
 	}
 	view.Total = view.Subtotal - view.Discount
@@ -598,8 +696,8 @@ func (service *bookingService) cartView(ctx context.Context, userID string) (*Ca
 	return view, nil
 }
 
-func (service *bookingService) invalidateCart(userID string) {
-	_ = service.cache.Delete("booking:cart:" + userID)
+func (s *bookingService) invalidateCart(userID string) {
+	_ = s.cache.Delete("booking:cart:" + userID)
 }
 
 func min64(a, b int64) int64 {

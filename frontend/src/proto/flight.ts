@@ -121,9 +121,15 @@ export function flightSortToJSON(object: FlightSort): string {
 }
 
 export interface InsertAirlineRequest {
+  /** IATA, e.g. "GA" */
   code: string;
   name: string;
+  /** Legacy URL field — still honored by seed code. Admin UI sends logo_data. */
   logoUrl: string;
+  /**
+   * Inline file upload. Stored as bytea + content_type on airlines; the public
+   * Airline.logo_url is rebuilt as `data:<mime>;base64,...` on read.
+   */
   logoData: Uint8Array;
   logoContentType: string;
 }
@@ -134,6 +140,7 @@ export interface PingResponse {
 
 export interface Airline {
   id: string;
+  /** IATA */
   code: string;
   name: string;
   logoUrl: string;
@@ -141,6 +148,7 @@ export interface Airline {
 
 export interface Airport {
   id: string;
+  /** IATA */
   code: string;
   name: string;
   city: string;
@@ -152,10 +160,15 @@ export interface Flight {
   airline?: Airline | undefined;
   flightNumber: string;
   origin?: Airport | undefined;
-  destination?: Airport | undefined;
+  destination?:
+    | Airport
+    | undefined;
+  /** unix seconds (UTC) */
   departureAt: number;
+  /** unix seconds */
   arrivalAt: number;
   transitCount: number;
+  /** minor units */
   basePrice: number;
   currency: string;
   totalSeats: number;
@@ -166,8 +179,10 @@ export interface Seat {
   id: string;
   flightId: string;
   row: number;
+  /** "A".."F" */
   col: string;
   class: SeatClass;
+  /** minor units, added to flight base price */
   priceAddon: number;
   isTaken: boolean;
 }
@@ -195,9 +210,13 @@ export interface PopularDestination {
 export interface SearchRequest {
   originCode: string;
   destinationCode: string;
+  /** YYYY-MM-DD; matched against departure_at day (UTC) */
   departureDate: string;
+  /** -1 means no cap */
   maxTransits: number;
+  /** minor units; 0 = no min */
   minPrice: number;
+  /** minor units; 0 = no max */
   maxPrice: number;
   sort: FlightSort;
   page: number;
@@ -2287,6 +2306,7 @@ export interface FlightService {
     request: DeepPartial<GetPopularDestinationsRequest>,
     metadata?: grpc.Metadata,
   ): Promise<PopularDestinationsResponse>;
+  /** Admin-only (forwarded by admin-service; we re-check the bearer role) */
   InsertAirline(request: DeepPartial<InsertAirlineRequest>, metadata?: grpc.Metadata): Promise<Airline>;
 }
 

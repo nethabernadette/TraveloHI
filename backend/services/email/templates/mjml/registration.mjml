@@ -1,6 +1,4 @@
 <mjml>
-    
-</mjml><mjml>
   <mj-head>
     <mj-title>Welcome to TraveloHI — verify your email</mj-title>
     <mj-attributes>
@@ -19,7 +17,7 @@
         <mj-text font-size="22px" color="#1a1a1a">Hi {{.FirstName}}, welcome aboard!</mj-text>
         <mj-text>Your TraveloHI account has been created. To finish activating it, enter the 6-digit code below on the activation page:</mj-text>
         {{if .OTPCode}}
-        <mj-text align="center" font-size="32px" font-weight="bold" letter-spacing="8px" color="#0064d2" background-color="#f0f4fa" padding="16px 32px">{{.OTPCode}}</mj-text>
+        <mj-text align="center" font-size="32px" font-weight="bold" letter-spacing="8px" color="#0064d2" background-color="#f0f4fa" padding="16px 32px" border-radius="8px">{{.OTPCode}}</mj-text>
         {{if .ExpiresAtFormatted}}
         <mj-text align="center" font-size="14px" color="#555555">This code expires at <strong>{{.ExpiresAtFormatted}}</strong>.</mj-text>
         {{end}}

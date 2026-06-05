@@ -1,3 +1,6 @@
+// Domain types matching the proto contracts. Used by the mock data layer and
+// will be replaced by generated proto types once ts-proto stubs are available.
+
 export interface Airline {
   id: string;
   code: string;
@@ -19,10 +22,10 @@ export interface Flight {
   flightNumber: string;
   origin: Airport;
   destination: Airport;
-  departureAt: number;
+  departureAt: number; // unix seconds
   arrivalAt: number;
   transitCount: number;
-  basePrice: number;
+  basePrice: number; // minor units (cents)
   currency: string;
   totalSeats: number;
   availableSeats: number;
@@ -81,7 +84,7 @@ export interface Hotel {
   avgLocation: number;
   avgService: number;
   reviewCount: number;
-  minPrice?: number;
+  minPrice?: number; // derived for search results
 }
 
 export interface RoomType {
@@ -99,7 +102,9 @@ export interface Review {
   id: string;
   hotelId: string;
   userId: string;
+  /** Reviewer's real name when not anonymous, or "Anonymous User" when anonymous. */
   authorLabel: string;
+  /** Avatar as a ready-to-render data URL; empty when anonymous or no picture. */
   authorAvatarUrl: string;
   anonymous: boolean;
   ratingCleanliness: number;
@@ -122,8 +127,13 @@ export interface Promo {
   description: string;
   gradient: string;
   icon: string;
+  // Unix-seconds expiry. Treated as "ongoing forever" when omitted or 0 —
+  // useful for evergreen marketing tiles. HomePage filters by `now < expiresAt`
+  // when present, so admin-sourced promos and mock tiles share one filter.
   expiresAt?: number;
 }
+
+// ---- Cart & Orders (booking.proto) ----
 
 export type ItemKind = "FLIGHT_ITEM" | "HOTEL_ITEM";
 export type PaymentMethodType = "WALLET" | "CARD";
@@ -137,8 +147,9 @@ export interface CartItem {
   quantity: number;
   unitPrice: number;
   currency: string;
-  expiresAt: number;
+  expiresAt: number; // unix seconds — for FLIGHT_ITEM: flight.departure_at
   addedAt: number;
+  // HOTEL_ITEM only — ISO YYYY-MM-DD strings. Empty for flight rows.
   checkInDate: string;
   checkOutDate: string;
 }
@@ -184,9 +195,12 @@ export interface Order {
   currency: string;
   createdAt: number;
   items: OrderItem[];
+  // Latest reservation moment (flight departure / hotel check-out), unix
+  // seconds. 0 when unknown. Used to split ongoing vs expired by date.
   reservationDate: number;
 }
 
+// ---- User profile (user.proto) ----
 
 export interface UserProfile {
   userId: string;
@@ -197,6 +211,10 @@ export interface UserProfile {
   gender: string;
   phone: string;
   address: string;
+  // Renderable data URL ("data:image/png;base64,…") built client-side from
+  // the proto's avatar_data + avatar_content_type fields. Empty when no avatar
+  // is set. Pages render with `<img src={profile.avatarSrc}>` or as a CSS
+  // background-image — no separate fetch required.
   avatarSrc: string;
   subscribedToNewsletter: boolean;
 }
@@ -204,7 +222,7 @@ export interface UserProfile {
 export interface PaymentMethodInfo {
   id: string;
   userId: string;
-  brand: string;
+  brand: string;   // "VISA" | "MASTERCARD" | "AMEX"
   last4: string;
   holderName: string;
   expMonth: number;
@@ -212,6 +230,7 @@ export interface PaymentMethodInfo {
   createdAt: number;
 }
 
+// ---- Admin (admin.proto) ----
 
 export interface AdminUser {
   userId: string;
@@ -230,6 +249,7 @@ export interface AuditLogEntry {
   createdAt: number;
 }
 
+// ---- Chat (chat.proto) ----
 
 export interface Conversation {
   id: string;
@@ -238,9 +258,10 @@ export interface Conversation {
   lastMessageAt: number;
   unreadForAdmin: number;
   unreadForUser: number;
+  // Identity fields populated only for admin consumers; empty otherwise.
   userFirstName: string;
   userLastName: string;
-  userAvatarUrl: string;
+  userAvatarUrl: string;     // already a `data:` URL or ""
   lastMessagePreview: string;
 }
 
@@ -252,7 +273,10 @@ export interface ChatMessage {
   body: string;
   createdAt: number;
   seenAt: number;
+  // pending=true means the row is an optimistic insert awaiting the server
+  // echo. The bubble renders with a "sending…" hint and no checkmark yet.
   pending?: boolean;
+  // clientMsgId matches the optimistic row to its server-confirmed echo.
   clientMsgId?: string;
 }
 

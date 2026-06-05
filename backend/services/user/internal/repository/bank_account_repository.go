@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"github.com/travelohi/backend/services/user/internal/domain"
+	"github.com/travelohi/services/user/internal/domain"
 	"gorm.io/gorm"
 )
 
@@ -21,21 +21,22 @@ func NewBankAccountRepository(db *gorm.DB) BankAccountRepository {
 	return &bankAccountRepository{db: db}
 }
 
-func (repo *bankAccountRepository) Create(ctx context.Context, b *domain.BankAccount) error {
-	return repo.db.WithContext(ctx).Create(b).Error
+func (r *bankAccountRepository) Create(ctx context.Context, b *domain.BankAccount) error {
+	return r.db.WithContext(ctx).Create(b).Error
 }
 
-func (repo *bankAccountRepository) ListByUser(ctx context.Context, userID string) ([]domain.BankAccount, error) {
+func (r *bankAccountRepository) ListByUser(ctx context.Context, userID string) ([]domain.BankAccount, error) {
 	var out []domain.BankAccount
-	err := repo.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at ASC").Find(&out).Error
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at ASC").Find(&out).Error
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (repo *bankAccountRepository) Delete(ctx context.Context, userID, id string) error {
-	res := repo.db.WithContext(ctx).Where("user_id = ? AND id = ?", userID, id).Delete(&domain.BankAccount{})
+// Delete enforces ownership — only the row matching (user_id, id) is removed.
+func (r *bankAccountRepository) Delete(ctx context.Context, userID, id string) error {
+	res := r.db.WithContext(ctx).Where("user_id = ? AND id = ?", userID, id).Delete(&domain.BankAccount{})
 	if res.Error != nil {
 		return res.Error
 	}

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	authpb "github.com/travelohi/backend/services/wallet/internal/pb/auth"
+	authpb "github.com/travelohi/services/wallet/internal/pb/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -37,10 +37,10 @@ func Logging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
 		defer func() {
-			if recovered := recover(); recovered != nil {
+			if r := recover(); r != nil {
 				logger.Error("panic recovered",
 					"method", info.FullMethod,
-					"panic", recovered,
+					"panic", r,
 					"stack", string(debug.Stack()),
 				)
 				err = status.Errorf(codes.Internal, "internal server error")
@@ -50,6 +50,11 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
+// publicMethods bypass JWT validation.
+//   - Ping: liveness.
+//   - GrantInitialBalance: server-to-server, called by auth-service on Register
+//     before any user-side JWT exists. Production would gate with mTLS or a
+//     service-token header.
 var publicMethods = map[string]struct{}{
 	"/travelohi.wallet.WalletService/Ping":                {},
 	"/travelohi.wallet.WalletService/GrantInitialBalance": {},
@@ -93,14 +98,14 @@ func extractBearer(ctx context.Context) string {
 	if len(vals) == 0 {
 		return ""
 	}
-	val := vals[0]
-	if strings.HasPrefix(strings.ToLower(val), "bearer ") {
-		return strings.TrimSpace(val[7:])
+	v := vals[0]
+	if strings.HasPrefix(strings.ToLower(v), "bearer ") {
+		return strings.TrimSpace(v[7:])
 	}
-	return val
+	return v
 }
 
 func UserIDFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxUserIDKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxUserIDKey).(string)
+	return v, ok
 }

@@ -1,34 +1,40 @@
 syntax = "proto3";
 
 package travelohi.email;
-option go_package = "github.com/travelohi/backend/proto/email";
+option go_package = "github.com/travelohi/proto/email";
 
 import "common.proto";
 
 service EmailService {
-    rpc Ping(travelohi.common.Empty) returns (PingResponse);
-    rpc SendRegistrationEmail(SendRegistrationEmailRequest) returns (SendEmailResponse);
-    rpc SendPaymentReceipt(SendPaymentReceiptRequest) returns (SendEmailResponse);
-    rpc SendNewsletter(SendNewsletterRequest) returns (SendEmailResponse);
-    rpc SendPasswordResetEmail(SendPasswordResetEmailRequest) returns (SendEmailResponse);
-    rpc SendLoginOtpEmail(SendLoginOtpEmailRequest) returns (SendEmailResponse);
-    rpc SendAccountActivatedEmail(SendAccountActivatedEmailRequest) returns (SendEmailResponse);
+  rpc Ping(travelohi.common.Empty) returns (PingResponse);
+  rpc SendRegistrationEmail(SendRegistrationEmailRequest) returns (SendEmailResponse);
+  rpc SendPaymentReceipt(SendPaymentReceiptRequest) returns (SendEmailResponse);
+  rpc SendNewsletter(SendNewsletterRequest) returns (SendEmailResponse);
+  rpc SendPasswordResetEmail(SendPasswordResetEmailRequest) returns (SendEmailResponse);
+  // Passwordless sign-in OTP — distinct from password reset so the inbox
+  // copy clearly says "verify your login", not "reset your password".
+  rpc SendLoginOtpEmail(SendLoginOtpEmailRequest) returns (SendEmailResponse);
+  // Confirmation that the user just successfully activated their account.
+  rpc SendAccountActivatedEmail(SendAccountActivatedEmailRequest) returns (SendEmailResponse);
 }
 
 message PingResponse {
-    string message = 1;
+  string message = 1;
 }
 
 message SendRegistrationEmailRequest {
-    string to_email = 1;
-    string first_name = 2;
-    string otp_code = 3;
-    int64 expires_at = 4;
+  string to_email = 1;
+  string first_name = 2;
+  // field 3 reserved — previously activation_url, removed in favor of pure OTP flow.
+  reserved 3;
+  reserved "activation_url";
+  string otp_code = 4;             // 6-digit activation code
+  int64  expires_at = 5;           // unix seconds; informational ("expires HH:MM UTC")
 }
 
 message SendAccountActivatedEmailRequest {
-    string to_email = 1;
-    string first_name = 2;
+  string to_email = 1;
+  string first_name = 2;
 }
 
 message SendPaymentReceiptRequest {
@@ -47,17 +53,17 @@ message SendNewsletterRequest {
 }
 
 message SendPasswordResetEmailRequest {
-    string to_email = 1;
-    string first_name = 2;
-    string otp_code = 3;
-    int64 expires_at = 4;
+  string to_email = 1;
+  string first_name = 2;
+  string otp_code = 3;
+  int64  expires_at = 4;     // unix seconds
 }
 
 message SendLoginOtpEmailRequest {
   string to_email = 1;
   string first_name = 2;
   string otp_code = 3;
-  int64  expires_at = 4;
+  int64  expires_at = 4;     // unix seconds
 }
 
 message SendEmailResponse {

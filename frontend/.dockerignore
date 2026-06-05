@@ -1,4 +1,6 @@
-node_modules/
-dist/
-.git
-npm-debug.log
+node_modules
+dist
+.env
+.env.*
+*.log
+.DS_Store

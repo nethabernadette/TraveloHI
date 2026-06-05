@@ -1,0 +1,21 @@
+// 3-tier responsive system:
+//   mobile  : <  640
+//   tablet  : 640..1023
+//   desktop : >= 1024
+//
+// Usage:
+//   @include tablet { ... }      // applies tablet and up
+//   @include desktop { ... }     // applies desktop and up
+//   @include mobile-only { ... } // applies only on mobile
+
+@mixin mobile-only {
+  @media (max-width: 639px) { @content; }
+}
+
+@mixin tablet {
+  @media (min-width: 640px) { @content; }
+}
+
+@mixin desktop {
+  @media (min-width: 1024px) { @content; }
+}

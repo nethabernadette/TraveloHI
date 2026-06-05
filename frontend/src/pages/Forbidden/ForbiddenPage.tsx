@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
+// Distinct page rather than a toast so the address bar reflects the failure
+// — easier to debug, and screen readers announce the route change. Used by
+// AdminRoute when a non-admin authed user hits /admin.
 export function ForbiddenPage() {
   return (
     <div style={{ maxWidth: 480, margin: "80px auto", textAlign: "center", padding: 24 }}>

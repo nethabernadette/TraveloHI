@@ -3,10 +3,10 @@ package handler
 import (
 	"context"
 
-	"github.com/travelohi/backend/services/user/internal/interceptor"
-	commonpb "github.com/travelohi/backend/services/user/internal/pb/common"
-	pb "github.com/travelohi/backend/services/user/internal/pb/user"
-	"github.com/travelohi/backend/services/user/internal/service"
+	"github.com/travelohi/services/user/internal/interceptor"
+	commonpb "github.com/travelohi/services/user/internal/pb/common"
+	pb "github.com/travelohi/services/user/internal/pb/user"
+	"github.com/travelohi/services/user/internal/service"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -20,60 +20,65 @@ func NewUserHandler(svc service.UserService) *UserHandler {
 	return &UserHandler{svc: svc}
 }
 
-func (handler *UserHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
+func (h *UserHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
 	return &pb.PingResponse{Message: "pong from user-service"}, nil
 }
 
-func (handler *UserHandler) CreateProfile(ctx context.Context, req *pb.CreateProfileRequest) (*pb.Profile, error) {
-	p, err := handler.svc.CreateProfile(ctx, req)
+// CreateProfile is the only RPC where the user_id is trusted from the request
+// (server-to-server call from auth-service during Register). Everything else
+// sources user_id from the AuthInterceptor's ctx, ignoring the request field.
+// The inline avatar_data_url (if any) is decoded by the service layer into
+// the profile's bytea + content_type columns.
+func (h *UserHandler) CreateProfile(ctx context.Context, req *pb.CreateProfileRequest) (*pb.Profile, error) {
+	p, err := h.svc.CreateProfile(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	return service.ToProto(p), nil
 }
 
-func (handler *UserHandler) GetProfile(ctx context.Context, _ *pb.GetProfileRequest) (*pb.Profile, error) {
+func (h *UserHandler) GetProfile(ctx context.Context, _ *pb.GetProfileRequest) (*pb.Profile, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	p, err := handler.svc.GetProfile(ctx, uid)
+	p, err := h.svc.GetProfile(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
 	return service.ToProto(p), nil
 }
 
-func (handler *UserHandler) UpdateProfile(ctx context.Context, req *pb.UpdateProfileRequest) (*pb.Profile, error) {
+func (h *UserHandler) UpdateProfile(ctx context.Context, req *pb.UpdateProfileRequest) (*pb.Profile, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	p, err := handler.svc.UpdateProfile(ctx, uid, req)
+	p, err := h.svc.UpdateProfile(ctx, uid, req)
 	if err != nil {
 		return nil, err
 	}
 	return service.ToProto(p), nil
 }
 
-func (handler *UserHandler) SetNewsletterSubscription(ctx context.Context, req *pb.SetNewsletterRequest) (*pb.Profile, error) {
+func (h *UserHandler) SetNewsletterSubscription(ctx context.Context, req *pb.SetNewsletterRequest) (*pb.Profile, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	p, err := handler.svc.SetNewsletterSubscription(ctx, uid, req.GetSubscribed())
+	p, err := h.svc.SetNewsletterSubscription(ctx, uid, req.GetSubscribed())
 	if err != nil {
 		return nil, err
 	}
 	return service.ToProto(p), nil
 }
 
-func (handler *UserHandler) ListPaymentMethods(ctx context.Context, _ *pb.ListPaymentMethodsRequest) (*pb.ListPaymentMethodsResponse, error) {
+func (h *UserHandler) ListPaymentMethods(ctx context.Context, _ *pb.ListPaymentMethodsRequest) (*pb.ListPaymentMethodsResponse, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	methods, err := handler.svc.ListPaymentMethods(ctx, uid)
+	methods, err := h.svc.ListPaymentMethods(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -84,35 +89,35 @@ func (handler *UserHandler) ListPaymentMethods(ctx context.Context, _ *pb.ListPa
 	return out, nil
 }
 
-func (handler *UserHandler) AddPaymentMethod(ctx context.Context, req *pb.AddPaymentMethodRequest) (*pb.PaymentMethod, error) {
+func (h *UserHandler) AddPaymentMethod(ctx context.Context, req *pb.AddPaymentMethodRequest) (*pb.PaymentMethod, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	m, err := handler.svc.AddPaymentMethod(ctx, uid, req)
+	m, err := h.svc.AddPaymentMethod(ctx, uid, req)
 	if err != nil {
 		return nil, err
 	}
 	return service.PaymentMethodToProto(m), nil
 }
 
-func (handler *UserHandler) RemovePaymentMethod(ctx context.Context, req *pb.RemovePaymentMethodRequest) (*commonpb.Empty, error) {
+func (h *UserHandler) RemovePaymentMethod(ctx context.Context, req *pb.RemovePaymentMethodRequest) (*commonpb.Empty, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	if err := handler.svc.RemovePaymentMethod(ctx, uid, req.GetId()); err != nil {
+	if err := h.svc.RemovePaymentMethod(ctx, uid, req.GetId()); err != nil {
 		return nil, err
 	}
 	return &commonpb.Empty{}, nil
 }
 
-func (handler *UserHandler) ListBankAccounts(ctx context.Context, _ *pb.ListBankAccountsRequest) (*pb.ListBankAccountsResponse, error) {
+func (h *UserHandler) ListBankAccounts(ctx context.Context, _ *pb.ListBankAccountsRequest) (*pb.ListBankAccountsResponse, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	accts, err := handler.svc.ListBankAccounts(ctx, uid)
+	accts, err := h.svc.ListBankAccounts(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -123,35 +128,39 @@ func (handler *UserHandler) ListBankAccounts(ctx context.Context, _ *pb.ListBank
 	return out, nil
 }
 
-func (handler *UserHandler) AddBankAccount(ctx context.Context, req *pb.AddBankAccountRequest) (*pb.BankAccount, error) {
+func (h *UserHandler) AddBankAccount(ctx context.Context, req *pb.AddBankAccountRequest) (*pb.BankAccount, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	b, err := handler.svc.AddBankAccount(ctx, uid, req)
+	b, err := h.svc.AddBankAccount(ctx, uid, req)
 	if err != nil {
 		return nil, err
 	}
 	return service.BankAccountToProto(b), nil
 }
 
-func (handler *UserHandler) RemoveBankAccount(ctx context.Context, req *pb.RemoveBankAccountRequest) (*commonpb.Empty, error) {
+func (h *UserHandler) RemoveBankAccount(ctx context.Context, req *pb.RemoveBankAccountRequest) (*commonpb.Empty, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	if err := handler.svc.RemoveBankAccount(ctx, uid, req.GetId()); err != nil {
+	if err := h.svc.RemoveBankAccount(ctx, uid, req.GetId()); err != nil {
 		return nil, err
 	}
 	return &commonpb.Empty{}, nil
 }
 
-func (handler *UserHandler) LookupUsers(ctx context.Context, req *pb.LookupUsersRequest) (*pb.LookupUsersResponse, error) {
+// LookupUsers is a cross-service identity lookup. Callable only by admins
+// (chat-service forwards the admin's bearer when building its conversation
+// list). Returns a stripped UserInfo per requested id; missing ids are
+// silently dropped so the caller can gracefully fall back.
+func (h *UserHandler) LookupUsers(ctx context.Context, req *pb.LookupUsersRequest) (*pb.LookupUsersResponse, error) {
 	role, _ := interceptor.RoleFrom(ctx)
 	if role != "admin" {
 		return nil, status.Error(codes.PermissionDenied, "admin role required")
 	}
-	profiles, err := handler.svc.LookupUsers(ctx, req.GetUserIds())
+	profiles, err := h.svc.LookupUsers(ctx, req.GetUserIds())
 	if err != nil {
 		return nil, err
 	}
@@ -165,6 +174,31 @@ func (handler *UserHandler) LookupUsers(ctx context.Context, req *pb.LookupUsers
 			LastName:           p.LastName,
 			AvatarData:         p.AvatarData,
 			AvatarContentType:  p.AvatarContentType,
+		})
+	}
+	return out, nil
+}
+
+// GetPublicProfiles returns PUBLIC display identity (name + avatar) for the
+// given user ids. Unlike LookupUsers it is NOT admin-gated — it's exempted in
+// the interceptor's public-methods allowlist — because it returns only display
+// data that is already shown publicly (e.g. next to hotel reviews, which guests
+// can view). Missing ids are silently dropped so callers fall back gracefully.
+func (h *UserHandler) GetPublicProfiles(ctx context.Context, req *pb.LookupUsersRequest) (*pb.LookupUsersResponse, error) {
+	profiles, err := h.svc.LookupUsers(ctx, req.GetUserIds())
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.LookupUsersResponse{}
+	for i := range profiles {
+		p := &profiles[i]
+		out.Users = append(out.Users, &pb.UserInfo{
+			UserId:            p.UserID,
+			Email:             p.Email,
+			FirstName:         p.FirstName,
+			LastName:          p.LastName,
+			AvatarData:        p.AvatarData,
+			AvatarContentType: p.AvatarContentType,
 		})
 	}
 	return out, nil

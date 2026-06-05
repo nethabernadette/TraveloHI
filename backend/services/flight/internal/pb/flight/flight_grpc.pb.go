@@ -8,7 +8,7 @@ package flight
 
 import (
 	context "context"
-	common "github.com/travelohi/backend/services/flight/internal/pb/common"
+	common "github.com/travelohi/services/flight/internal/pb/common"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -43,6 +43,7 @@ type FlightServiceClient interface {
 	ListAirports(ctx context.Context, in *common.Empty, opts ...grpc.CallOption) (*ListAirportsResponse, error)
 	GetLuggageOptions(ctx context.Context, in *GetLuggageOptionsRequest, opts ...grpc.CallOption) (*LuggageOptionsResponse, error)
 	GetPopularDestinations(ctx context.Context, in *GetPopularDestinationsRequest, opts ...grpc.CallOption) (*PopularDestinationsResponse, error)
+	// Admin-only (forwarded by admin-service; we re-check the bearer role)
 	InsertAirline(ctx context.Context, in *InsertAirlineRequest, opts ...grpc.CallOption) (*Airline, error)
 }
 
@@ -156,6 +157,7 @@ type FlightServiceServer interface {
 	ListAirports(context.Context, *common.Empty) (*ListAirportsResponse, error)
 	GetLuggageOptions(context.Context, *GetLuggageOptionsRequest) (*LuggageOptionsResponse, error)
 	GetPopularDestinations(context.Context, *GetPopularDestinationsRequest) (*PopularDestinationsResponse, error)
+	// Admin-only (forwarded by admin-service; we re-check the bearer role)
 	InsertAirline(context.Context, *InsertAirlineRequest) (*Airline, error)
 	mustEmbedUnimplementedFlightServiceServer()
 }

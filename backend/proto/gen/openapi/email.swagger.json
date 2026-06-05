@@ -44,6 +44,7 @@
     },
     "/travelohi.email.EmailService/SendAccountActivatedEmail": {
       "post": {
+        "summary": "Confirmation that the user just successfully activated their account.",
         "operationId": "EmailService_SendAccountActivatedEmail",
         "responses": {
           "200": {
@@ -70,6 +71,7 @@
     },
     "/travelohi.email.EmailService/SendLoginOtpEmail": {
       "post": {
+        "summary": "Passwordless sign-in OTP — distinct from password reset so the inbox\ncopy clearly says \"verify your login\", not \"reset your password\".",
         "operationId": "EmailService_SendLoginOtpEmail",
         "responses": {
           "200": {
@@ -247,7 +249,8 @@
         },
         "expiresAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds"
         }
       }
     },
@@ -279,7 +282,8 @@
         },
         "expiresAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds"
         }
       }
     },
@@ -316,11 +320,13 @@
           "type": "string"
         },
         "otpCode": {
-          "type": "string"
+          "type": "string",
+          "title": "6-digit activation code"
         },
         "expiresAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds; informational (\"expires HH:MM UTC\")"
         }
       }
     }

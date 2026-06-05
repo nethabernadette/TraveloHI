@@ -1,3 +1,13 @@
+// ChatSocket — native WebSocket client for the chat-service WS endpoint.
+// See docs/websocket-migration.md for the wire protocol. Auto-reconnect with
+// exponential backoff handles transient drops (Wi-Fi switch, server reboot)
+// without losing the page-level subscription.
+//
+// Every server frame now carries `conversationId` so callers can both:
+//   - verify the frame belongs to the conversation they're rendering, and
+//   - dispatch lobby (multi-conversation) frames to the right list-item
+//     when the admin opens a global lobby socket.
+
 import { session } from "../api/client";
 
 const WS_URL = (import.meta as any).env.VITE_CHAT_WS_URL ?? "ws://localhost:9108";
@@ -8,10 +18,16 @@ export interface IncomingMsg {
   id: string;
   senderUserId: string;
   senderRole: string;
+  // receiverUserId is the intended audience. Empty when the message is
+  // user→admin (any admin can receive). Set to the conversation's user_id
+  // when admin→user.
   receiverUserId?: string;
   body: string;
   createdAt: number;
   seenAt?: number;
+  // clientMsgId is echoed back by the server when the originator included
+  // one on the outbound send frame. Used by the sender to dedupe its
+  // optimistic insert against the server-confirmed row.
   clientMsgId?: string;
 }
 export interface IncomingTyping {
@@ -60,6 +76,7 @@ export class ChatSocket {
     this.handlers = handlers;
   }
 
+  /** Open the socket. Pass conversationId="" for end-users (server resolves). */
   connect(conversationId: string) {
     this.closedByUser = false;
     this.conversationId = conversationId;
@@ -78,6 +95,7 @@ export class ChatSocket {
 
     ws.onopen = () => {
       this.retries = 0;
+      // Always send hello first.
       ws.send(JSON.stringify({ kind: "hello", conversationId: this.conversationId }));
       this.handlers.onOpen?.();
     };
@@ -92,12 +110,12 @@ export class ChatSocket {
           case "error":   this.handlers.onError?.(frame); break;
         }
       } catch {
-        
+        // Drop malformed frames silently — defensive against partial writes.
       }
     };
 
     ws.onerror = () => {
-      
+      // onerror fires before onclose; rely on onclose to schedule reconnect.
     };
 
     ws.onclose = () => {
@@ -110,7 +128,7 @@ export class ChatSocket {
   }
 
   private scheduleReconnect() {
-    
+    // Backoff: 0.5s, 1s, 2s, 4s, 8s, then cap at 10s.
     const delay = Math.min(500 * 2 ** this.retries, 10_000);
     this.retries++;
     this.reconnectTimer = window.setTimeout(() => this.openSocket(), delay);
@@ -120,7 +138,7 @@ export class ChatSocket {
     this.send({ kind: "msg", body, clientMsgId });
   }
 
-  
+  /** Is the underlying socket currently in the OPEN state? */
   isOpen(): boolean {
     return this.ws?.readyState === WebSocket.OPEN;
   }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/travelohi/backend/services/auth/internal/service"
+	"github.com/travelohi/services/auth/internal/service"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -15,9 +15,12 @@ type ctxKey string
 
 const (
 	CtxUserIDKey ctxKey = "user_id"
-	CtxRoleKey ctxKey = "role"
+	CtxRoleKey   ctxKey = "role"
 )
 
+// publicMethods is the allowlist of RPCs callable without a JWT.
+// Anything not listed must arrive with a valid Bearer token; the interceptor
+// validates the token (signature + JTI freshness) via the local service.
 var publicMethods = map[string]struct{}{
 	"/travelohi.auth.AuthService/Ping":                   {},
 	"/travelohi.auth.AuthService/Register":               {},
@@ -34,15 +37,21 @@ var publicMethods = map[string]struct{}{
 	"/grpc.health.v1.Health/Watch":                       {},
 	"/grpc.reflection.v1.ServerReflection/ServerReflectionInfo":       {},
 	"/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo":  {},
-
 }
 
+// adminMethods require the validated JWT to carry role == "admin".
+// Defense in depth on top of the admin-service's own role check.
 var adminMethods = map[string]struct{}{
+	"/travelohi.auth.AuthService/ListUsers": {},
 	"/travelohi.auth.AuthService/BanUser":   {},
 	"/travelohi.auth.AuthService/UnbanUser": {},
 	"/travelohi.auth.AuthService/SetRole":   {},
 }
 
+// Auth returns a unary interceptor that injects user_id + role into ctx when
+// the request carries a valid Bearer token, and rejects calls to protected
+// methods that don't. Methods listed in adminMethods additionally require
+// role=="admin".
 func Auth(svc service.AuthService) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		if _, ok := publicMethods[info.FullMethod]; ok {
@@ -66,22 +75,22 @@ func Auth(svc service.AuthService) grpc.UnaryServerInterceptor {
 }
 
 func extractBearer(ctx context.Context) string {
-	meta, ok := metadata.FromIncomingContext(ctx)
+	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
 		return ""
 	}
-	vals := meta.Get("authorization")
+	vals := md.Get("authorization")
 	if len(vals) == 0 {
 		return ""
 	}
-	val := vals[0]
-	if strings.HasPrefix(strings.ToLower(val), "bearer ") {
-		return strings.TrimSpace(val[7:])
+	v := vals[0]
+	if strings.HasPrefix(strings.ToLower(v), "bearer ") {
+		return strings.TrimSpace(v[7:])
 	}
-	return val
+	return v
 }
 
 func UserIDFrom(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(CtxUserIDKey).(string)
-	return val, ok
+	v, ok := ctx.Value(CtxUserIDKey).(string)
+	return v, ok
 }

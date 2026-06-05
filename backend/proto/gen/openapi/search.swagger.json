@@ -171,7 +171,8 @@
         },
         "departureAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "title": "unix seconds"
         },
         "basePrice": {
           "type": "string",
@@ -283,20 +284,23 @@
         "FLIGHT",
         "HOTEL"
       ],
-      "default": "SEARCH_KIND_UNSPECIFIED"
+      "default": "SEARCH_KIND_UNSPECIFIED",
+      "description": "SearchKind tells the federator which catalogs to query. ALL fans out to both."
     },
     "searchSearchRequest": {
       "type": "object",
       "properties": {
         "query": {
-          "type": "string"
+          "type": "string",
+          "title": "free-text — currently matched against city/code"
         },
         "kind": {
           "$ref": "#/definitions/searchSearchKind"
         },
         "pageSize": {
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "title": "per-catalog cap (default 5)"
         }
       }
     },
