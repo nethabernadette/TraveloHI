@@ -12,8 +12,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// fakeAuth lets each test program the ValidateToken response. Only the one
-// method we use is implemented; the rest panic if called.
 type fakeAuth struct {
 	authpb.AuthServiceClient
 	res *authpb.ValidateTokenResponse
@@ -78,7 +76,7 @@ func TestRoleGate_AllowsAdmin(t *testing.T) {
 }
 
 func TestRoleGate_BypassesPublicPing(t *testing.T) {
-	// No fake auth needed — Ping is in the public allowlist.
+	
 	gate := RoleGate(nil)
 	called := false
 	_, err := gate(context.Background(), "request", &grpc.UnaryServerInfo{FullMethod: "/travelohi.admin.AdminService/Ping"}, func(ctx context.Context, req any) (any, error) {

@@ -1,0 +1,1935 @@
+{
+  "info": {
+    "_postman_id": "travelohi-grpc-0001",
+    "name": "TraveloHI — gRPC",
+    "description": "Native **gRPC** collection for TraveloHI (Protobuf over HTTP/2). NOT REST.\n\nEach request is a gRPC request pointed at a service port variable. Server reflection is ON, so click **Use server reflection** to list/select methods. Set the `bearer` variable from auth.Login for protected calls. See README.md for the full method list, example payloads, and the gRPC-Web-via-Envoy alternative (`{{envoy}}` = 127.0.0.1:8080).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "auth  (127.0.0.1:9001)",
+      "item": [
+        {
+          "name": "Ping",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{auth}}",
+              "protocol": "grpc",
+              "host": [
+                "{{auth}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "PingRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.auth.AuthService/Ping` @ `127.0.0.1:9001`.\n\nIn Postman: enable **Use server reflection**, pick `Ping`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListSecurityQuestions",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{auth}}",
+              "protocol": "grpc",
+              "host": [
+                "{{auth}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListSecurityQuestionsRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.auth.AuthService/ListSecurityQuestions` @ `127.0.0.1:9001`.\n\nIn Postman: enable **Use server reflection**, pick `ListSecurityQuestions`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{auth}}",
+              "protocol": "grpc",
+              "host": [
+                "{{auth}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "RegisterRequest",
+                    "data": "{\n  \"email\": \"a@b.com\",\n  \"password\": \"Passw0rd!\",\n  \"first_name\": \"A\",\n  \"last_name\": \"B\",\n  \"dob\": \"1995-01-01\",\n  \"gender\": \"female\",\n  \"subscribe_newsletter\": true,\n  \"security_question_id\": 1,\n  \"security_question_answer\": \"rex\",\n  \"recaptcha_token\": \"<recaptcha>\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.auth.AuthService/Register` @ `127.0.0.1:9001`.\n\nIn Postman: enable **Use server reflection**, pick `Register`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{auth}}",
+              "protocol": "grpc",
+              "host": [
+                "{{auth}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "LoginRequest",
+                    "data": "{\n  \"email\": \"a@b.com\",\n  \"password\": \"Passw0rd!\",\n  \"recaptcha_token\": \"<recaptcha>\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.auth.AuthService/Login` @ `127.0.0.1:9001`.\n\nIn Postman: enable **Use server reflection**, pick `Login`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "VerifyOTP",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{auth}}",
+              "protocol": "grpc",
+              "host": [
+                "{{auth}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "VerifyOTPRequest",
+                    "data": "{\n  \"email\": \"a@b.com\",\n  \"code\": \"123456\",\n  \"purpose\": 2\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.auth.AuthService/VerifyOTP` @ `127.0.0.1:9001`.\n\nIn Postman: enable **Use server reflection**, pick `VerifyOTP`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ValidateToken",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{auth}}",
+              "protocol": "grpc",
+              "host": [
+                "{{auth}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ValidateTokenRequest",
+                    "data": "{\n  \"access_token\": \"{{bearer}}\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.auth.AuthService/ValidateToken` @ `127.0.0.1:9001`.\n\nIn Postman: enable **Use server reflection**, pick `ValidateToken`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "RefreshToken",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{auth}}",
+              "protocol": "grpc",
+              "host": [
+                "{{auth}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "RefreshTokenRequest",
+                    "data": "{\n  \"refresh_token\": \"<refresh>\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.auth.AuthService/RefreshToken` @ `127.0.0.1:9001`.\n\nIn Postman: enable **Use server reflection**, pick `RefreshToken`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ResetPassword",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{auth}}",
+              "protocol": "grpc",
+              "host": [
+                "{{auth}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ResetPasswordRequest",
+                    "data": "{\n  \"reset_token\": \"<token>\",\n  \"new_password\": \"NewPassw0rd!\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.auth.AuthService/ResetPassword` @ `127.0.0.1:9001`.\n\nIn Postman: enable **Use server reflection**, pick `ResetPassword`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "user  (127.0.0.1:9002)",
+      "item": [
+        {
+          "name": "GetProfile",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{user}}",
+              "protocol": "grpc",
+              "host": [
+                "{{user}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetProfileRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.user.UserService/GetProfile` @ `127.0.0.1:9002` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetProfile`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListPaymentMethods",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{user}}",
+              "protocol": "grpc",
+              "host": [
+                "{{user}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListPaymentMethodsRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.user.UserService/ListPaymentMethods` @ `127.0.0.1:9002` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `ListPaymentMethods`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListBankAccounts",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{user}}",
+              "protocol": "grpc",
+              "host": [
+                "{{user}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListBankAccountsRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.user.UserService/ListBankAccounts` @ `127.0.0.1:9002` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `ListBankAccounts`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetPublicProfiles",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{user}}",
+              "protocol": "grpc",
+              "host": [
+                "{{user}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetPublicProfilesRequest",
+                    "data": "{\n  \"user_ids\": [\n    \"<user-uuid>\"\n  ]\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.user.UserService/GetPublicProfiles` @ `127.0.0.1:9002`.\n\nIn Postman: enable **Use server reflection**, pick `GetPublicProfiles`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "flight  (127.0.0.1:9003)",
+      "item": [
+        {
+          "name": "Search",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{flight}}",
+              "protocol": "grpc",
+              "host": [
+                "{{flight}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "SearchRequest",
+                    "data": "{\n  \"origin_code\": \"CGK\",\n  \"destination_code\": \"DPS\",\n  \"page\": 1,\n  \"page_size\": 20\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.flight.FlightService/Search` @ `127.0.0.1:9003`.\n\nIn Postman: enable **Use server reflection**, pick `Search`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetFlight",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{flight}}",
+              "protocol": "grpc",
+              "host": [
+                "{{flight}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetFlightRequest",
+                    "data": "{\n  \"id\": \"<flight-uuid>\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.flight.FlightService/GetFlight` @ `127.0.0.1:9003`.\n\nIn Postman: enable **Use server reflection**, pick `GetFlight`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetSeatMap",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{flight}}",
+              "protocol": "grpc",
+              "host": [
+                "{{flight}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetSeatMapRequest",
+                    "data": "{\n  \"id\": \"<flight-uuid>\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.flight.FlightService/GetSeatMap` @ `127.0.0.1:9003`.\n\nIn Postman: enable **Use server reflection**, pick `GetSeatMap`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListAirlines",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{flight}}",
+              "protocol": "grpc",
+              "host": [
+                "{{flight}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListAirlinesRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.flight.FlightService/ListAirlines` @ `127.0.0.1:9003`.\n\nIn Postman: enable **Use server reflection**, pick `ListAirlines`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListAirports",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{flight}}",
+              "protocol": "grpc",
+              "host": [
+                "{{flight}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListAirportsRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.flight.FlightService/ListAirports` @ `127.0.0.1:9003`.\n\nIn Postman: enable **Use server reflection**, pick `ListAirports`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetPopularDestinations",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{flight}}",
+              "protocol": "grpc",
+              "host": [
+                "{{flight}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetPopularDestinationsRequest",
+                    "data": "{\n  \"limit\": 5\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.flight.FlightService/GetPopularDestinations` @ `127.0.0.1:9003`.\n\nIn Postman: enable **Use server reflection**, pick `GetPopularDestinations`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "hotel  (127.0.0.1:9004)",
+      "item": [
+        {
+          "name": "Search",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{hotel}}",
+              "protocol": "grpc",
+              "host": [
+                "{{hotel}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "SearchRequest",
+                    "data": "{\n  \"city\": \"Bali\",\n  \"page\": 1,\n  \"page_size\": 20\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.hotel.HotelService/Search` @ `127.0.0.1:9004`.\n\nIn Postman: enable **Use server reflection**, pick `Search`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetHotel",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{hotel}}",
+              "protocol": "grpc",
+              "host": [
+                "{{hotel}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetHotelRequest",
+                    "data": "{\n  \"id\": \"<hotel-uuid>\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.hotel.HotelService/GetHotel` @ `127.0.0.1:9004`.\n\nIn Postman: enable **Use server reflection**, pick `GetHotel`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetRooms",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{hotel}}",
+              "protocol": "grpc",
+              "host": [
+                "{{hotel}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetRoomsRequest",
+                    "data": "{\n  \"id\": \"<hotel-uuid>\"\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.hotel.HotelService/GetRooms` @ `127.0.0.1:9004`.\n\nIn Postman: enable **Use server reflection**, pick `GetRooms`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetReviews",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{hotel}}",
+              "protocol": "grpc",
+              "host": [
+                "{{hotel}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetReviewsRequest",
+                    "data": "{\n  \"hotel_id\": \"<hotel-uuid>\",\n  \"page\": 1,\n  \"page_size\": 5\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.hotel.HotelService/GetReviews` @ `127.0.0.1:9004`.\n\nIn Postman: enable **Use server reflection**, pick `GetReviews`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetPopularHotels",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{hotel}}",
+              "protocol": "grpc",
+              "host": [
+                "{{hotel}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetPopularHotelsRequest",
+                    "data": "{\n  \"limit\": 5\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.hotel.HotelService/GetPopularHotels` @ `127.0.0.1:9004`.\n\nIn Postman: enable **Use server reflection**, pick `GetPopularHotels`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListFacilities",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{hotel}}",
+              "protocol": "grpc",
+              "host": [
+                "{{hotel}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListFacilitiesRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.hotel.HotelService/ListFacilities` @ `127.0.0.1:9004`.\n\nIn Postman: enable **Use server reflection**, pick `ListFacilities`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "SubmitReview",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{hotel}}",
+              "protocol": "grpc",
+              "host": [
+                "{{hotel}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "SubmitReviewRequest",
+                    "data": "{\n  \"order_id\": \"<order-uuid>\",\n  \"order_item_id\": \"<item-uuid>\",\n  \"anonymous\": false,\n  \"rating_cleanliness\": 5,\n  \"rating_comfort\": 5,\n  \"rating_location\": 5,\n  \"rating_service\": 5,\n  \"comment\": \"Great stay\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.hotel.HotelService/SubmitReview` @ `127.0.0.1:9004` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `SubmitReview`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "booking  (127.0.0.1:9005)",
+      "item": [
+        {
+          "name": "GetCart",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{booking}}",
+              "protocol": "grpc",
+              "host": [
+                "{{booking}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetCartRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.booking.BookingService/GetCart` @ `127.0.0.1:9005` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetCart`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "AddToCart",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{booking}}",
+              "protocol": "grpc",
+              "host": [
+                "{{booking}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "AddToCartRequest",
+                    "data": "{\n  \"kind\": 2,\n  \"ref_id\": \"<hotel-uuid>:<room-uuid>\",\n  \"quantity\": 1,\n  \"check_in_date\": \"2026-07-01\",\n  \"check_out_date\": \"2026-07-03\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.booking.BookingService/AddToCart` @ `127.0.0.1:9005` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `AddToCart`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ApplyPromo",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{booking}}",
+              "protocol": "grpc",
+              "host": [
+                "{{booking}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ApplyPromoRequest",
+                    "data": "{\n  \"code\": \"SAVE10\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.booking.BookingService/ApplyPromo` @ `127.0.0.1:9005` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `ApplyPromo`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "Checkout",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{booking}}",
+              "protocol": "grpc",
+              "host": [
+                "{{booking}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "CheckoutRequest",
+                    "data": "{\n  \"payment_method\": 1,\n  \"idempotency_key\": \"co-123\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.booking.BookingService/Checkout` @ `127.0.0.1:9005` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `Checkout`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetOrders",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{booking}}",
+              "protocol": "grpc",
+              "host": [
+                "{{booking}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetOrdersRequest",
+                    "data": "{\n  \"page\": 1,\n  \"page_size\": 20\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.booking.BookingService/GetOrders` @ `127.0.0.1:9005` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetOrders`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetOrder",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{booking}}",
+              "protocol": "grpc",
+              "host": [
+                "{{booking}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetOrderRequest",
+                    "data": "{\n  \"id\": \"<order-uuid>\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.booking.BookingService/GetOrder` @ `127.0.0.1:9005` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetOrder`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListPromoCodes",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{booking}}",
+              "protocol": "grpc",
+              "host": [
+                "{{booking}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListPromoCodesRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.booking.BookingService/ListPromoCodes` @ `127.0.0.1:9005` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `ListPromoCodes`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "wallet  (127.0.0.1:9006)",
+      "item": [
+        {
+          "name": "GetBalance",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{wallet}}",
+              "protocol": "grpc",
+              "host": [
+                "{{wallet}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetBalanceRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.wallet.WalletService/GetBalance` @ `127.0.0.1:9006` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetBalance`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetLedger",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{wallet}}",
+              "protocol": "grpc",
+              "host": [
+                "{{wallet}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetLedgerRequest",
+                    "data": "{\n  \"page\": 1,\n  \"page_size\": 20\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.wallet.WalletService/GetLedger` @ `127.0.0.1:9006` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetLedger`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "RedeemCoupon",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{wallet}}",
+              "protocol": "grpc",
+              "host": [
+                "{{wallet}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "RedeemCouponRequest",
+                    "data": "{\n  \"code\": \"WELCOME50\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.wallet.WalletService/RedeemCoupon` @ `127.0.0.1:9006` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `RedeemCoupon`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "search  (127.0.0.1:9007)",
+      "item": [
+        {
+          "name": "Search",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{search}}",
+              "protocol": "grpc",
+              "host": [
+                "{{search}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "SearchRequest",
+                    "data": "{\n  \"query\": \"Bali\",\n  \"page\": 1,\n  \"page_size\": 20\n}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.search.SearchService/Search` @ `127.0.0.1:9007`.\n\nIn Postman: enable **Use server reflection**, pick `Search`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetPopularSearches",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{search}}",
+              "protocol": "grpc",
+              "host": [
+                "{{search}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetPopularSearchesRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.search.SearchService/GetPopularSearches` @ `127.0.0.1:9007`.\n\nIn Postman: enable **Use server reflection**, pick `GetPopularSearches`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetUserHistory",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{search}}",
+              "protocol": "grpc",
+              "host": [
+                "{{search}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetUserHistoryRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.search.SearchService/GetUserHistory` @ `127.0.0.1:9007` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetUserHistory`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "chat  (127.0.0.1:9008)",
+      "item": [
+        {
+          "name": "Connect (stream)",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{chat}}",
+              "protocol": "grpc",
+              "host": [
+                "{{chat}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ConnectRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.chat.ChatService/Connect` @ `127.0.0.1:9008` · requires Bearer metadata — STREAMING: open in Postman's gRPC streaming UI.\n\nIn Postman: enable **Use server reflection**, pick `Connect`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListConversations",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{chat}}",
+              "protocol": "grpc",
+              "host": [
+                "{{chat}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListConversationsRequest",
+                    "data": "{\n  \"page\": 1,\n  \"page_size\": 20\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.chat.ChatService/ListConversations` @ `127.0.0.1:9008` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `ListConversations`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetMessages",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{chat}}",
+              "protocol": "grpc",
+              "host": [
+                "{{chat}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetMessagesRequest",
+                    "data": "{\n  \"conversation_id\": \"<uuid>\",\n  \"page\": 1,\n  \"page_size\": 30\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.chat.ChatService/GetMessages` @ `127.0.0.1:9008` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetMessages`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "SendMessage",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{chat}}",
+              "protocol": "grpc",
+              "host": [
+                "{{chat}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "SendMessageRequest",
+                    "data": "{\n  \"conversation_id\": \"<uuid>\",\n  \"body\": \"Hi\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.chat.ChatService/SendMessage` @ `127.0.0.1:9008` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `SendMessage`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "MarkSeen",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{chat}}",
+              "protocol": "grpc",
+              "host": [
+                "{{chat}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "MarkSeenRequest",
+                    "data": "{\n  \"conversation_id\": \"<uuid>\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.chat.ChatService/MarkSeen` @ `127.0.0.1:9008` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `MarkSeen`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "game  (127.0.0.1:9009)",
+      "item": [
+        {
+          "name": "GetRateLimit",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{game}}",
+              "protocol": "grpc",
+              "host": [
+                "{{game}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetRateLimitRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.game.GameService/GetRateLimit` @ `127.0.0.1:9009` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetRateLimit`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "JoinRoom (stream)",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{game}}",
+              "protocol": "grpc",
+              "host": [
+                "{{game}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "JoinRoomRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.game.GameService/JoinRoom` @ `127.0.0.1:9009` · requires Bearer metadata — STREAMING: open in Postman's gRPC streaming UI.\n\nIn Postman: enable **Use server reflection**, pick `JoinRoom`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "email  (127.0.0.1:9010)",
+      "item": [
+        {
+          "name": "Ping",
+          "request": {
+            "method": "GRPC",
+            "header": [],
+            "url": {
+              "raw": "grpc://{{email}}",
+              "protocol": "grpc",
+              "host": [
+                "{{email}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "PingRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": []
+              }
+            },
+            "description": "Native gRPC · `travelohi.email.EmailService/Ping` @ `127.0.0.1:9010`.\n\nIn Postman: enable **Use server reflection**, pick `Ping`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "admin  (127.0.0.1:9011)",
+      "item": [
+        {
+          "name": "ListUsers",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{admin}}",
+              "protocol": "grpc",
+              "host": [
+                "{{admin}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListUsersRequest",
+                    "data": "{\n  \"page\": 1,\n  \"page_size\": 20\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.admin.AdminService/ListUsers` @ `127.0.0.1:9011` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `ListUsers`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "BanUser",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{admin}}",
+              "protocol": "grpc",
+              "host": [
+                "{{admin}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "BanUserRequest",
+                    "data": "{\n  \"user_id\": \"<uuid>\",\n  \"reason\": \"abuse\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.admin.AdminService/BanUser` @ `127.0.0.1:9011` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `BanUser`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "UnbanUser",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{admin}}",
+              "protocol": "grpc",
+              "host": [
+                "{{admin}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "UnbanUserRequest",
+                    "data": "{\n  \"user_id\": \"<uuid>\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.admin.AdminService/UnbanUser` @ `127.0.0.1:9011` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `UnbanUser`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "ListPromoCodes",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{admin}}",
+              "protocol": "grpc",
+              "host": [
+                "{{admin}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "ListPromoCodesRequest",
+                    "data": "{}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.admin.AdminService/ListPromoCodes` @ `127.0.0.1:9011` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `ListPromoCodes`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "InsertPromoCode",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{admin}}",
+              "protocol": "grpc",
+              "host": [
+                "{{admin}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "InsertPromoCodeRequest",
+                    "data": "{\n  \"code\": \"NEW20\",\n  \"discount\": 2000,\n  \"max_redemptions\": 100\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.admin.AdminService/InsertPromoCode` @ `127.0.0.1:9011` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `InsertPromoCode`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "SendNewsletter",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{admin}}",
+              "protocol": "grpc",
+              "host": [
+                "{{admin}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "SendNewsletterRequest",
+                    "data": "{\n  \"subject\": \"Hello\",\n  \"html_body\": \"<p>Hi</p>\"\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.admin.AdminService/SendNewsletter` @ `127.0.0.1:9011` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `SendNewsletter`, edit the Message, Invoke."
+          },
+          "response": []
+        },
+        {
+          "name": "GetAuditLog",
+          "request": {
+            "method": "GRPC",
+            "header": [
+              {
+                "key": "authorization",
+                "value": "Bearer {{bearer}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "grpc://{{admin}}",
+              "protocol": "grpc",
+              "host": [
+                "{{admin}}"
+              ]
+            },
+            "body": {
+              "mode": "grpc",
+              "grpc": {
+                "messages": [
+                  {
+                    "name": "GetAuditLogRequest",
+                    "data": "{\n  \"page\": 1,\n  \"page_size\": 20\n}"
+                  }
+                ],
+                "metadata": [
+                  {
+                    "key": "authorization",
+                    "value": "Bearer {{bearer}}"
+                  }
+                ]
+              }
+            },
+            "description": "Native gRPC · `travelohi.admin.AdminService/GetAuditLog` @ `127.0.0.1:9011` · requires Bearer metadata.\n\nIn Postman: enable **Use server reflection**, pick `GetAuditLog`, edit the Message, Invoke."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "auth",
+      "value": "127.0.0.1:9001",
+      "type": "string"
+    },
+    {
+      "key": "user",
+      "value": "127.0.0.1:9002",
+      "type": "string"
+    },
+    {
+      "key": "flight",
+      "value": "127.0.0.1:9003",
+      "type": "string"
+    },
+    {
+      "key": "hotel",
+      "value": "127.0.0.1:9004",
+      "type": "string"
+    },
+    {
+      "key": "booking",
+      "value": "127.0.0.1:9005",
+      "type": "string"
+    },
+    {
+      "key": "wallet",
+      "value": "127.0.0.1:9006",
+      "type": "string"
+    },
+    {
+      "key": "search",
+      "value": "127.0.0.1:9007",
+      "type": "string"
+    },
+    {
+      "key": "chat",
+      "value": "127.0.0.1:9008",
+      "type": "string"
+    },
+    {
+      "key": "game",
+      "value": "127.0.0.1:9009",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "127.0.0.1:9010",
+      "type": "string"
+    },
+    {
+      "key": "admin",
+      "value": "127.0.0.1:9011",
+      "type": "string"
+    },
+    {
+      "key": "envoy",
+      "value": "127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "bearer",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

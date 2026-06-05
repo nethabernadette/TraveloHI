@@ -36,10 +36,7 @@ func (r *couponRepository) FindActive(ctx context.Context, code string) (*domain
 	return &c, nil
 }
 
-// RedeemAtomically locks the coupon row, inserts the (code, user_id) redemption
-// row, and increments the counter — all inside one transaction so a concurrent
-// duplicate redemption either fails on the redemptions primary key or sees the
-// already-incremented counter.
+
 func (r *couponRepository) RedeemAtomically(ctx context.Context, code, userID string) (*domain.Coupon, error) {
 	var redeemed *domain.Coupon
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -59,7 +56,7 @@ func (r *couponRepository) RedeemAtomically(ctx context.Context, code, userID st
 
 		red := domain.CouponRedemption{Code: code, UserID: userID, CreatedAt: time.Now().UTC()}
 		if err := tx.Create(&red).Error; err != nil {
-			// Duplicate primary key = same user already redeemed.
+			
 			return ErrDuplicate
 		}
 		if err := tx.Model(&c).Update("redeemed_count", c.RedeemedCount+1).Error; err != nil {

@@ -24,11 +24,7 @@ func (h *UserHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResp
 	return &pb.PingResponse{Message: "pong from user-service"}, nil
 }
 
-// CreateProfile is the only RPC where the user_id is trusted from the request
-// (server-to-server call from auth-service during Register). Everything else
-// sources user_id from the AuthInterceptor's ctx, ignoring the request field.
-// The inline avatar_data_url (if any) is decoded by the service layer into
-// the profile's bytea + content_type columns.
+
 func (h *UserHandler) CreateProfile(ctx context.Context, req *pb.CreateProfileRequest) (*pb.Profile, error) {
 	p, err := h.svc.CreateProfile(ctx, req)
 	if err != nil {
@@ -151,10 +147,7 @@ func (h *UserHandler) RemoveBankAccount(ctx context.Context, req *pb.RemoveBankA
 	return &commonpb.Empty{}, nil
 }
 
-// LookupUsers is a cross-service identity lookup. Callable only by admins
-// (chat-service forwards the admin's bearer when building its conversation
-// list). Returns a stripped UserInfo per requested id; missing ids are
-// silently dropped so the caller can gracefully fall back.
+
 func (h *UserHandler) LookupUsers(ctx context.Context, req *pb.LookupUsersRequest) (*pb.LookupUsersResponse, error) {
 	role, _ := interceptor.RoleFrom(ctx)
 	if role != "admin" {
@@ -179,11 +172,7 @@ func (h *UserHandler) LookupUsers(ctx context.Context, req *pb.LookupUsersReques
 	return out, nil
 }
 
-// GetPublicProfiles returns PUBLIC display identity (name + avatar) for the
-// given user ids. Unlike LookupUsers it is NOT admin-gated — it's exempted in
-// the interceptor's public-methods allowlist — because it returns only display
-// data that is already shown publicly (e.g. next to hotel reviews, which guests
-// can view). Missing ids are silently dropped so callers fall back gracefully.
+
 func (h *UserHandler) GetPublicProfiles(ctx context.Context, req *pb.LookupUsersRequest) (*pb.LookupUsersResponse, error) {
 	profiles, err := h.svc.LookupUsers(ctx, req.GetUserIds())
 	if err != nil {

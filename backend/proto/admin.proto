@@ -5,30 +5,28 @@ option go_package = "github.com/travelohi/proto/admin";
 
 import "common.proto";
 
-// AdminService is role-gated end-to-end: every RPC requires JWT.role == "admin"
-// (RoleInterceptor enforces). All mutations are persisted into admin_audit_log
-// for compliance review.
+
 service AdminService {
   rpc Ping(travelohi.common.Empty) returns (PingResponse);
 
-  // Users
+  
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
   rpc BanUser(BanUserRequest) returns (travelohi.common.Empty);
   rpc UnbanUser(UnbanUserRequest) returns (travelohi.common.Empty);
 
-  // Promos
+  
   rpc ListPromoCodes(travelohi.common.Empty) returns (ListPromoCodesResponse);
   rpc InsertPromoCode(InsertPromoCodeRequest) returns (PromoCode);
   rpc UpdatePromoCode(UpdatePromoCodeRequest) returns (PromoCode);
 
-  // Catalog onboarding (delegates to hotel-service / flight-service)
+  
   rpc InsertHotel(InsertHotelRequest) returns (InsertHotelResponse);
   rpc InsertAirline(InsertAirlineRequest) returns (InsertAirlineResponse);
 
-  // Comms
+  
   rpc SendNewsletter(SendNewsletterRequest) returns (SendNewsletterResponse);
 
-  // Audit
+  
   rpc GetAuditLog(GetAuditLogRequest) returns (AuditLogPage);
 }
 
@@ -45,10 +43,10 @@ message InsertHotelRequest {
   string country = 3;
   string description = 4;
   int32  star_rating = 5;
-  // Legacy: external URLs. Admin UI uploads use image_data + image_content_types.
+  
   repeated string images = 6;
   repeated string facility_ids = 7;
-  // Multi-file upload: byte payloads + their MIME types. Stored as bytea.
+  
   repeated bytes  image_data          = 8;
   repeated string image_content_types = 9;
 }
@@ -57,10 +55,10 @@ message InsertHotelResponse { string hotel_id = 1; string name = 2; }
 message InsertAirlineRequest {
   string code = 1;
   string name = 2;
-  // Legacy: kept for seed data. Admin UI uses logo_data instead.
+  
   string logo_url = 3;
-  // Single-file upload — the airline logo. Server stores bytea + content_type
-  // and serves it back as a `data:` URL through the Airline.logo_url field.
+  
+  
   bytes  logo_data         = 4;
   string logo_content_type = 5;
 }
@@ -79,7 +77,7 @@ message AdminUser {
 message ListUsersRequest {
   int32  page = 1;
   int32  page_size = 2;
-  string email_contains = 3;   // case-insensitive substring filter
+  string email_contains = 3;   
 }
 
 message ListUsersResponse {
@@ -114,7 +112,7 @@ message InsertPromoCodeRequest {
 message SendNewsletterRequest {
   string subject = 1;
   string body_html = 2;
-  bool   subscribers_only = 3;     // true filters to user.subscribed_to_newsletter
+  bool   subscribers_only = 3;     
 }
 
 message SendNewsletterResponse {
@@ -127,9 +125,9 @@ message GetAuditLogRequest { int32 page = 1; int32 page_size = 2; }
 message AuditLogEntry {
   string id = 1;
   string admin_user_id = 2;
-  string action = 3;        // e.g. "BAN_USER", "INSERT_PROMO", "SEND_NEWSLETTER"
-  string target = 4;        // user_id or promo_code or ""
-  string metadata_json = 5; // free-form payload
+  string action = 3;        
+  string target = 4;        
+  string metadata_json = 5; 
   int64  created_at = 6;
 }
 

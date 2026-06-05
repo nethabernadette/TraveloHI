@@ -89,9 +89,8 @@ func main() {
 	if conn := dialPeer(logger, "auth-service", env("AUTH_SERVICE_ADDR", "auth-service:9001")); conn != nil {
 		authCli = authpb.NewAuthServiceClient(conn)
 	}
-	// user-service client — chat-service uses it to enrich the admin's
-	// conversation list with the user's real identity (name + avatar).
-	// Optional; if the dial fails we fall back to email-only display.
+
+
 	var userCli userpb.UserServiceClient
 	if conn := dialPeer(logger, "user-service", env("USER_SERVICE_ADDR", "user-service:9002")); conn != nil {
 		userCli = userpb.NewUserServiceClient(conn)
@@ -112,7 +111,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Long-lived streams need keepalive tuned so idle minutes don't cull the connection.
+	
 	srv := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
 			interceptor.Recovery(logger),
@@ -151,10 +150,7 @@ func main() {
 		}
 	}()
 
-	// WebSocket transport — see docs/websocket-migration.md. The browser
-	// can't speak gRPC bidi, so the SPA connects here instead. The handler
-	// shares the same hub + repos as the gRPC handler so a browser user and
-	// a grpcurl admin can chat with each other.
+
 	wsPort := env("WS_PORT", "9108")
 	wsSrv := wsserver.New(wsserver.Deps{
 		AuthClient:    authCli,
@@ -178,8 +174,8 @@ func main() {
 
 	<-ctx.Done()
 	logger.Info("shutdown signal received, gracefully stopping")
-	// Stop the WS listener first so we don't strand a browser mid-frame
-	// while the gRPC server is still draining.
+	
+	
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelShutdown()
 	_ = httpSrv.Shutdown(shutdownCtx)

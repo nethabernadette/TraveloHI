@@ -24,9 +24,6 @@ func (h *BookingHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingR
 	return &pb.PingResponse{Message: "pong from booking-service"}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Cart
-// ---------------------------------------------------------------------------
 
 func (h *BookingHandler) AddToCart(ctx context.Context, req *pb.AddToCartRequest) (*pb.Cart, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
@@ -100,9 +97,6 @@ func (h *BookingHandler) ApplyPromo(ctx context.Context, req *pb.ApplyPromoReque
 	return cartViewToProto(view), nil
 }
 
-// ---------------------------------------------------------------------------
-// Promos
-// ---------------------------------------------------------------------------
 
 func (h *BookingHandler) ListPromoCodes(ctx context.Context, _ *commonpb.Empty) (*pb.ListPromoCodesResponse, error) {
 	rows, err := h.svc.ListPromoCodes(ctx)
@@ -116,8 +110,7 @@ func (h *BookingHandler) ListPromoCodes(ctx context.Context, _ *commonpb.Empty) 
 	return out, nil
 }
 
-// CreatePromoCode is admin-only; admin-service forwards a JWT with role=admin.
-// The role check lives here so a stolen user-JWT can't escalate.
+
 func (h *BookingHandler) CreatePromoCode(ctx context.Context, req *pb.CreatePromoCodeRequest) (*pb.PromoCode, error) {
 	role, _ := interceptor.RoleFrom(ctx)
 	if role != "admin" {
@@ -141,8 +134,7 @@ func (h *BookingHandler) CreatePromoCode(ctx context.Context, req *pb.CreateProm
 	return promoToProto(p), nil
 }
 
-// UpdatePromoCode adjusts a live promo's discount / expiry / cap. Same admin
-// gate as Create; the code is the primary key so we look it up first.
+
 func (h *BookingHandler) UpdatePromoCode(ctx context.Context, req *pb.UpdatePromoCodeRequest) (*pb.PromoCode, error) {
 	role, _ := interceptor.RoleFrom(ctx)
 	if role != "admin" {
@@ -160,9 +152,6 @@ func (h *BookingHandler) UpdatePromoCode(ctx context.Context, req *pb.UpdateProm
 	return promoToProto(p), nil
 }
 
-// ---------------------------------------------------------------------------
-// Checkout / history
-// ---------------------------------------------------------------------------
 
 func (h *BookingHandler) Checkout(ctx context.Context, req *pb.CheckoutRequest) (*pb.Order, error) {
 	uid, ok := interceptor.UserIDFrom(ctx)
@@ -202,9 +191,8 @@ func (h *BookingHandler) GetOrders(ctx context.Context, req *pb.GetOrdersRequest
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	// Attach each order's line items so the client can show them and filter
-	// flights vs hotels. Without this the list returned orders with empty
-	// items, which made the My Tickets Flights/Hotels filters show nothing.
+
+
 	orderIDs := make([]string, len(rows))
 	for i := range rows {
 		orderIDs[i] = rows[i].ID
@@ -232,9 +220,6 @@ func (h *BookingHandler) GetOrder(ctx context.Context, req *pb.GetOrderRequest) 
 	return orderToProto(o, items), nil
 }
 
-// ---------------------------------------------------------------------------
-// glue
-// ---------------------------------------------------------------------------
 
 func cartViewToProto(v *service.CartView) *pb.Cart {
 	out := &pb.Cart{

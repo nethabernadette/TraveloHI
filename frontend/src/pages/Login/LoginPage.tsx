@@ -8,8 +8,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { isValidEmail } from "../../utils/validators";
 import { safeNext } from "../../utils/safeNext";
 
-// reCAPTCHA is optional in dev (VITE_RECAPTCHA_SITE_KEY=""). When the env
-// var is set we require a captcha token before letting submit through.
+
 const RECAPTCHA_REQUIRED = !!(import.meta as { env?: { VITE_RECAPTCHA_SITE_KEY?: string } }).env?.VITE_RECAPTCHA_SITE_KEY;
 
 interface LocationState {
@@ -20,12 +19,7 @@ interface LocationState {
   email?: string;
 }
 
-// Two sign-in flows live behind a tab toggle on this page:
-//   1. Password — classic email + password (existing flow)
-//   2. OTP      — passwordless: server mails a 6-digit code, user submits it
-// Both call the same redirect logic on success (?next=… > location.state.from > "/")
-// and both pass the reCAPTCHA token. Backend enforces the captcha; setting
-// VITE_RECAPTCHA_SITE_KEY="" disables it client-side too (dev mode).
+
 type Mode = "password" | "otp";
 
 export function LoginPage() {
@@ -34,18 +28,17 @@ export function LoginPage() {
   const location = useLocation();
   const captchaRef = useRef<RecaptchaHandle>(null);
   const locationState = location.state as LocationState | null;
-  // ?reason=session_superseded means another login on this account elsewhere
-  // pushed us off. Surface a friendly banner instead of leaving the user
-  // confused about why their previous session ended.
+
+
   const expiredReason = new URLSearchParams(location.search).get("reason");
 
   const [mode, setMode] = useState<Mode>("password");
-  // Pre-fill email when arriving from /register (state.email) so the user
-  // doesn't have to retype it. Forgot-password flow uses the same convention.
+  
+  
   const [email, setEmail] = useState(locationState?.email ?? "");
   const [password, setPassword] = useState("");
 
-  // OTP state
+  
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpExpiresAt, setOtpExpiresAt] = useState(0);
@@ -62,14 +55,7 @@ export function LoginPage() {
   const passwordError = touched.password && !password ? "Password is required" : null;
   const otpError = touched.otp && otp.length !== 6 ? "Enter the 6-digit code" : null;
 
-  // Where to land after a successful sign-in:
-  //   1. Explicit ?next=… (deep-link / ProtectedRoute hand-off) — IF it passes
-  //      safeNext() (rejects external URLs, javascript:, etc.)
-  //   2. location.state.from (programmatic redirect, also sanitized)
-  //   3. role === "admin"                                          → /admin
-  //   4. fallback                                                  → /
-  // The role check only applies to the fallback path so an admin who deep-links
-  // to /history (or any non-admin URL) still lands where they asked.
+
   const redirectAfterLogin = (role: string) => {
     const nextParam = new URLSearchParams(location.search).get("next");
     const safeFromParam = safeNext(nextParam);
@@ -84,9 +70,8 @@ export function LoginPage() {
 
   const onPasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    // Hard double-submit guard: even though `busy` disables the button, a
-    // very fast double click can re-enter before React commits the state
-    // update. Bail explicitly here.
+
+
     if (busy) return;
     setError(null);
     setTouched({ email: true, password: true });
@@ -100,9 +85,8 @@ export function LoginPage() {
     }
     const captchaToken = captchaRef.current?.getValue() ?? "";
     if (RECAPTCHA_REQUIRED && !captchaToken) {
-      // Client-side fail-fast: server would reject this anyway, but a clear
-      // message ("solve the captcha") is friendlier than the generic
-      // PermissionDenied from the server's siteverify rejection.
+
+
       setError("Please complete the reCAPTCHA challenge before signing in.");
       return;
     }
@@ -118,10 +102,7 @@ export function LoginPage() {
     }
   };
 
-  // OTP step 1: ask the server to mail a code. We treat any error as a
-  // generic "couldn't send" — the server already returns success-ish for
-  // unknown emails to avoid enumeration, so this branch is only hit on
-  // genuine infrastructure failures.
+
   const onSendOtp = async () => {
     if (busy) return;
     setError(null);
@@ -146,8 +127,7 @@ export function LoginPage() {
     }
   };
 
-  // OTP step 2: submit the code + captcha. Server returns the same
-  // access+refresh pair as password login.
+
   const onOtpSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -191,7 +171,7 @@ export function LoginPage() {
         </span>
       }
     >
-      {/* Mode toggle */}
+
       <div className="auth-tabs" data-testid="login-mode-tabs" role="tablist" style={{ display: "flex", gap: 8, marginBottom: 16 }}>
         <button
           type="button"

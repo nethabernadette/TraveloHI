@@ -46,8 +46,7 @@
     }
   }
 
-  // The stage wraps the canvas in a relative container so we can layer the
-  // game-over overlay on top of it without disturbing HUD flow below.
+
   &__stage {
     position: relative;
     margin: 0 auto;
@@ -85,9 +84,7 @@
     button { min-width: 140px; }
   }
 
-  // Game-over overlay — visually a banner under the canvas. We use the same
-  // surface treatment as __center but with a tinted background so the result
-  // jumps out without obscuring the final frame above.
+
   &__overlay {
     text-align: center;
     padding: var(--sp-5);
@@ -121,8 +118,7 @@
     border: 1px solid var(--c-border);
     border-radius: var(--r-sm);
 
-    // The right-hand HP bar reads naturally as "enemy" — fill drains from
-    // right to left to mirror the player's bar.
+
     &--right {
       .game-page__hp-fill { float: right; }
     }
@@ -169,8 +165,7 @@
     li { margin: 4px 0; }
   }
 
-  // Mobile hint — only really useful below tablet width, but we render it on
-  // all sizes so users without a physical keyboard see the explanation.
+
   &__mobile-hint {
     list-style: none;
     margin-left: -18px;

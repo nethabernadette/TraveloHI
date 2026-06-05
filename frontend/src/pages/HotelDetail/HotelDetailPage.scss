@@ -14,7 +14,7 @@
     a { margin-top: var(--sp-4); display: inline-block; }
   }
 
-  // ---- Gallery ----
+  
   &__gallery {
     margin-bottom: var(--sp-6);
   }
@@ -60,7 +60,7 @@
     img { width: 100%; height: 100%; object-fit: cover; }
   }
 
-  // ---- Info ----
+  
   &__info {
     background: var(--c-bg-surface);
     border: 1px solid var(--c-border);
@@ -130,9 +130,7 @@
     color: var(--c-brand-600);
     margin-top: 2px;
 
-    // When there are no ratings yet, drop the brand color so the chip
-    // reads as neutral copy ("No ratings yet") rather than a positive
-    // score badge.
+
     &--empty {
       color: var(--c-text-muted);
       font-weight: 500;
@@ -167,7 +165,7 @@
     border: 1px solid var(--c-border);
   }
 
-  // ---- Section ----
+  
   &__section {
     background: var(--c-bg-surface);
     border: 1px solid var(--c-border);
@@ -185,7 +183,7 @@
     }
   }
 
-  // ---- Rating Bars ----
+  
   &__rating-bars {
     display: flex;
     flex-direction: column;
@@ -228,7 +226,7 @@
     color: var(--c-brand-500);
   }
 
-  // ---- Reviews ----
+  
   &__review-list {
     display: flex;
     flex-direction: column;
@@ -266,11 +264,11 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    overflow: hidden; // clip the avatar image to the circle
+    overflow: hidden; 
     line-height: 1;
   }
 
-  // Reviewer profile picture — fills the circular avatar without stretching.
+  
   &__review-avatar-img {
     width: 100%;
     height: 100%;
@@ -306,7 +304,7 @@
     line-height: 1.6;
   }
 
-  // ---- Date picker ----
+  
   &__date-picker {
     display: flex;
     gap: var(--sp-4);
@@ -315,8 +313,7 @@
     align-items: flex-end;
   }
 
-  // Stay summary chip next to the date pickers — shows either the night
-  // count or an inline date-error.
+
   &__stay-summary {
     display: flex;
     align-items: center;
@@ -333,7 +330,7 @@
     font-weight: 600;
   }
 
-  // ---- Rooms ----
+  
   &__room-list {
     display: flex;
     flex-direction: column;
@@ -353,18 +350,14 @@
 
     &:hover { border-color: var(--c-brand-400); box-shadow: var(--c-shadow); }
 
-    // Sold-out modifier — desaturate the row so the user can see at a
-    // glance which rooms are unavailable for the picked window. The Add /
-    // Buy buttons are still disabled via the `disabled` attribute.
+
     &--unavailable {
       opacity: 0.55;
       &:hover { border-color: var(--c-border); box-shadow: none; }
     }
   }
 
-  // Stay-total line under the per-night price — shows "{nights} × $price = $total".
-  // The strong wrapper inside it bumps the total so the user reads the
-  // committed amount before clicking Add / Buy.
+
   &__room-stay-total {
     font-size: var(--fs-xs);
     color: var(--c-text-muted);
@@ -436,7 +429,7 @@
     gap: 8px;
   }
 
-  // ---- Review submission form ----
+  
   &__review-form {
     margin-bottom: var(--sp-5);
     padding: var(--sp-4);
@@ -521,7 +514,7 @@
   }
 }
 
-// Admin read-only preview note (shown in place of booking buttons).
+
 .hotel-detail__admin-note {
   font-size: var(--fs-sm);
   font-style: italic;

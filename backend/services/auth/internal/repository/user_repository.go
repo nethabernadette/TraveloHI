@@ -67,7 +67,7 @@ func (r *userRepository) List(ctx context.Context, emailContains string, page, p
 	}
 	tx := r.db.WithContext(ctx).Model(&domain.User{})
 	if emailContains != "" {
-		// citext + ILIKE keeps the substring filter case-insensitive without an extra lower() call.
+		
 		tx = tx.Where("email ILIKE ?", "%"+emailContains+"%")
 	}
 	var total int64

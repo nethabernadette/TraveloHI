@@ -26,9 +26,7 @@ func (r *searchRepository) Insert(ctx context.Context, e *domain.SearchEvent) er
 	return r.db.WithContext(ctx).Create(e).Error
 }
 
-// Popular returns the top-N most frequent non-empty queries across all users.
-// Spec calls for top-5 with periodic refresh — we read live; the service-layer
-// Memcached cache absorbs the load and acts as the "periodic" refresh.
+
 func (r *searchRepository) Popular(ctx context.Context, limit int) ([]PopularTerm, error) {
 	if limit <= 0 {
 		limit = 5
@@ -45,8 +43,7 @@ func (r *searchRepository) Popular(ctx context.Context, limit int) ([]PopularTer
 	return out, err
 }
 
-// UserHistory returns the N most recent events for a user, deduplicated by query
-// so re-searching the same term doesn't push older terms out of the window.
+
 func (r *searchRepository) UserHistory(ctx context.Context, userID string, limit int) ([]domain.SearchEvent, error) {
 	if limit <= 0 {
 		limit = 3
@@ -61,9 +58,9 @@ func (r *searchRepository) UserHistory(ctx context.Context, userID string, limit
 	if err != nil {
 		return nil, err
 	}
-	// Reorder distinct-on rows by created_at DESC and cap at limit.
+	
 	if len(out) > 1 {
-		// in-place insertion sort by CreatedAt desc; N is tiny
+		
 		for i := 1; i < len(out); i++ {
 			for j := i; j > 0 && out[j-1].CreatedAt.Before(out[j].CreatedAt); j-- {
 				out[j-1], out[j] = out[j], out[j-1]

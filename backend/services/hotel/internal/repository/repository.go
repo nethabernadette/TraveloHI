@@ -11,8 +11,7 @@ import (
 
 var ErrNotFound = errors.New("not found")
 
-// HotelStats packs the four rating averages + count so we can populate the
-// `Hotel` proto in a single query.
+
 type HotelStats struct {
 	HotelID      string
 	Cleanliness  float64
@@ -23,19 +22,17 @@ type HotelStats struct {
 }
 
 type SearchQuery struct {
-	// City is an exact-match (case-insensitive) on hotels.city. Kept for
-	// callers that already know the city name. Empty = no city filter.
+	
+	
 	City string
-	// Query is a free-text fuzzy match across name / city / country /
-	// description. Used by the global navbar search so a "Gading Serpong"
-	// or "Bali" query matches hotels by location/name without forcing a
-	// specific city dropdown.
+
+
 	Query string
-	// FacilityIDs is an AND-match: the result hotel must have every listed
-	// facility. Empty = no facility filter.
+	
+	
 	FacilityIDs []string
 	MinStars    int
-	Sort        string // "rating_desc" | "price_asc" | "price_desc" | "rooms_desc" | "reviews_desc"
+	Sort        string 
 	Page        int
 	PageSize    int
 }
@@ -59,9 +56,8 @@ type RoomRepository interface {
 type ReviewRepository interface {
 	ListByHotel(ctx context.Context, hotelID string, page, pageSize int) ([]domain.Review, int64, error)
 	Insert(ctx context.Context, r *domain.Review) error
-	// ExistsByOrderItem reports whether a review already exists for a booked
-	// order item — enforces "one review per booking" (with the DB unique index
-	// as the backstop).
+
+
 	ExistsByOrderItem(ctx context.Context, orderItemID string) (bool, error)
 }
 
@@ -73,7 +69,6 @@ type FacilityRepository interface {
 	List(ctx context.Context) ([]domain.Facility, error)
 }
 
-// ---------------------------------------------------------------------------
 
 type hotelRepository struct{ db *gorm.DB }
 type roomRepository struct{ db *gorm.DB }
@@ -89,7 +84,6 @@ func NewAvailabilityRepository(db *gorm.DB) AvailabilityRepository {
 }
 func NewFacilityRepository(db *gorm.DB) FacilityRepository { return &facilityRepository{db: db} }
 
-// ---------------------------------------------------------------------------
 
 func (r *hotelRepository) FindByID(ctx context.Context, id string) (*domain.Hotel, error) {
 	var h domain.Hotel
@@ -102,14 +96,7 @@ func (r *hotelRepository) FindByID(ctx context.Context, id string) (*domain.Hote
 	return &h, nil
 }
 
-// Insert creates a hotel row plus its m2m facility links and any image rows.
-// All three live in one transaction so a half-inserted hotel can't appear
-// in Search results without its decoration.
-//
-// images is the caller's pre-built slice of HotelImage rows — either URL-only
-// (legacy / seed) or bytea-bearing (admin upload). The repository doesn't
-// distinguish; the read path in hotelViewToProto picks the right one when
-// it builds the response.
+
 func (r *hotelRepository) Insert(ctx context.Context, h *domain.Hotel, images []domain.HotelImage, facilityIDs []string) (*domain.Hotel, error) {
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(h).Error; err != nil {
@@ -150,8 +137,8 @@ func (r *hotelRepository) Search(ctx context.Context, q SearchQuery) ([]domain.H
 		tx = tx.Where("LOWER(city) = LOWER(?)", q.City)
 	}
 	if q.Query != "" {
-		// Fuzzy match across the columns users naturally type into the
-		// global search. ILIKE is the case-insensitive variant in Postgres.
+		
+		
 		needle := "%" + q.Query + "%"
 		tx = tx.Where(
 			"name ILIKE ? OR city ILIKE ? OR country ILIKE ? OR description ILIKE ?",
@@ -161,9 +148,8 @@ func (r *hotelRepository) Search(ctx context.Context, q SearchQuery) ([]domain.H
 	if q.MinStars > 0 {
 		tx = tx.Where("star_rating >= ?", q.MinStars)
 	}
-	// Facility filter: AND-match — every listed facility must be linked to
-	// the hotel. An EXISTS subquery per ID keeps the index plan simple
-	// and respects the (hotel_id, facility_id) unique key on hotel_facilities.
+
+
 	for _, fid := range q.FacilityIDs {
 		if fid == "" {
 			continue
@@ -183,24 +169,20 @@ func (r *hotelRepository) Search(ctx context.Context, q SearchQuery) ([]domain.H
 	case "rating_desc":
 		tx = tx.Order("star_rating DESC, name ASC")
 	case "price_asc", "price_desc":
-		// Sort by min room price via a correlated subquery to avoid a second round-trip.
-		// The COALESCE pushes price-less hotels to the back for ASC.
+		
+		
 		dir := "ASC"
 		if q.Sort == "price_desc" {
 			dir = "DESC"
 		}
 		tx = tx.Order("(SELECT COALESCE(MIN(base_price), 9999999999) FROM room_types WHERE room_types.hotel_id = hotels.id) " + dir + ", name ASC")
 	case "rooms_desc":
-		// Total inventory across all room types per hotel. COALESCE handles
-		// hotels with no room_types rows (would otherwise sort NULL last on
-		// some Postgres configs); the secondary "name ASC" makes ties stable
-		// so pagination doesn't shuffle on equal counts.
+
+
 		tx = tx.Order("(SELECT COALESCE(SUM(total_rooms), 0) FROM room_types WHERE room_types.hotel_id = hotels.id) DESC, name ASC")
 	case "reviews_desc":
-		// review_count is NOT denormalised on hotels — it's computed via
-		// COUNT(reviews) in StatsFor. Use a correlated subquery here so we
-		// stay schema-stable and don't risk drift from a double-write column.
-		// Postgres planner is happy with this on the seeded 5-hotel scale.
+
+
 		tx = tx.Order("(SELECT COUNT(*) FROM reviews WHERE reviews.hotel_id = hotels.id) DESC, name ASC")
 	default:
 		tx = tx.Order("name ASC")
@@ -215,7 +197,7 @@ func (r *hotelRepository) TopPopular(ctx context.Context, limit int) ([]domain.H
 	if limit <= 0 {
 		limit = 5
 	}
-	// "Popular" proxy = most reviews; ties broken by star rating.
+	
 	var rows []domain.Hotel
 	err := r.db.WithContext(ctx).
 		Table("hotels").
@@ -306,7 +288,6 @@ func (r *hotelRepository) MinPriceFor(ctx context.Context, hotelIDs []string) (m
 	return out, nil
 }
 
-// ---------------------------------------------------------------------------
 
 func (r *roomRepository) ListByHotel(ctx context.Context, hotelID string) ([]domain.RoomType, error) {
 	var out []domain.RoomType
@@ -320,7 +301,6 @@ func (r *roomRepository) IDsByHotel(ctx context.Context, hotelID string) ([]stri
 	return out, err
 }
 
-// ---------------------------------------------------------------------------
 
 func (r *reviewRepository) ListByHotel(ctx context.Context, hotelID string, page, pageSize int) ([]domain.Review, int64, error) {
 	if page < 1 {
@@ -359,7 +339,6 @@ func (r *reviewRepository) ExistsByOrderItem(ctx context.Context, orderItemID st
 	return count > 0, nil
 }
 
-// ---------------------------------------------------------------------------
 
 func (r *availRepository) Range(ctx context.Context, hotelID string, from, to time.Time) ([]domain.Availability, error) {
 	var out []domain.Availability

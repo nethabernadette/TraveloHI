@@ -66,9 +66,7 @@ func NewFlightService(d Deps) FlightService {
 	}
 }
 
-// Search returns flights along with a parallel slice of available-seat counts
-// so the handler can stamp each result with current availability without an
-// extra round-trip per flight.
+
 func (s *flightService) Search(ctx context.Context, q repository.SearchQuery) ([]domain.Flight, []int, int64, error) {
 	flights, total, err := s.flights.Search(ctx, q)
 	if err != nil {
@@ -115,10 +113,7 @@ func (s *flightService) ListAirlines(ctx context.Context) ([]domain.Airline, err
 	return out, nil
 }
 
-// InsertAirlineInput is the admin-upload payload. LogoURL is the legacy field
-// (seed code still passes it). LogoData + LogoContentType, when present,
-// store the file bytes inline as bytea; the read path rebuilds them into a
-// `data:` URL so the public Airline.logo_url just works.
+
 type InsertAirlineInput struct {
 	Code            string
 	Name            string
@@ -127,9 +122,8 @@ type InsertAirlineInput struct {
 	LogoContentType string
 }
 
-// Airline logo upload guardrails. Smaller cap than hotel photos — a logo is
-// a small graphic, not a gallery shot.
-const maxAirlineLogoBytes = 2 * 1024 * 1024 // 2 MB
+
+const maxAirlineLogoBytes = 2 * 1024 * 1024 
 
 var allowedLogoTypes = map[string]bool{
 	"image/png":  true,
@@ -143,7 +137,7 @@ func (s *flightService) InsertAirline(ctx context.Context, in InsertAirlineInput
 		if ct == "" {
 			ct = "image/png"
 		}
-		// Validate type + size server-side (the admin UI checks too).
+		
 		if !allowedLogoTypes[ct] {
 			return nil, status.Errorf(codes.InvalidArgument, "unsupported logo type %q — use PNG, JPEG, or WebP", ct)
 		}

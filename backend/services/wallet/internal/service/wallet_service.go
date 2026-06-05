@@ -69,7 +69,7 @@ func NewWalletService(d Deps) WalletService {
 		d.DefaultCurrency = "USD"
 	}
 	if d.InitialAmount <= 0 {
-		d.InitialAmount = 100_000 // 1,000.00 in minor units
+		d.InitialAmount = 100_000 
 	}
 	return &walletService{
 		ledger:          d.Ledger,
@@ -200,13 +200,7 @@ func (s *walletService) Credit(ctx context.Context, in MoveInput) (*domain.Ledge
 	})
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
-// insertWithIdempotency creates a ledger entry; if the idempotency key already
-// exists, returns the existing entry instead of erroring. Invalidates the
-// cached balance on every successful insert.
 func (s *walletService) insertWithIdempotency(ctx context.Context, e *domain.LedgerEntry) (*domain.LedgerEntry, error) {
 	err := s.ledger.Create(ctx, e)
 	switch {

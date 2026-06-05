@@ -34,7 +34,7 @@ func (r *matchRepository) Finish(ctx context.Context, id, winnerUserID, status s
 		"prize_amount": prize,
 		"ended_at":     endedAt,
 	}
-	// uuid column rejects empty strings; on a draw we set NULL instead.
+	
 	if winnerUserID == "" {
 		updates["winner_user_id"] = gorm.Expr("NULL")
 	} else {

@@ -10,13 +10,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// These tests target the small, dependency-free pieces of auth-service:
-//   - bcrypt round-trip (the password & security-answer storage primitive)
-//   - HS256 JWT issue + verify with the same secret
-//   - JTI rotation that powers single-session enforcement
-//   - email regex (used by Register input validation)
-//   - numeric OTP code generator (length + alphabet)
-// Anything that needs Postgres/Memcached belongs in an integration test.
 
 func TestBcrypt_RoundTrip(t *testing.T) {
 	hash, err := bcrypt.GenerateFromPassword([]byte("StrongPassw0rd!"), bcrypt.MinCost)
@@ -71,9 +64,8 @@ func TestJWT_WrongSecretRejected(t *testing.T) {
 }
 
 func TestSingleSession_JTIRotation(t *testing.T) {
-	// Simulate the active_sessions invariant: only the most recently issued
-	// JTI is considered valid. Validation compares the parsed JTI against the
-	// stored one; anything older is "session_superseded".
+
+
 	stored := uuid.NewString()
 
 	first := uuid.NewString()
@@ -98,7 +90,7 @@ func TestEmailRegex(t *testing.T) {
 		"user.name+1@x.com": true,
 		"no-at-sign":        false,
 		"missing@tld":       false,
-		"a@b.org":           false, // current regex is .com-only by design
+		"a@b.org":           false, 
 		"":                  false,
 	}
 	for input, want := range cases {
@@ -170,12 +162,12 @@ func TestValidateDOB(t *testing.T) {
 	if err := validateDOB("not-a-date"); err == nil {
 		t.Error("malformed DOB should fail")
 	}
-	// Under 13 (born within the last 5 years)
+	
 	soonStr := time.Now().Add(-5 * 365 * 24 * time.Hour).Format("2006-01-02")
 	if err := validateDOB(soonStr); err == nil {
 		t.Errorf("under-13 DOB %q should fail", soonStr)
 	}
-	// 25 years ago
+	
 	old := time.Now().Add(-25 * 365 * 24 * time.Hour).Format("2006-01-02")
 	if err := validateDOB(old); err != nil {
 		t.Errorf("25-year-old DOB %q should pass, got %v", old, err)
@@ -184,10 +176,10 @@ func TestValidateDOB(t *testing.T) {
 
 func TestNameRegex(t *testing.T) {
 	cases := map[string]bool{
-		"Johnny":   true,  // 6 letters
-		"Jo":       false, // too short
-		"John123":  false, // digits not allowed
-		"Two Word": true,  // space ok
+		"Johnny":   true,  
+		"Jo":       false, 
+		"John123":  false, 
+		"Two Word": true,  
 		"":         false,
 	}
 	for input, want := range cases {

@@ -1,5 +1,3 @@
-// Real gRPC-Web adapter for booking-service. All RPCs are auth-gated.
-
 import { bookingClient, authMeta } from "./client";
 import {
   ItemKind,
@@ -73,21 +71,14 @@ export async function getCart(): Promise<Cart> {
   return toCart(res);
 }
 
-// FlightAddOns carries the optional seat + luggage choices made on the
-// FlightDetailPage. Both fields are flight-only and ignored for hotel adds.
-// The backend (booking-service.lookupCatalog) refuses on a taken seat or an
-// unknown id, so a forged frontend can't bypass the seat-availability rule.
 export interface FlightAddOns {
   seatId?: string;
   luggageAddonId?: string;
 }
 
-// HotelDates carries the chosen stay window. Both fields are hotel-only and
-// ignored for flight adds. When supplied together, the backend computes the
-// number of nights and prices the row as room.basePrice × nights.
 export interface HotelDates {
-  checkInDate?: string;  // ISO YYYY-MM-DD
-  checkOutDate?: string; // ISO YYYY-MM-DD
+  checkInDate?: string;
+  checkOutDate?: string;
 }
 
 export async function addToCart(
@@ -111,10 +102,6 @@ export async function addToCart(
   return toCart(res);
 }
 
-// updateCartItemDates patches a hotel cart row's stay window. The backend
-// recomputes unit_price from the live room rate × nights so the cart total
-// stays correct. Throws on validation errors (e.g. check_out not after
-// check_in) — callers should surface the message verbatim.
 export async function updateCartItemDates(
   itemId: string,
   checkInDate: string,
@@ -160,8 +147,6 @@ export async function checkout(
     return { order: toOrder(res) };
   } catch (err) {
     const raw = (err as Error)?.message ?? "";
-    // Map common server rejections to friendly copy. The wallet debit failure
-    // arrives wrapped as "wallet debit: ... insufficient funds".
     let friendly = raw || "Checkout failed";
     const lower = raw.toLowerCase();
     if (lower.includes("insufficient")) {
@@ -191,11 +176,6 @@ function filterOrders(orders: Order[], filter?: "all" | "flights" | "hotels", se
   return out;
 }
 
-// An order is "ongoing" when it's a paid (CONFIRMED) order whose reservation
-// date (flight departure / hotel check-out) has NOT passed yet. This is the
-// PDF's definition ("ongoing means the reservation date has not passed") and
-// avoids needing a CONFIRMED→EXPIRED status cron. Orders with reservationDate
-// 0 (unknown) are treated as ongoing so nothing silently disappears.
 function isOngoing(o: Order, nowSec: number): boolean {
   if (o.status !== "CONFIRMED") return false;
   return o.reservationDate === 0 || o.reservationDate >= nowSec;
@@ -207,19 +187,9 @@ export async function getOngoingTickets(filter?: "all" | "flights" | "hotels", s
   return filterOrders(all.filter((o) => isOngoing(o, now)), filter, search);
 }
 
-// getHistoryOrders surfaces only past / inactive orders so it doesn't show
-// the same rows My Tickets does. The spec scopes History to "paid and
-// expired" plus cancelled — i.e. everything that is no longer ongoing.
-// Until a backend job flips CONFIRMED rows to EXPIRED at the booking
-// deadline, History will be limited to whatever orders are EXPIRED or
-// CANCELLED in the DB. CONFIRMED rows continue to appear on My Tickets,
-// which is the correct destination for "paid and ongoing".
 export async function getHistoryOrders(filter?: "all" | "flights" | "hotels", search?: string): Promise<Order[]> {
   const all = await getOrders();
   const now = Math.floor(Date.now() / 1000);
-  // History = anything no longer ongoing: explicitly EXPIRED/CANCELLED, OR a
-  // paid order whose reservation date has now passed (the date-derived
-  // "expired" the PDF describes, without a backend status cron).
   const past = all.filter((o) => {
     if (o.status === "EXPIRED" || o.status === "CANCELLED") return true;
     if (o.status === "CONFIRMED" && o.reservationDate > 0 && o.reservationDate < now) return true;

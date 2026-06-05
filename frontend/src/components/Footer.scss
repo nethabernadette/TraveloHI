@@ -70,9 +70,7 @@
     }
   }
 
-  // Small affordance for external links (the External wrapper appends a ↗
-  // glyph inside an aria-hidden span). Slightly faded so it reads as
-  // metadata, not as part of the link label.
+
   &__external-icon {
     font-size: 11px;
     color: var(--c-text-subtle);

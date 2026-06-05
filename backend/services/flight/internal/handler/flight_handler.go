@@ -35,7 +35,7 @@ func (h *FlightHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingRe
 func (h *FlightHandler) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
 	maxTransits := int(req.GetMaxTransits())
 	if req.GetMaxTransits() == 0 {
-		maxTransits = -1 // 0 means "no cap" from a client that didn't set it
+		maxTransits = -1 
 	}
 	flights, avail, total, err := h.svc.Search(ctx, repository.SearchQuery{
 		OriginCode:      req.GetOriginCode(),
@@ -108,9 +108,7 @@ func (h *FlightHandler) GetSeatMap(ctx context.Context, req *pb.GetSeatMapReques
 	return out, nil
 }
 
-// InsertAirline is admin-only. The flight-service treats any caller with a
-// bearer that auth-service signed as a valid token; the role check happens at
-// the admin-service entrypoint. We re-check here for defense in depth.
+
 func (h *FlightHandler) InsertAirline(ctx context.Context, req *pb.InsertAirlineRequest) (*pb.Airline, error) {
 	role, _ := roleFromCtx(ctx)
 	if role != "admin" {
@@ -191,9 +189,6 @@ func (h *FlightHandler) GetPopularDestinations(ctx context.Context, req *pb.GetP
 	return out, nil
 }
 
-// ---------------------------------------------------------------------------
-// glue
-// ---------------------------------------------------------------------------
 
 func flightToProto(f *domain.Flight, avail int) *pb.Flight {
 	return &pb.Flight{
@@ -213,9 +208,8 @@ func flightToProto(f *domain.Flight, avail int) *pb.Flight {
 }
 
 func airlineToProto(a *domain.Airline) *pb.Airline {
-	// Prefer the bytea payload (admin upload) and rebuild a `data:` URL —
-	// the frontend just sets img.src=logoUrl and we don't need a separate
-	// blob-fetch RPC. Fall back to the legacy LogoURL column for seed data.
+
+
 	logo := a.LogoURL
 	if len(a.LogoData) > 0 {
 		ct := a.LogoContentType
@@ -268,7 +262,7 @@ func sortedCols(set map[string]struct{}) []string {
 	for c := range set {
 		out = append(out, c)
 	}
-	// in-place insertion sort: column count is tiny (~6)
+	
 	for i := 1; i < len(out); i++ {
 		for j := i; j > 0 && out[j-1] > out[j]; j-- {
 			out[j-1], out[j] = out[j], out[j-1]

@@ -39,9 +39,7 @@ func (r *profileRepository) FindByID(userID string) (*domain.Profile, error) {
 	return &p, nil
 }
 
-// FindByIDs is the batch lookup used by cross-service callers (chat-service
-// pulls profiles for the admin conversation list). Missing IDs are simply
-// absent from the result — caller is expected to handle that.
+
 func (r *profileRepository) FindByIDs(userIDs []string) ([]domain.Profile, error) {
 	if len(userIDs) == 0 {
 		return nil, nil

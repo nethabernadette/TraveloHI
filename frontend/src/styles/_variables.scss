@@ -1,20 +1,18 @@
-// Design tokens. Light + dark are exposed via [data-theme] on <html> so any
-// component using these variables auto-themes on toggle. Keep this file free
-// of selectors — only :root rules.
+
 
 :root {
-  // Brand
+  
   --c-brand-500: #0064d2;
   --c-brand-600: #0057ba;
-  --c-brand-700: #003e84;       // hero / dark surfaces on light theme
+  --c-brand-700: #003e84;       
   --c-brand-400: #2b88e6;
   --c-brand-50:  #e6f0fb;
 
-  // Accent
+  
   --c-accent: #00c6ae;
   --c-accent-dark: #00a896;
 
-  // Type scale
+  
   --fs-xs:  0.75rem;
   --fs-sm:  0.875rem;
   --fs-md:  1rem;
@@ -23,7 +21,7 @@
   --fs-2xl: 2rem;
   --fs-3xl: 2.5rem;
 
-  // Spacing scale (4px grid)
+  
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -35,28 +33,18 @@
   --sp-12: 48px;
   --sp-16: 64px;
 
-  // Radius
+  
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 16px;
   --r-xl: 24px;
   --r-pill: 999px;
 
-  // Z-index
+  
   --z-toast: 100;
   --z-overlay: 200;
 
-  // Subtle, professional TraveloHI gradients. Defined centrally so pages never
-  // hardcode gradient colors. Those built from var(--c-brand-*) automatically
-  // re-resolve in dark mode (brand vars flip below); the literal-color ones
-  // (hero/auth/glow) get an explicit dark override in the dark block.
-  //   --gradient-brand : primary CTA buttons (white text — both stops are deep
-  //                      enough blue to stay AA-readable).
-  //   --gradient-cta   : highlighted CTA cards (white text).
-  //   --gradient-hero  : hero/banner backgrounds (white text).
-  //   --gradient-promo : soft tinted wash for promo/feature cards (dark text;
-  //                      brand-50 → surface so the card body text stays normal).
-  //   --gradient-glow  : faint radial accent behind heroes.
+
   --gradient-brand: linear-gradient(135deg, var(--c-brand-500) 0%, var(--c-brand-700) 100%);
   --gradient-cta:   linear-gradient(120deg, var(--c-brand-600) 0%, var(--c-brand-400) 100%);
   --gradient-hero:  linear-gradient(135deg, #0a4ea6 0%, #003e84 52%, #062744 100%);
@@ -64,12 +52,12 @@
   --gradient-auth-bg: linear-gradient(165deg, #e8f1fc 0%, var(--c-bg-page) 55%);
   --gradient-glow: radial-gradient(60% 80% at 50% 0%, rgba(0, 100, 210, 0.16), transparent 70%);
 
-  // Transitions
+  
   --transition-fast: 0.15s ease;
   --transition-med: 0.25s ease;
   --transition-slow: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 
-  // Light theme tokens
+  
   --c-bg-page:    #f4f6f8;
   --c-bg-surface: #ffffff;
   --c-bg-muted:   #f0f4fa;
@@ -89,23 +77,15 @@
   --c-shadow:     0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
   --c-shadow-lg:  0 4px 6px rgba(0, 0, 0, 0.04), 0 10px 40px rgba(0, 0, 0, 0.08);
 
-  // Selected-state background for option cards / radios (payment methods,
-  // luggage add-ons, etc.) that pair a brand-tinted surface with the regular
-  // --c-text label. In light mode this is the pale brand wash; the dark theme
-  // overrides it to a dark-appropriate translucent tint so the (now light)
-  // --c-text stays readable. The accent border keeps the "selected" cue.
+
   --c-selected-bg: var(--c-brand-50);
 }
 
 :root[data-theme="dark"] {
-  // Brand — brightened for dark mode. The light-theme brand blues (#0064d2 /
-  // #0057ba) only reach ~3:1 contrast on the dark surfaces, so brand-colored
-  // text/links/prices/accents were hard to read. These brighter values clear
-  // ~4.5:1 as text on the dark surface AND still hold ~3:1 white-on-fill for
-  // the (large, bold) primary buttons. --c-brand-50 flips to a dark translucent
-  // tint so brand-50 "highlight" backgrounds don't render as light patches.
+
+
   --c-brand-500: #3b8ae6;
-  --c-brand-600: #5b9eed;       // hover/secondary accent — slightly lighter
+  --c-brand-600: #5b9eed;       
   --c-brand-400: #6cb0f0;
   --c-brand-50:  rgba(91, 158, 237, 0.14);
 
@@ -128,14 +108,10 @@
   --c-shadow:     0 1px 3px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
   --c-shadow-lg:  0 4px 6px rgba(0, 0, 0, 0.3), 0 10px 40px rgba(0, 0, 0, 0.4);
 
-  // Dark-mode selected surface: a translucent brand-blue that blends with the
-  // dark surface beneath it, so light --c-text / --c-text-muted labels stay
-  // legible (the light-mode pale wash would render near-white and hide them).
+
   --c-selected-bg: rgba(78, 161, 255, 0.18);
 
-  // Dark-mode gradient overrides. The brand/cta/promo gradients use var(--c-brand-*)
-  // and re-resolve automatically; only the literal-color ones need a dark
-  // variant so heroes/auth backgrounds don't render as bright patches.
+
   --gradient-hero:  linear-gradient(135deg, #15243c 0%, #0e1c30 52%, #0a1320 100%);
   --gradient-auth-bg: linear-gradient(165deg, #141d2c 0%, var(--c-bg-page) 55%);
   --gradient-glow: radial-gradient(60% 80% at 50% 0%, rgba(78, 161, 255, 0.12), transparent 70%);

@@ -18,17 +18,17 @@ service FlightService {
   rpc GetLuggageOptions(GetLuggageOptionsRequest) returns (LuggageOptionsResponse);
   rpc GetPopularDestinations(GetPopularDestinationsRequest) returns (PopularDestinationsResponse);
 
-  // Admin-only (forwarded by admin-service; we re-check the bearer role)
+  
   rpc InsertAirline(InsertAirlineRequest) returns (Airline);
 }
 
 message InsertAirlineRequest {
-  string code = 1;       // IATA, e.g. "GA"
+  string code = 1;       
   string name = 2;
-  // Legacy URL field — still honored by seed code. Admin UI sends logo_data.
+  
   string logo_url = 3;
-  // Inline file upload. Stored as bytea + content_type on airlines; the public
-  // Airline.logo_url is rebuilt as `data:<mime>;base64,...` on read.
+  
+  
   bytes  logo_data         = 4;
   string logo_content_type = 5;
 }
@@ -39,14 +39,14 @@ message PingResponse {
 
 message Airline {
   string id = 1;
-  string code = 2;          // IATA
+  string code = 2;          
   string name = 3;
   string logo_url = 4;
 }
 
 message Airport {
   string id = 1;
-  string code = 2;          // IATA
+  string code = 2;          
   string name = 3;
   string city = 4;
   string country = 5;
@@ -58,10 +58,10 @@ message Flight {
   string  flight_number = 3;
   Airport origin = 4;
   Airport destination = 5;
-  int64   departure_at = 6; // unix seconds (UTC)
-  int64   arrival_at = 7;   // unix seconds
+  int64   departure_at = 6; 
+  int64   arrival_at = 7;   
   int32   transit_count = 8;
-  int64   base_price = 9;   // minor units
+  int64   base_price = 9;   
   string  currency = 10;
   int32   total_seats = 11;
   int32   available_seats = 12;
@@ -78,9 +78,9 @@ message Seat {
   string    id = 1;
   string    flight_id = 2;
   int32     row = 3;
-  string    col = 4;          // "A".."F"
+  string    col = 4;          
   SeatClass class = 5;
-  int64     price_addon = 6;  // minor units, added to flight base price
+  int64     price_addon = 6;  
   bool      is_taken = 7;
 }
 
@@ -117,10 +117,10 @@ enum FlightSort {
 message SearchRequest {
   string origin_code = 1;
   string destination_code = 2;
-  string departure_date = 3;     // YYYY-MM-DD; matched against departure_at day (UTC)
-  int32  max_transits = 4;       // -1 means no cap
-  int64  min_price = 5;          // minor units; 0 = no min
-  int64  max_price = 6;          // minor units; 0 = no max
+  string departure_date = 3;     
+  int32  max_transits = 4;       
+  int64  min_price = 5;          
+  int64  max_price = 6;          
   FlightSort sort = 7;
   int32  page = 8;
   int32  page_size = 9;

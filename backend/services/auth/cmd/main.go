@@ -65,14 +65,6 @@ func dialPeer(logger *slog.Logger, name, addr string) *grpc.ClientConn {
 	return cc
 }
 
-// seedSecurityQuestions inserts the canonical 5 questions. Idempotent and
-// safe to run on every boot. This + the AutoMigrate above are the single
-// source of truth for the auth_db schema and the security-question catalog
-// (there's no separate SQL migration runner).
-//
-// We use Assign (not Attrs) so the Text is updated even for rows that already
-// exist — this lets us correct the question wording on a redeploy without
-// wiping the table. (Attrs only applies its values on INSERT.)
 func seedSecurityQuestions(db *gorm.DB, logger *slog.Logger) {
 	seed := []domain.SecurityQuestion{
 		{ID: 1, Text: "What is your favorite childhood pet's name?"},
@@ -111,15 +103,11 @@ func main() {
 		); err != nil {
 			logger.Warn("auto-migrate failed", "err", err)
 		}
-		// AutoMigrate doesn't widen column types, so this ALTER fixes
-		// envs that were created when otp_codes.reset_token was uuid.
+		
 		if err := db.Exec("ALTER TABLE otp_codes ALTER COLUMN reset_token TYPE text USING reset_token::text").Error; err != nil {
 			logger.Warn("otp_codes.reset_token type fix skipped", "err", err)
 		}
-		// Force the activation column default to FALSE. Envs created with the
-		// old `default:true` would otherwise keep auto-activating new accounts
-		// (GORM omits the zero-value false on insert → DB default applies). New
-		// accounts must start unactivated; activation flips the flag explicitly.
+		
 		if err := db.Exec("ALTER TABLE users ALTER COLUMN is_activated SET DEFAULT false").Error; err != nil {
 			logger.Warn("users.is_activated default fix skipped", "err", err)
 		}

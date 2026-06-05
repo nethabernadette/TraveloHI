@@ -1,6 +1,5 @@
-// Package seed populates hotel_db with 5+ hotels with images, room types,
-// facilities, sample reviews, and 30 days of availability so demo flows have
-// realistic data to browse.
+
+
 package seed
 
 import (
@@ -47,7 +46,7 @@ type hotelSpec struct {
 	name        string
 	city        string
 	country     string
-	address     string // optional; synthesized from city when empty
+	address     string 
 	stars       int
 	description string
 	images      []string
@@ -58,22 +57,18 @@ type hotelSpec struct {
 type roomSpec struct {
 	name     string
 	capacity int
-	price    int64 // minor units
-	// Room amenities are synthesized from the room name in the create loop
-	// (see defaultRoomFacilities) so the positional literals stay compact.
+	price    int64 
+	
+	
 }
 
-// defaultAddress synthesizes a plausible street address when a spec doesn't
-// provide one, so every seeded hotel has an address to display. Replace with
-// real addresses by setting `address` on the spec.
+
 func defaultAddress(name, city, country string) string {
 	num := (len(name)*7 + len(city)*3) % 200 + 1
 	return fmt.Sprintf("%d %s Avenue, %s, %s", num, city, city, country)
 }
 
-// defaultRoomFacilities picks a sensible amenity set from the room name so
-// every room type shows facilities (PDF example: non-smoking, free water,
-// bathtub). Premium room names get the richer set.
+
 func defaultRoomFacilities(roomName string) []string {
 	base := []string{"Non-smoking", "Free drinking water", "Air conditioning", "Free WiFi"}
 	lower := strings.ToLower(roomName)
@@ -86,17 +81,10 @@ func defaultRoomFacilities(roomName string) []string {
 }
 
 func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.Facility) []domain.Hotel {
-	// 32 hotels across 14 cities. The list is intentionally varied along
-	// every axis we filter/sort by: city/country, star rating (3–5),
-	// price range (7k–58k minor units), facility coverage (every combo of
-	// the 8 facilities appears at least once), and room counts. Specific
-	// names that match documented test queries:
-	//   - "Atria Hotel Gading Serpong" + "Hotel Santika Gading Serpong"
-	//     for the "Gading Serpong" example query
-	//   - "Seminyak Beach Villa" + "Kuta Beachside Resort" + "Ubud Forest
-	//     Resort" for "Bali" / "Seminyak" queries
+
+
 	specs := []hotelSpec{
-		// ---- Jakarta (4) ----
+		
 		{
 			name: "Senopati Suites", city: "Jakarta", country: "Indonesia", stars: 4,
 			description: "Modern suites in the heart of South Jakarta with skyline views.",
@@ -126,7 +114,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			rooms:       []roomSpec{{"Heritage Queen", 2, 11_000}, {"Colonial Suite", 3, 19_000}},
 		},
 
-		// ---- Gading Serpong (3) — matches the documented example query ----
+		
 		{
 			name: "Atria Hotel Gading Serpong", city: "Gading Serpong", country: "Indonesia", stars: 4,
 			description: "Contemporary 4-star next to Summarecon Mall Serpong.",
@@ -149,7 +137,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			rooms:       []roomSpec{{"Standard King", 2, 7_800}, {"Executive Twin", 2, 10_200}},
 		},
 
-		// ---- Bali (5) — Denpasar / Seminyak / Kuta / Ubud / Nusa Dua ----
+		
 		{
 			name: "Ubud Forest Resort", city: "Denpasar", country: "Indonesia", stars: 5,
 			description: "Eco-luxury villas surrounded by rainforest in Ubud.",
@@ -186,7 +174,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			rooms:       []roomSpec{{"Standard", 2, 5_800}, {"Beach Bungalow", 3, 9_500}},
 		},
 
-		// ---- Singapore (3) ----
+		
 		{
 			name: "Marina Bay Skyline", city: "Singapore", country: "Singapore", stars: 5,
 			description: "Iconic Marina Bay address with infinity pool and Sentosa views.",
@@ -209,7 +197,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			rooms:       []roomSpec{{"Garden King", 2, 18_000}, {"Premier Suite", 3, 27_000}},
 		},
 
-		// ---- Kuala Lumpur (3) ----
+		
 		{
 			name: "KL Tower Boutique", city: "Kuala Lumpur", country: "Malaysia", stars: 4,
 			description: "Boutique tower hotel a short walk from KLCC and Bukit Bintang.",
@@ -232,7 +220,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			rooms:       []roomSpec{{"Twin Standard", 2, 4_500}, {"Family Quad", 4, 8_900}},
 		},
 
-		// ---- Bangkok (3) ----
+		
 		{
 			name: "Bangkok River Heritage", city: "Bangkok", country: "Thailand", stars: 4,
 			description: "Restored heritage building on the Chao Phraya river.",
@@ -255,7 +243,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			rooms:       []roomSpec{{"Bunk 4-bed", 4, 3_200}, {"Private Double", 2, 5_500}},
 		},
 
-		// ---- Other Indonesia destinations (4) ----
+		
 		{
 			name: "Borobudur Sunrise Hotel", city: "Yogyakarta", country: "Indonesia", stars: 4,
 			description: "Sunrise tours of Borobudur included with every stay.",
@@ -285,7 +273,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			rooms:       []roomSpec{{"Ocean Bungalow", 2, 28_500}, {"Dive Suite", 3, 42_000}},
 		},
 
-		// ---- Other Southeast Asia (5) ----
+		
 		{
 			name: "Hoi An Lantern Boutique", city: "Hoi An", country: "Vietnam", stars: 4,
 			description: "Riverside boutique in Hoi An's lantern-lit Ancient Town.",
@@ -322,7 +310,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			rooms:       []roomSpec{{"Beachfront King", 2, 13_500}, {"Pool Suite", 3, 22_000}},
 		},
 
-		// ---- Australia (2) ----
+		
 		{
 			name: "Sydney Harbour View", city: "Sydney", country: "Australia", stars: 5,
 			description: "Opera House views from every harbour-side room.",
@@ -355,10 +343,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 		}
 		out = append(out, row)
 
-		// images — stored as bytea ONLY (Data + ContentType), never URLs.
-		// First drop any legacy URL-format seed rows from older runs (these
-		// carried a "/images/hotel/..." or older path in `url`). Admin-uploaded
-		// images have an empty `url`, so they are never matched here and stay.
+
 		if err := db.Where("hotel_id = ? AND (url LIKE ? OR url LIKE ? OR url LIKE ?)",
 			row.ID, "/images/hotel/%", "../../../../images/hotel/%", "https://travelohi.local/hotels/%").
 			Delete(&domain.HotelImage{}).Error; err != nil {
@@ -370,10 +355,8 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 				logger.Warn("seed hotel image missing embedded asset", "hotel", row.Name, "file", fname)
 				continue
 			}
-			// Idempotent on (hotel_id, position). The raw-string Where includes
-			// position 0 (a struct condition would drop the zero value); Assign
-			// supplies the create attrs and refreshes the bytes on re-runs. No
-			// URL is written — the read path serves the bytea as a data: URL.
+
+
 			img := domain.HotelImage{}
 			if err := db.Where("hotel_id = ? AND position = ?", row.ID, i).
 				Assign(domain.HotelImage{HotelID: row.ID, Position: i, Data: data, ContentType: ct}).
@@ -382,7 +365,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			}
 		}
 
-		// facilities m2m
+		
 		for _, name := range s.facilities {
 			f, ok := facilities[name]
 			if !ok {
@@ -397,7 +380,7 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 			}
 		}
 
-		// rooms
+		
 		for _, rs := range s.rooms {
 			roomFac := strings.Join(defaultRoomFacilities(rs.name), ", ")
 			rRow := domain.RoomType{}
@@ -413,12 +396,12 @@ func seedHotels(db *gorm.DB, logger *slog.Logger, facilities map[string]domain.F
 }
 
 func seedReviews(db *gorm.DB, logger *slog.Logger, hotels []domain.Hotel) {
-	// Use a constant pseudo-user UUID so re-seeds match the same rows.
+	
 	const seedUser = "00000000-0000-0000-0000-000000000099"
 	type rev struct {
 		comment string
 		anon    bool
-		ratings [4]int // clean, comfort, location, service
+		ratings [4]int 
 	}
 	for i, h := range hotels {
 		var existing int64
@@ -431,7 +414,7 @@ func seedReviews(db *gorm.DB, logger *slog.Logger, hotels []domain.Hotel) {
 			{"Comfy beds, breakfast was just okay.", true, [4]int{4, 5, 4, 3}},
 			{"Convenient location, would book again.", true, [4]int{4, 4, 5, 4}},
 		}
-		// Vary one rating per hotel so stat aggregation differs across rows.
+		
 		for _, r := range batch {
 			row := &domain.Review{
 				HotelID:           h.ID,

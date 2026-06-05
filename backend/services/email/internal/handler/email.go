@@ -119,9 +119,7 @@ func (h *EmailHandler) SendPasswordResetEmail(ctx context.Context, req *pb.SendP
 	return &pb.SendEmailResponse{Sent: true, MessageId: id}, nil
 }
 
-// SendLoginOtpEmail is dedicated to passwordless sign-in. Distinct from
-// SendPasswordResetEmail so the subject + body copy clearly say "verify your
-// sign-in", not "reset your password" — which was the bug users reported.
+
 func (h *EmailHandler) SendLoginOtpEmail(ctx context.Context, req *pb.SendLoginOtpEmailRequest) (*pb.SendEmailResponse, error) {
 	if req.GetToEmail() == "" {
 		return nil, status.Error(codes.InvalidArgument, "to_email is required")

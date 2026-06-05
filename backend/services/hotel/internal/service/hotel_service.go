@@ -20,22 +20,18 @@ const (
 	facilityCacheKey = "hotel:facilities:list"
 	staticTTL        = 10 * time.Minute
 
-	// Per-image upload guardrails for admin hotel photos. Mirrors the
-	// allowlist + size cap the user-service enforces on avatars. Defense in
-	// depth: the admin UI also checks these, but the server is the authority.
-	maxHotelImageBytes = 5 * 1024 * 1024 // 5 MB per image
+
+	maxHotelImageBytes = 5 * 1024 * 1024 
 )
 
-// allowedImageTypes is the MIME allowlist shared by hotel (and conceptually
-// matching airline/profile) uploads.
+
 var allowedImageTypes = map[string]bool{
 	"image/png":  true,
 	"image/jpeg": true,
 	"image/webp": true,
 }
 
-// HotelView packs a Hotel domain row with its computed extras (images, facilities,
-// rating averages, review count). Used by GetHotel + Search + GetPopularHotels.
+
 type HotelView struct {
 	Hotel       domain.Hotel
 	Images      []domain.HotelImage
@@ -65,12 +61,11 @@ type InsertHotelInput struct {
 	Country     string
 	Description string
 	StarRating  int
-	// Images is the legacy URL list — kept so seed code & older clients still
-	// work. Each entry becomes one hotel_images row with only URL populated.
+	
+	
 	Images []string
-	// ImageBlobs is the admin-upload path. Each blob arrives with its own
-	// content type and ends up as one hotel_images row with bytea + ContentType
-	// populated and URL left empty.
+
+
 	ImageBlobs  []InsertImageBlob
 	FacilityIDs []string
 }
@@ -82,7 +77,7 @@ type InsertImageBlob struct {
 
 type SubmitReviewInput struct {
 	HotelID           string
-	OrderItemID       string // booking item this review is tied to (already verified by the handler)
+	OrderItemID       string 
 	Anonymous         bool
 	RatingCleanliness int
 	RatingComfort     int
@@ -240,8 +235,8 @@ func (s *hotelService) SubmitReview(ctx context.Context, userID string, in Submi
 		}
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	// One review per booked stay. Friendly pre-check; the unique index on
-	// reviews.order_item_id is the hard backstop against races.
+	
+	
 	if exists, err := s.reviews.ExistsByOrderItem(ctx, in.OrderItemID); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	} else if exists {
@@ -261,7 +256,7 @@ func (s *hotelService) SubmitReview(ctx context.Context, userID string, in Submi
 	if err := s.reviews.Insert(ctx, rev); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	// Invalidate popular cache since review counts shifted.
+	
 	_ = s.cache.Delete(popularCacheKey + "5")
 	return rev, nil
 }
@@ -273,8 +268,8 @@ func (s *hotelService) InsertHotel(ctx context.Context, in InsertHotelInput) (*H
 	if in.StarRating < 1 || in.StarRating > 5 {
 		return nil, status.Error(codes.InvalidArgument, "star_rating must be 1..5")
 	}
-	// Merge URL-only and bytea-bearing images into a single slice; the
-	// repository persists each as one row in insertion order.
+	
+	
 	images := make([]domain.HotelImage, 0, len(in.Images)+len(in.ImageBlobs))
 	for _, url := range in.Images {
 		if url == "" {
@@ -290,8 +285,8 @@ func (s *hotelService) InsertHotel(ctx context.Context, in InsertHotelInput) (*H
 		if ct == "" {
 			ct = "image/jpeg"
 		}
-		// Validate type + size server-side. Reject the whole insert with a
-		// clear message rather than silently dropping a bad image.
+		
+		
 		if !allowedImageTypes[ct] {
 			return nil, status.Errorf(codes.InvalidArgument, "unsupported image type %q — use PNG, JPEG, or WebP", ct)
 		}
@@ -318,8 +313,7 @@ func (s *hotelService) InsertHotel(ctx context.Context, in InsertHotelInput) (*H
 	return &views[0], nil
 }
 
-// fanOut hydrates a slice of hotels with images, facilities, and stat averages
-// in three batched queries instead of N+1 per-hotel calls.
+
 func (s *hotelService) fanOut(ctx context.Context, hotels []domain.Hotel) ([]HotelView, error) {
 	if len(hotels) == 0 {
 		return nil, nil

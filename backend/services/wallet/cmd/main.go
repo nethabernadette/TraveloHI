@@ -72,8 +72,7 @@ func dialAuth(logger *slog.Logger) authpb.AuthServiceClient {
 	return authpb.NewAuthServiceClient(cc)
 }
 
-// seedCoupons inserts a couple of demo codes so RedeemCoupon has something to
-// match in test/demo runs. Re-running is a no-op.
+
 func seedCoupons(db *gorm.DB, logger *slog.Logger) {
 	expires := time.Now().AddDate(1, 0, 0).UTC()
 	seed := []domain.Coupon{

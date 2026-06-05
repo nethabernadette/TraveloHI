@@ -75,9 +75,7 @@ func NewSearchService(d Deps) SearchService {
 	}
 }
 
-// Search fans out to flight + hotel in parallel via errgroup. Either catalog
-// being slow or unreachable degrades that half only; the other half still
-// returns. Anonymous calls are fine; we never need userID here.
+
 func (s *searchService) Search(ctx context.Context, in SearchInput) (*SearchResult, error) {
 	if in.PageSize <= 0 {
 		in.PageSize = 5
@@ -95,9 +93,8 @@ func (s *searchService) Search(ctx context.Context, in SearchInput) (*SearchResu
 
 	if wantFlights && s.flightCli != nil {
 		g.Go(func() error {
-			// Free-text matches against airport IATA code; we try origin first
-			// and fall back to destination so a single-leg query "DPS" still
-			// surfaces both "from Bali" and "to Bali" flights.
+
+
 			origin, err := s.flightCli.Search(gctx, &flightpb.SearchRequest{
 				OriginCode: strings.ToUpper(q),
 				PageSize:   int32(in.PageSize),
@@ -146,8 +143,7 @@ func (s *searchService) Search(ctx context.Context, in SearchInput) (*SearchResu
 	return out, nil
 }
 
-// RecordSearch is fire-and-forget — callers spawn a goroutine; we still propagate
-// the user_id (empty when anonymous) so per-user history works.
+
 func (s *searchService) RecordSearch(ctx context.Context, userID, query string, kind SearchKind) error {
 	q := strings.TrimSpace(query)
 	if q == "" {

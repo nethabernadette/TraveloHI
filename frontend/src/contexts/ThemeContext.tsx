@@ -1,7 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from "react";
 
-// ThemeContext: stores 'light' | 'dark', persists to localStorage, and writes
-// data-theme on <html> so the SCSS variables in _variables.scss flip on toggle.
 
 export type Theme = "light" | "dark";
 

@@ -21,7 +21,7 @@ const (
 	CtxRoleKey   ctxKey = "role"
 )
 
-// Only the admin-only catalog insert is auth-gated; browse RPCs stay public.
+
 var authedMethods = map[string]struct{}{
 	"/travelohi.flight.FlightService/InsertAirline": {},
 }
@@ -68,9 +68,6 @@ func RoleFrom(ctx context.Context) (string, bool) {
 	return v, ok
 }
 
-// flight-service is a public-read service: browsing flights doesn't require
-// a JWT. We expose only Logging + Recovery; auth comes back in at booking time
-// in booking-service.
 
 func Logging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {

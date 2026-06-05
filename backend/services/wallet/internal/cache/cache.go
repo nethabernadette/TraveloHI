@@ -1,5 +1,5 @@
-// Package cache wraps gomemcache; we use it to cache the per-user balance
-// scalar so GetBalance doesn't need to SUM the ledger on every call.
+
+
 package cache
 
 import (

@@ -1,8 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import ReCAPTCHA from "react-google-recaptcha";
 
-// Single place that hides the reCAPTCHA component behind a clean ref-based
-// API. Callers get .getValue() and .reset().
 
 export interface RecaptchaHandle {
   getValue: () => string;
@@ -34,12 +32,7 @@ export const Recaptcha = forwardRef<RecaptchaHandle, Props>(function Recaptcha(
     );
   }
 
-  // The Google widget is a fixed-size iframe (304×78). We can't truly stretch
-  // it without breaking its rendering, so the strategy is: center it inside a
-  // wrapper that shares the form's horizontal alignment, and let the parent
-  // card cap it via overflow-hidden + max-width on its children. On narrow
-  // screens we scale via CSS `transform: scale(...)` only if it would
-  // overflow — but we deliberately don't apply that hack by default.
+
   return (
     <div className="recaptcha-wrap">
       <ReCAPTCHA ref={inner} sitekey={SITE_KEY} onChange={onChange} />

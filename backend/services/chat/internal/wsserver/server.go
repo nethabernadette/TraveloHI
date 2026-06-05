@@ -18,10 +18,7 @@ import (
 	"github.com/travelohi/services/chat/internal/repository"
 )
 
-// Deps mirrors what the gRPC handler needs — same repos + hub + auth client.
-// The WS server publishes to the same hub the gRPC handler reads from, so a
-// browser user and a grpcurl admin can chat with each other in real time
-// (useful for local dev verification).
+
 type Deps struct {
 	AuthClient    authpb.AuthServiceClient
 	Conversations repository.ConversationRepository
@@ -36,13 +33,10 @@ type Server struct {
 	upgrader websocket.Upgrader
 }
 
-// inboundRateLimit caps the number of frames a single socket can send per
-// rolling second. Above the limit we close the socket — clients should
-// debounce typing on their side, so hitting this is a sign of misuse.
+
 const inboundRateLimit = 20
 
-// writeDeadline is the per-write timeout. WebSocket writes are synchronous,
-// so a stuck writer would back up the hub fan-out without one.
+
 const writeDeadline = 5 * time.Second
 
 func New(deps Deps) *Server {
@@ -51,14 +45,13 @@ func New(deps Deps) *Server {
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  1024,
 			WriteBufferSize: 1024,
-			// Dev: accept any origin. Production should pin the SPA's origin.
+			
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},
 	}
 }
 
-// Routes returns the HTTP mux this server registers. cmd/main.go mounts it on
-// the configured WS_PORT alongside the gRPC listener.
+
 func (s *Server) Routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws/chat", s.handleChat)
@@ -69,9 +62,7 @@ func (s *Server) Routes() *http.ServeMux {
 	return mux
 }
 
-// handleChat upgrades the HTTP request to a WebSocket and runs the per-socket
-// loop. JWT is read from `?token=...` because the browser WebSocket
-// constructor doesn't allow custom headers.
+
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	token := r.URL.Query().Get("token")
 	if token == "" {
@@ -79,9 +70,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Authenticate against auth-service. This is the same call every gRPC
-	// AuthInterceptor makes — single source of truth for "is this session
-	// still valid?"
+
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	res, err := s.deps.AuthClient.ValidateToken(ctx, &authpb.ValidateTokenRequest{AccessToken: token})
@@ -101,7 +90,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		// Upgrader has already written a 4xx; nothing more to do.
+		
 		return
 	}
 	defer func() { _ = conn.Close() }()
@@ -112,12 +101,8 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, role string) error {
-	// First frame must be hello{conversationId}. There are three modes:
-	//   - user, conversationId="" → find-or-create my single conversation
-	//   - admin, conversationId="<uuid>" → join that specific conversation
-	//   - admin, conversationId="" → global lobby (read-only fan-out of
-	//     every Publish across all conversations). Used to drive the
-	//     admin's conversation-list UI in real time.
+
+
 	var first ClientFrame
 	if err := conn.ReadJSON(&first); err != nil {
 		return err
@@ -127,9 +112,7 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, role 
 		return errors.New("first frame not hello")
 	}
 
-	// Admin lobby branch — subscribe globally, no per-conversation context.
-	// The reader loop will ignore msg/typing/seen frames in this mode since
-	// they don't carry a conversation_id we can route to.
+
 	if role == "admin" && first.ConversationID == "" {
 		sub := s.deps.Hub.SubscribeGlobal(uid, role)
 		defer s.deps.Hub.Unsubscribe(sub)
@@ -142,13 +125,11 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, role 
 		return err
 	}
 
-	// Subscribe to the hub so we receive pushes from the other side.
+	
 	sub := s.deps.Hub.Subscribe(conv.ID, uid, role)
 	defer s.deps.Hub.Unsubscribe(sub)
 
-	// Writer goroutine pumps hub events to the WebSocket. We deliberately
-	// don't share conn across goroutines for writes — only this goroutine
-	// writes; pings are scheduled from here too.
+
 	writeErr := make(chan error, 2)
 	go func() {
 		ticker := time.NewTicker(30 * time.Second)
@@ -182,14 +163,13 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, role 
 		}
 	}()
 
-	// Sliding-window rate limiter on the read side. Counts messages
-	// received in the most recent second; close if it tops inboundRateLimit.
+
 	var (
 		windowStart = time.Now()
 		windowCount = 0
 	)
 
-	// Read loop. Decoded inbound frames are dispatched by kind.
+	
 	for {
 		select {
 		case err := <-writeErr:
@@ -224,7 +204,7 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, role 
 				continue
 			}
 		case "typing":
-			// Compute receiver_id from role: admin→user_id, user→"".
+			
 			rxID := ""
 			if role == "admin" {
 				rxID = conv.UserID
@@ -239,8 +219,8 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, role 
 				}},
 			})
 		case "seen":
-			// MarkSeen flips persistent seen_at and publishes a SeenEvent
-			// so the other side flips its ✓✓ indicator.
+			
+			
 			n, err := s.deps.Messages.MarkSeen(ctx, conv.ID, uid, time.Now())
 			if err == nil && n > 0 {
 				rxID := ""
@@ -258,16 +238,14 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, role 
 				_ = s.invalidateListCache()
 			}
 		case "hello":
-			// Repeated hello is illegal but cheap to ignore.
+			
 		default:
 			s.writeError(conn, "unknown frame kind: "+msg.Kind)
 		}
 	}
 }
 
-// runLobbySocket pumps hub events for an admin lobby subscription. The
-// socket is read-only: any frame from the client other than ping is dropped.
-// We still read so the read pump exits cleanly on disconnect.
+
 func (s *Server) runLobbySocket(ctx context.Context, conn *websocket.Conn, sub *hub.Subscriber) error {
 	writeErr := make(chan error, 2)
 	go func() {
@@ -307,7 +285,7 @@ func (s *Server) runLobbySocket(ctx context.Context, conn *websocket.Conn, sub *
 			return err
 		default:
 		}
-		// Discard inbound frames in lobby mode — it's a notification feed.
+		
 		var msg ClientFrame
 		if err := conn.ReadJSON(&msg); err != nil {
 			return err
@@ -315,10 +293,7 @@ func (s *Server) runLobbySocket(ctx context.Context, conn *websocket.Conn, sub *
 	}
 }
 
-// persistAndPublish mirrors the gRPC handler's same-name method. Kept local
-// to the wsserver package so it doesn't have to import handler/. The
-// clientMsgID is echoed on the published frame so the originating client
-// can reconcile its optimistic insert.
+
 func (s *Server) persistAndPublish(ctx context.Context, convID, senderID, senderRole, body, clientMsgID string) error {
 	msg := &domain.Message{
 		ConversationID: convID,
@@ -332,8 +307,7 @@ func (s *Server) persistAndPublish(ctx context.Context, convID, senderID, sender
 	_ = s.deps.Conversations.Touch(ctx, convID, time.Now().UTC())
 	_ = s.invalidateListCache()
 
-	// receiver_id: admin replies target the conversation's user_id; user
-	// messages don't have a single admin owner so receiver_id stays "".
+
 	rxID := ""
 	if senderRole == "admin" {
 		if c, err := s.deps.Conversations.FindByID(ctx, convID); err == nil && c != nil {
@@ -355,8 +329,7 @@ func (s *Server) persistAndPublish(ctx context.Context, convID, senderID, sender
 	return nil
 }
 
-// resolveConversation: end-users always operate on their own (find-or-create);
-// admins must specify an existing conversation_id and the convo must exist.
+
 func (s *Server) resolveConversation(ctx context.Context, uid, role, requestedID string) (*domain.Conversation, error) {
 	if role == "admin" {
 		if requestedID == "" {
@@ -387,10 +360,7 @@ func (s *Server) invalidateListCache() error {
 	return nil
 }
 
-// translateServerFrame turns the proto fan-out frame into the JSON shape the
-// browser expects. Every frame carries conversation_id so the admin lobby
-// subscriber can dispatch to the right list-item / window. Empty Kind means
-// "drop this frame" — e.g. an unknown payload variant we don't speak.
+
 func translateServerFrame(f *pb.ServerFrame) ServerFrame {
 	if f == nil {
 		return ServerFrame{}
@@ -436,5 +406,5 @@ func (s *Server) writeError(conn *websocket.Conn, msg string) {
 	_ = conn.WriteJSON(ServerFrame{Kind: "error", Message: msg})
 }
 
-// Avoid an unused-import lint when this file is the only user of encoding/json.
+
 var _ = json.Marshal

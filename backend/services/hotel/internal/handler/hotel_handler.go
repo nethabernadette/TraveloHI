@@ -22,12 +22,11 @@ import (
 type HotelHandler struct {
 	pb.UnimplementedHotelServiceServer
 	svc service.HotelService
-	// userCli loads reviewer identity (name + avatar) to attach to NON-anonymous
-	// reviews. Optional: when nil or unreachable, reviews still render with a
-	// safe fallback label and no avatar (never blocks listing reviews).
+
+
 	userCli userpb.UserServiceClient
-	// bookingCli verifies a review is tied to the caller's own paid + completed
-	// hotel booking (GetOrder is user-scoped on booking-service).
+	
+	
 	bookingCli bookingpb.BookingServiceClient
 }
 
@@ -35,9 +34,7 @@ func NewHotelHandler(svc service.HotelService, userCli userpb.UserServiceClient,
 	return &HotelHandler{svc: svc, userCli: userCli, bookingCli: bookingCli}
 }
 
-// forwardAuth copies the incoming Authorization metadata onto an outgoing
-// context so a downstream user-scoped RPC (booking GetOrder) authenticates as
-// the same caller — this is what proves the booking belongs to the reviewer.
+
 func forwardAuth(ctx context.Context) context.Context {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
@@ -51,11 +48,8 @@ func (h *HotelHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingRes
 }
 
 func (h *HotelHandler) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
-	// The proto's `city` field is repurposed for the global navbar search:
-	// callers pass the raw query string (e.g. "Gading Serpong", "Bali") and
-	// the repo fuzzy-matches across name/city/country/description. Explicit
-	// "narrow to this exact city" callers (admin tools, deep links) should
-	// switch to the new query-string-based City handling on a follow-up.
+
+
 	views, total, err := h.svc.Search(ctx, repository.SearchQuery{
 		Query:       req.GetCity(),
 		FacilityIDs: req.GetFacilityIds(),
@@ -117,9 +111,8 @@ func (h *HotelHandler) GetReviews(ctx context.Context, req *pb.GetReviewsRequest
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	// Load reviewer identity for the NON-anonymous reviews in this page, so each
-	// card can show the real name + avatar. Anonymous reviews are never looked
-	// up (their UserID is already stripped by the service layer).
+
+
 	profiles := h.loadReviewerProfiles(ctx, rows)
 	out := &pb.ReviewsResponse{Page: int32(page), PageSize: int32(pageSize), Total: int32(total)}
 	for i := range rows {
@@ -173,7 +166,7 @@ func (h *HotelHandler) SubmitReview(ctx context.Context, req *pb.SubmitReviewReq
 	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "missing user context")
 	}
-	// 1) Only NORMAL users can write reviews — never admins.
+	
 	if role, _ := interceptor.RoleFrom(ctx); role == "admin" {
 		return nil, status.Error(codes.PermissionDenied, "admin accounts cannot submit customer reviews")
 	}
@@ -184,25 +177,23 @@ func (h *HotelHandler) SubmitReview(ctx context.Context, req *pb.SubmitReviewReq
 	if h.bookingCli == nil {
 		return nil, status.Error(codes.Unavailable, "booking-service unavailable")
 	}
-	// 2) Load the order from booking-service AS THE CALLER (bearer forwarded).
-	//    GetOrder is user-scoped, so a foreign order returns an error → this is
-	//    also the ownership check (no spoofing someone else's booking).
+
+
 	order, err := h.bookingCli.GetOrder(forwardAuth(ctx), &bookingpb.GetOrderRequest{Id: orderID})
 	if err != nil {
 		return nil, status.Error(codes.PermissionDenied, "no matching booking found for this review")
 	}
-	// 3) Must be PAID (CONFIRMED) ...
+	
 	if order.GetStatus() != bookingpb.OrderStatus_CONFIRMED {
 		return nil, status.Error(codes.FailedPrecondition, "you can only review a paid booking")
 	}
-	// 4) ... and COMPLETED/expired (reservation/check-out date in the past).
+	
 	resv := order.GetReservationDate()
 	if resv <= 0 || resv >= time.Now().Unix() {
 		return nil, status.Error(codes.FailedPrecondition, "you can only review a completed stay (after check-out)")
 	}
-	// 5) The reviewed item must be a HOTEL item of this order; derive the
-	//    AUTHORITATIVE hotel id from its ref_id ("<hotel_id>:<room_type_id>") —
-	//    the client-supplied hotel_id is ignored to prevent spoofing.
+
+
 	hotelID := ""
 	for _, it := range order.GetItems() {
 		if it.GetId() == orderItemID {
@@ -221,7 +212,7 @@ func (h *HotelHandler) SubmitReview(ctx context.Context, req *pb.SubmitReviewReq
 	if hotelID == "" {
 		return nil, status.Error(codes.NotFound, "order item not found in this booking")
 	}
-	// 6) Persist — the service also rejects a duplicate (one review per item).
+	
 	rev, err := h.svc.SubmitReview(ctx, uid, service.SubmitReviewInput{
 		HotelID:           hotelID,
 		OrderItemID:       orderItemID,
@@ -235,26 +226,20 @@ func (h *HotelHandler) SubmitReview(ctx context.Context, req *pb.SubmitReviewReq
 	if err != nil {
 		return nil, err
 	}
-	// Enrich the freshly-created review so the client can show the reviewer's
-	// name + avatar immediately (the page prepends this without a refetch). For
-	// anonymous reviews loadReviewerProfiles returns nothing and the mapper uses
-	// the generic label.
+
+
 	profiles := h.loadReviewerProfiles(ctx, []domain.Review{*rev})
 	return reviewToProto(rev, profiles), nil
 }
 
-// InsertHotel is admin-only — the AuthInterceptor + role check at the
-// admin-service entrypoint plus the bearer forward let us re-validate the role
-// at this call. We trust admin-service to have already gated; this handler is
-// the catalog-side concrete insert.
+
 func (h *HotelHandler) InsertHotel(ctx context.Context, req *pb.InsertHotelRequest) (*pb.Hotel, error) {
 	role, _ := interceptor.RoleFrom(ctx)
 	if role != "admin" {
 		return nil, status.Error(codes.PermissionDenied, "admin role required")
 	}
-	// Pair image_data[i] with image_content_types[i]. We don't error on a
-	// length mismatch — extra data without a content type defaults to JPEG
-	// in the service layer, and extra content types without data are ignored.
+
+
 	blobs := make([]service.InsertImageBlob, 0, len(req.GetImageData()))
 	cts := req.GetImageContentTypes()
 	for i, b := range req.GetImageData() {
@@ -280,9 +265,6 @@ func (h *HotelHandler) InsertHotel(ctx context.Context, req *pb.InsertHotelReque
 	return hotelViewToProto(created), nil
 }
 
-// ---------------------------------------------------------------------------
-// proto<->domain glue
-// ---------------------------------------------------------------------------
 
 func hotelViewToProto(v *service.HotelView) *pb.Hotel {
 	h := v.Hotel
@@ -301,9 +283,8 @@ func hotelViewToProto(v *service.HotelView) *pb.Hotel {
 		ReviewCount:    int32(v.ReviewCount),
 	}
 	for _, img := range v.Images {
-		// Prefer the bytea payload (admin upload) — rebuilt as a data URL so
-		// the frontend can render it inline without an extra fetch. Fall
-		// back to the legacy URL column (seed data / external images).
+
+
 		if len(img.Data) > 0 {
 			ct := img.ContentType
 			if ct == "" {
@@ -339,8 +320,7 @@ func roomToProto(r *domain.RoomType) *pb.RoomType {
 	}
 }
 
-// splitFacilities turns the comma-separated room_facilities column into a
-// trimmed, non-empty list for the wire.
+
 func splitFacilities(csv string) []string {
 	if csv == "" {
 		return nil
@@ -355,12 +335,7 @@ func splitFacilities(csv string) []string {
 	return out
 }
 
-// reviewToProto strips user_id and emits an "Anonymous" author label when the
-// review was submitted anonymously, so consumers never see who wrote it.
-// loadReviewerProfiles fetches public identity (name + avatar) for the
-// NON-anonymous reviews in the slice, keyed by user id. Best-effort: anonymous
-// rows are skipped, and any failure (client nil/unreachable) yields an empty
-// map so reviews still list with a fallback label. Never returns an error.
+
 func (h *HotelHandler) loadReviewerProfiles(ctx context.Context, rows []domain.Review) map[string]*userpb.UserInfo {
 	out := map[string]*userpb.UserInfo{}
 	if h.userCli == nil {
@@ -384,7 +359,7 @@ func (h *HotelHandler) loadReviewerProfiles(ctx context.Context, rows []domain.R
 	}
 	resp, err := h.userCli.GetPublicProfiles(ctx, &userpb.LookupUsersRequest{UserIds: ids})
 	if err != nil || resp == nil {
-		return out // graceful: render with fallback label, no avatar
+		return out 
 	}
 	for _, u := range resp.GetUsers() {
 		out[u.GetUserId()] = u
@@ -392,15 +367,12 @@ func (h *HotelHandler) loadReviewerProfiles(ctx context.Context, rows []domain.R
 	return out
 }
 
-// reviewToProto maps a stored review to the wire shape. Anonymity is enforced
-// here: an anonymous review NEVER carries the user id, real name, or avatar —
-// only the generic "Anonymous User" label. A non-anonymous review shows the
-// reviewer's real name + avatar when their profile was loaded.
+
 func reviewToProto(r *domain.Review, profiles map[string]*userpb.UserInfo) *pb.Review {
 	out := &pb.Review{
 		Id:                r.ID,
 		HotelId:           r.HotelID,
-		OrderItemId:       r.OrderItemID, // opaque UUID; used to mark "already reviewed"
+		OrderItemId:       r.OrderItemID, 
 		Anonymous:         r.Anonymous,
 		RatingCleanliness: int32(r.RatingCleanliness),
 		RatingComfort:     int32(r.RatingComfort),
@@ -410,7 +382,7 @@ func reviewToProto(r *domain.Review, profiles map[string]*userpb.UserInfo) *pb.R
 		CreatedAt:         r.CreatedAt.Unix(),
 	}
 	if r.Anonymous {
-		// Hide all identity. No user id, no name, no avatar.
+		
 		out.AuthorLabel = "Anonymous User"
 		return out
 	}
@@ -419,14 +391,13 @@ func reviewToProto(r *domain.Review, profiles map[string]*userpb.UserInfo) *pb.R
 		out.AuthorLabel = reviewerDisplayName(u)
 		out.AuthorAvatarUrl = buildAvatarDataURL(u.GetAvatarData(), u.GetAvatarContentType())
 	} else {
-		// Profile unavailable — show a neutral label, no avatar.
+		
 		out.AuthorLabel = "TraveloHI Guest"
 	}
 	return out
 }
 
-// reviewerDisplayName derives the name shown next to a review: full name when
-// present, else the email's local part, else a neutral fallback.
+
 func reviewerDisplayName(u *userpb.UserInfo) string {
 	name := strings.TrimSpace(u.GetFirstName() + " " + u.GetLastName())
 	if name != "" {
@@ -441,9 +412,7 @@ func reviewerDisplayName(u *userpb.UserInfo) string {
 	return "TraveloHI Guest"
 }
 
-// buildAvatarDataURL turns bytea avatar bytes + MIME into a directly-renderable
-// data URL. Empty string when there is no avatar (frontend shows a default).
-// Mirrors the chat-service helper of the same shape.
+
 func buildAvatarDataURL(data []byte, contentType string) string {
 	if len(data) == 0 || contentType == "" {
 		return ""
@@ -468,7 +437,7 @@ func sortToString(s pb.HotelSort) string {
 	}
 }
 
-// round1 rounds to one decimal place; cheaper than math.Round for this scale.
+
 func round1(v float64) float64 {
 	if v == 0 {
 		return 0

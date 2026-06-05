@@ -22,16 +22,12 @@ type EmailService interface {
 	Send(ctx context.Context, templateName, toEmail, subject string, vars any) (string, error)
 }
 
-// SMTPConfig captures everything needed to dispatch outgoing mail over the
-// STARTTLS path Gmail expects on port 587. User + Password must both be set;
-// the empty-User path (nil-auth) and implicit-TLS (port 465) variants from
-// earlier iterations were removed once Gmail STARTTLS became the only
-// supported transport.
+
 type SMTPConfig struct {
 	Host     string
 	Port     string
-	From     string // address shown in the From header (e.g. no-reply@…)
-	FromName string // optional display name (e.g. "TraveloHI") — From: "Name" <addr>
+	From     string 
+	FromName string 
 	User     string
 	Password string
 }
@@ -126,16 +122,7 @@ func (s *emailService) Send(ctx context.Context, templateName, toEmail, subject 
 	return id, nil
 }
 
-// fromHeader builds the value for the message's "From:" header. When a display
-// name is configured it renders RFC 5322 form — `"TraveloHI" <no-reply@…>` —
-// otherwise just the bare address.
-//
-// NOTE: most providers (Gmail in particular) will REWRITE this header's address
-// to the authenticated account unless `From` is the auth account itself or a
-// verified "send mail as" alias. So with a personal Gmail App Password the
-// recipient sees the Gmail address regardless of what we put here — the display
-// name is the only part reliably honored. To actually send AS no-reply@<domain>,
-// authenticate (SMTP_USER) with an account that owns that address/alias.
+
 func (s *emailService) fromHeader() string {
 	if s.smtp.FromName != "" {
 		return (&mail.Address{Name: s.smtp.FromName, Address: s.smtp.From}).String()
@@ -143,9 +130,7 @@ func (s *emailService) fromHeader() string {
 	return s.smtp.From
 }
 
-// envelopeSender returns the SMTP envelope MAIL FROM (the return-path). Gmail
-// requires this to be the authenticated account, so we use SMTP_USER when set;
-// otherwise we fall back to the From address (e.g. for local/dev SMTP).
+
 func (s *emailService) envelopeSender() string {
 	if s.smtp.User != "" {
 		return s.smtp.User
@@ -153,10 +138,7 @@ func (s *emailService) envelopeSender() string {
 	return s.smtp.From
 }
 
-// sendStartTLS drives the only supported wire path: plaintext dial → c.StartTLS
-// → PlainAuth → envelope. Matches Gmail's port-587 expectations. Always Quit()s
-// the client so the server sees a clean connection close even on a mid-envelope
-// failure.
+
 func (s *emailService) sendStartTLS(addr, toEmail string, payload []byte) error {
 	c, err := smtp.Dial(addr)
 	if err != nil {

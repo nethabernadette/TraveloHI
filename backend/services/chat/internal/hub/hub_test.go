@@ -29,7 +29,7 @@ func TestPublish_FansOutToOtherSubscribers(t *testing.T) {
 	defer h.Unsubscribe(user)
 	defer h.Unsubscribe(admin)
 
-	// User types — admin should receive, user should NOT.
+	
 	h.Publish("conv-1", "u1", newTypingFrame())
 
 	select {
@@ -45,7 +45,7 @@ func TestPublish_FansOutToOtherSubscribers(t *testing.T) {
 	case f := <-user.Out:
 		t.Errorf("user (originator) should not receive their own event, got %+v", f)
 	case <-time.After(50 * time.Millisecond):
-		// expected — no message
+		
 	}
 }
 
@@ -62,7 +62,7 @@ func TestPublish_SkipsOtherConversations(t *testing.T) {
 	case f := <-b.Out:
 		t.Errorf("subscriber on conv-2 received a conv-1 frame: %+v", f)
 	case <-time.After(50 * time.Millisecond):
-		// expected — no cross-talk
+		
 	}
 }
 
@@ -83,13 +83,12 @@ func TestPublish_DropsForSlowConsumer(t *testing.T) {
 	slow := h.Subscribe("conv-1", "slow", "user")
 	defer h.Unsubscribe(slow)
 
-	// Fill the subscriber's buffer past bufferSize without anyone reading.
+	
 	for i := 0; i < bufferSize+10; i++ {
 		h.Publish("conv-1", "sender", newTypingFrame())
 	}
-	// Publish should never block — if it did, we'd never get here.
 
-	// At most bufferSize frames should be queued; the rest are dropped.
+
 	count := 0
 	drainLoop:
 	for {

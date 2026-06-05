@@ -13,7 +13,6 @@ import (
 	"github.com/travelohi/services/hotel/internal/repository"
 )
 
-// ---- fakes ----------------------------------------------------------------
 
 type fakeHotels struct {
 	hotels map[string]*domain.Hotel
@@ -148,7 +147,6 @@ func newSvc(t *testing.T) (*hotelService, *fakeHotels, *fakeReviews) {
 	return svc, hotels, reviews
 }
 
-// ---- tests ----------------------------------------------------------------
 
 func TestGetHotel_ReturnsNotFoundOnMissing(t *testing.T) {
 	svc, _, _ := newSvc(t)
@@ -239,8 +237,8 @@ func TestSubmitReview_RejectsUnknownHotel(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected NotFound when hotel doesn't exist")
 	}
-	// Use errors.Is to assert it's the wrapped NotFound code path, not a wiring panic.
+	
 	if errors.Is(err, repository.ErrNotFound) {
-		// passes — wrapped correctly
+		
 	}
 }

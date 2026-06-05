@@ -126,9 +126,6 @@ func (h *WalletHandler) Credit(ctx context.Context, req *pb.CreditRequest) (*pb.
 	return entryToProto(e), nil
 }
 
-// ---------------------------------------------------------------------------
-// proto<->domain glue
-// ---------------------------------------------------------------------------
 
 func entryToProto(e *domain.LedgerEntry) *pb.LedgerEntry {
 	return &pb.LedgerEntry{

@@ -50,9 +50,7 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
-// authedMethods is the *allowlist* — opposite of wallet/user. Hotel browsing
-// is public; only SubmitReview requires a JWT. Anything else skips validation
-// even when a token is present.
+
 var authedMethods = map[string]struct{}{
 	"/travelohi.hotel.HotelService/SubmitReview": {},
 	"/travelohi.hotel.HotelService/InsertHotel":  {},

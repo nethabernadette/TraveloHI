@@ -11,12 +11,11 @@ import (
 	"github.com/travelohi/services/flight/internal/repository"
 )
 
-// ---- fake repositories ----------------------------------------------------
 
 type fakeFlights struct {
 	flights map[string]*domain.Flight
 	avail   map[string]int
-	calls   int // tracks how many times Search ran (for cache assertions)
+	calls   int 
 }
 
 func newFakeFlights() *fakeFlights {
@@ -34,9 +33,8 @@ func (f *fakeFlights) Search(ctx context.Context, q repository.SearchQuery) ([]d
 	f.calls++
 	var out []domain.Flight
 	for _, fl := range f.flights {
-		// SearchQuery uses an IATA code; the fake stores the same string in
-		// OriginAirportID for simplicity so the filter is testable without
-		// wiring the airports join.
+
+
 		if q.OriginCode != "" && fl.OriginAirportID != q.OriginCode {
 			continue
 		}
@@ -91,13 +89,12 @@ func newSvc(t *testing.T) (*flightService, *fakeFlights) {
 		Airlines: &fakeAirlines{rows: []domain.Airline{{ID: "a1", Code: "GA", Name: "Garuda"}}},
 		Airports: &fakeAirports{rows: []domain.Airport{{ID: "ap1", Code: "CGK", City: "Jakarta"}}},
 		Popular:  &fakePopular{rows: []domain.PopularDestination{{Rank: 1}, {Rank: 2}, {Rank: 3}}},
-		Cache:    cache.New(""), // nil cache (addr="" returns nil)
+		Cache:    cache.New(""), 
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}).(*flightService)
 	return svc, flights
 }
 
-// ---- tests ----------------------------------------------------------------
 
 func TestSearch_FilterByOrigin(t *testing.T) {
 	svc, repo := newSvc(t)

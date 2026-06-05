@@ -106,8 +106,8 @@ func validate(ctx context.Context, authCli authpb.AuthServiceClient) (context.Co
 	}
 	ctx = context.WithValue(ctx, CtxUserIDKey, res.GetUserId())
 	ctx = context.WithValue(ctx, CtxRoleKey, res.GetRole())
-	// Stash the raw bearer so chat-service can forward it to user-service
-	// (e.g. LookupUsers for the admin conversation list).
+	
+	
 	ctx = context.WithValue(ctx, CtxTokenKey, token)
 	return ctx, nil
 }
@@ -125,8 +125,7 @@ func UnaryAuth(authCli authpb.AuthServiceClient) grpc.UnaryServerInterceptor {
 	}
 }
 
-// authedStream wraps grpc.ServerStream to override Context() with the
-// auth-enriched ctx. The underlying ServerStream's ctx is immutable.
+
 type authedStream struct {
 	grpc.ServerStream
 	ctx context.Context
@@ -178,9 +177,7 @@ func TokenFrom(ctx context.Context) (string, bool) {
 	return v, ok
 }
 
-// Forward attaches the caller's bearer to an outgoing gRPC call so the
-// downstream service's AuthInterceptor and role check see the same JWT.
-// Used when chat-service calls user-service.LookupUsers on the admin's behalf.
+
 func Forward(ctx context.Context) context.Context {
 	token, ok := TokenFrom(ctx)
 	if !ok || token == "" {

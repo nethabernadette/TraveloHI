@@ -12,8 +12,7 @@ import {
 import type { ReactNode } from "react";
 import "./HomePage.scss";
 
-// Promo tile icons, keyed by promo id so the data stays icon-library-agnostic
-// (the `icon` field below is just a stable key, not an emoji).
+
 const PROMO_ICONS: Record<string, ReactNode> = {
   "pr-1": <Plane size={30} aria-hidden="true" />,
   "pr-2": <HotelIcon size={30} aria-hidden="true" />,
@@ -22,25 +21,10 @@ const PROMO_ICONS: Record<string, ReactNode> = {
   "pr-5": <Users size={30} aria-hidden="true" />,
 };
 
-// Hero-strip marketing tiles. Intentionally LOCAL — they're banner art, not
-// redeemable codes (those live in booking-service's promo_codes table and
-// surface in the cart's "Apply promo" field). The `expiresAt` field is shared
-// with that backend shape so we can swap this constant for an API call later
-// without touching the renderer:
-//
-//   const [promos, setPromos] = useState<Promo[]>([]);
-//   useEffect(() => { fetch /* admin promo list */ .then(setPromos); }, []);
-//
-// Anything with `expiresAt < now` is filtered out by `ongoingPromos` below.
-// Anything with `expiresAt = 0` (or omitted) is treated as evergreen so
-// truly "always-on" tiles don't need a sentinel date.
-//
-// Use a far-future date for evergreen demo tiles: 2099-01-01 in unix seconds.
+
 const EVERGREEN_EXPIRY = 4070908800;
 
-// `gradient` is the tile's base brand color; the renderer composes a subtle
-// 2-stop gradient from it (see home__promo-slide). `icon` is a key into
-// PROMO_ICONS above, not an emoji.
+
 const promos: Promo[] = [
   { id: "pr-1", title: "Bali Flash Sale", description: "Up to 40% off flights to Bali. Book now and save big on your tropical getaway.", gradient: "#003e84", icon: "pr-1", expiresAt: EVERGREEN_EXPIRY },
   { id: "pr-2", title: "Hotel Weekend Deal", description: "Enjoy 25% off weekend stays at 5-star hotels across Southeast Asia.", gradient: "#0057ba", icon: "pr-2", expiresAt: EVERGREEN_EXPIRY },
@@ -58,12 +42,11 @@ export function HomePage() {
   const [hotelError, setHotelError] = useState<string | null>(null);
 
   const [promoIdx, setPromoIdx] = useState(0);
-  // Paused while the user is actively interacting with the slider (hover on
-  // desktop, button click anywhere) so the rotation doesn't fight them.
+  
+  
   const [promoPaused, setPromoPaused] = useState(false);
 
-  // Filter out expired tiles. Anything with no expiresAt (or 0) is treated as
-  // evergreen so older mock entries don't suddenly disappear.
+
   const ongoingPromos = useMemo(() => {
     const nowSec = Math.floor(Date.now() / 1000);
     return promos.filter((p) => !p.expiresAt || p.expiresAt > nowSec);
@@ -80,9 +63,7 @@ export function HomePage() {
     return () => { alive = false; };
   }, []);
 
-  // Auto-rotate promos every 5s — paused while the user interacts so the
-  // page doesn't yank a slide out from under them. Re-creating the interval
-  // on every pause/resume keeps the timer aligned with the latest action.
+
   useEffect(() => {
     if (promoPaused || ongoingPromos.length <= 1) return;
     const id = setInterval(
@@ -92,16 +73,14 @@ export function HomePage() {
     return () => clearInterval(id);
   }, [promoPaused, ongoingPromos.length]);
 
-  // Clamp the active index whenever the ongoing-promo set changes so we
-  // don't point past the end.
+
   useEffect(() => {
     if (promoIdx >= ongoingPromos.length) {
       setPromoIdx(0);
     }
   }, [ongoingPromos.length, promoIdx]);
 
-  // Pause briefly after a manual click so the user can read the slide they
-  // jumped to before the auto-rotate fires again.
+
   const pauseTimerRef = useRef<number | null>(null);
   const nudgePause = (paused: boolean) => {
     setPromoPaused(paused);
@@ -127,7 +106,7 @@ export function HomePage() {
 
   return (
     <div className="home" data-testid="home-page">
-      {/* ---- Hero Section ---- */}
+
       <section className="home__hero">
         <div className="home__hero-content">
           <h1>Find your next stay<br /><span>or your next flight</span></h1>
@@ -142,12 +121,12 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ---- Promo Slider ---- */}
+
       <section className="home__section" data-testid="promo-slider" aria-label="Ongoing promotions">
         <h2><Flame size={22} aria-hidden="true" /> Hot Deals</h2>
         {ongoingPromos.length === 0 ? (
-          // Empty state — every promo is expired, or the local array was
-          // cleared. Shouldn't normally happen since the seed is evergreen.
+          
+          
           <div className="home__promo-empty" data-testid="promo-empty">
             No ongoing promotions right now. Check back soon.
           </div>
@@ -213,7 +192,7 @@ export function HomePage() {
         )}
       </section>
 
-      {/* ---- Why TraveloHI ---- */}
+      
       <section className="home__section home__why" data-testid="why-section">
         <h2>Why Travel with TraveloHI</h2>
         <div className="home__why-grid">
@@ -232,7 +211,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ---- Popular Destinations ---- */}
+      
       <section className="home__section" data-testid="popular-destinations">
         <div className="home__section-header">
           <h2><Plane size={22} aria-hidden="true" /> Popular Destinations</h2>
@@ -273,7 +252,7 @@ export function HomePage() {
         )}
       </section>
 
-      {/* ---- Popular Hotels ---- */}
+      
       <section className="home__section" data-testid="popular-hotels">
         <div className="home__section-header">
           <h2><HotelIcon size={22} aria-hidden="true" /> Popular Hotels</h2>
@@ -322,17 +301,10 @@ export function HomePage() {
   );
 }
 
-// ----------------------------------------------------------------------------
-// BookingWidget — the new hero search panel. Two tabs (Hotels / Flights),
-// each kicks the user to SearchResultPage with the correct ?type= and
-// query parameters. The widget never actually books anything — it's the
-// starting point of the search flow, matching real travel-site UX.
-// ----------------------------------------------------------------------------
 
 type WidgetTab = "hotel" | "flight";
 
-// today returns YYYY-MM-DD in the local timezone so the <input type="date">
-// defaults are sensible without pulling in date-fns.
+
 function today(offsetDays = 0): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -382,9 +354,8 @@ function HotelForm() {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // SearchResultPage already understands ?q + ?type. Pass the dates +
-    // guests + rooms through as URL params so the page can later display
-    // them in the filter sidebar (and we don't lose them on a refresh).
+
+
     const params = new URLSearchParams({
       type: "hotel",
       category: "hotel",
@@ -477,17 +448,15 @@ function FlightForm() {
   const [cabinClass, setCabinClass] = useState<"ECONOMY" | "BUSINESS" | "FIRST">("ECONOMY");
   const [airports, setAirports] = useState<Airport[]>([]);
 
-  // Airports populate both the origin + destination datalists for typeahead.
+  
   useEffect(() => {
     listAirports().then(setAirports).catch(() => setAirports([]));
   }, []);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // SearchResultPage already accepts `?origin=` and `?dest=` as IATA codes.
-    // We try to resolve free-text input to an airport code by exact match;
-    // anything else gets passed verbatim so the page's fuzzy matcher can
-    // still try to find an airport.
+
+
     const resolveCode = (s: string): string => {
       const trimmed = s.trim();
       if (!trimmed) return "";
@@ -508,8 +477,8 @@ function FlightForm() {
     const d = resolveCode(destination);
     if (o) params.set("origin", o);
     if (d) params.set("dest", d);
-    // Carry the free-text query through too — the SearchResultPage's
-    // smart-default logic uses it to pick the right tab.
+    
+    
     if (destination.trim()) params.set("q", destination.trim());
     params.set("trip", tripType);
     if (departureDate) params.set("depart", departureDate);

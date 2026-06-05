@@ -11,10 +11,10 @@ service EmailService {
   rpc SendPaymentReceipt(SendPaymentReceiptRequest) returns (SendEmailResponse);
   rpc SendNewsletter(SendNewsletterRequest) returns (SendEmailResponse);
   rpc SendPasswordResetEmail(SendPasswordResetEmailRequest) returns (SendEmailResponse);
-  // Passwordless sign-in OTP — distinct from password reset so the inbox
-  // copy clearly says "verify your login", not "reset your password".
+  
+  
   rpc SendLoginOtpEmail(SendLoginOtpEmailRequest) returns (SendEmailResponse);
-  // Confirmation that the user just successfully activated their account.
+  
   rpc SendAccountActivatedEmail(SendAccountActivatedEmailRequest) returns (SendEmailResponse);
 }
 
@@ -25,11 +25,11 @@ message PingResponse {
 message SendRegistrationEmailRequest {
   string to_email = 1;
   string first_name = 2;
-  // field 3 reserved — previously activation_url, removed in favor of pure OTP flow.
+  
   reserved 3;
   reserved "activation_url";
-  string otp_code = 4;             // 6-digit activation code
-  int64  expires_at = 5;           // unix seconds; informational ("expires HH:MM UTC")
+  string otp_code = 4;             
+  int64  expires_at = 5;           
 }
 
 message SendAccountActivatedEmailRequest {
@@ -56,14 +56,14 @@ message SendPasswordResetEmailRequest {
   string to_email = 1;
   string first_name = 2;
   string otp_code = 3;
-  int64  expires_at = 4;     // unix seconds
+  int64  expires_at = 4;     
 }
 
 message SendLoginOtpEmailRequest {
   string to_email = 1;
   string first_name = 2;
   string otp_code = 3;
-  int64  expires_at = 4;     // unix seconds
+  int64  expires_at = 4;     
 }
 
 message SendEmailResponse {

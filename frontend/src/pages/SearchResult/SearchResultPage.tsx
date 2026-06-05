@@ -1,11 +1,4 @@
-// SearchResultPage — smart tabs with per-category counts, smart default tab
-// based on which category the query actually matches, and a helpful
-// empty-state nudge that points the user to the other tab when their query
-// only matches one category.
-//
-// Layout: left sidebar = per-tab filters (flight filters only apply to
-// flights; hotel filters only apply to hotels). Main panel = results +
-// pagination. Each tab maintains its own page state.
+
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -23,11 +16,11 @@ type Category = "all" | "flight" | "hotel";
 
 export function SearchResultPage() {
   const [params, setParams] = useSearchParams();
-  const explicitTab = params.get("type") as Tab | null; // user-clicked tab
+  const explicitTab = params.get("type") as Tab | null; 
   const category = (params.get("category") as Category) || "all";
   const query = params.get("q") ?? "";
 
-  // Per-tab page state — flights and hotels paginate independently.
+  
   const [flightPage, setFlightPage] = useState(1);
   const [hotelPage, setHotelPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -38,21 +31,16 @@ export function SearchResultPage() {
   const [hotelTotal, setHotelTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Per-tab filters.
+  
   const [flightSort, setFlightSort] = useState<FlightSearchParams["sort"]>("price_asc");
   const [maxTransits, setMaxTransits] = useState(-1);
   const [originCode, setOriginCode] = useState(params.get("origin") ?? "");
   const [destCode, setDestCode] = useState(params.get("dest") ?? "");
-  // Airline filter — applied post-fetch on the current page because the
-  // backend's flight.SearchRequest has no airline param. Limitation:
-  // since filtering happens after the backend pages results, picking an
-  // airline can yield "0 results" on the current page even when other
-  // pages would have matches. The "Reset filters" button clears it.
+
+
   const [airlineId, setAirlineId] = useState<string>("");
-  // Price-range filter — value is in major units of the user's current
-  // currency context. We translate to the backend's USD minor units at
-  // request time, so flipping IDR ↔ USD doesn't accidentally change the
-  // sent price; the displayed inputs do show in current currency.
+
+
   const [flightMinPrice, setFlightMinPrice] = useState<string>("");
   const [flightMaxPrice, setFlightMaxPrice] = useState<string>("");
 
@@ -66,10 +54,7 @@ export function SearchResultPage() {
   const [airlines, setAirlines] = useState<Airline[]>([]);
   const [allFacilities, setAllFacilities] = useState<Facility[]>([]);
 
-  // Track whether the user has manually selected a tab. Once they do, the
-  // smart-default logic stops overriding their choice. The ref + URL `?type=`
-  // both encode this: URL is source of truth across reloads/back-navigation,
-  // ref handles in-session state so refetches don't fight the user.
+
   const userPickedTabRef = useRef<boolean>(explicitTab !== null);
 
   useEffect(() => {
@@ -78,34 +63,26 @@ export function SearchResultPage() {
     listFacilities().then(setAllFacilities).catch(() => setAllFacilities([]));
   }, []);
 
-  // Whenever the query changes from the navbar, reset to "smart default"
-  // mode — the user hasn't picked a tab for this new query yet.
+
   useEffect(() => {
     if (explicitTab === null) userPickedTabRef.current = false;
     setFlightPage(1);
     setHotelPage(1);
   }, [query, category, explicitTab]);
 
-  // Fetch BOTH categories every time the inputs change. We need accurate
-  // counts on both tabs so the badges ("Flights (0) · Hotels (12)") and the
-  // smart-default logic are correct. Per-tab filters still apply only to
-  // their own results — flight filters don't shrink hotel counts and vice
-  // versa.
+
   const fetchResults = useCallback(async () => {
     setLoading(true);
     try {
-      // Price-range inputs are user-typed major-unit numbers. Translate
-      // through Number() and convert to minor units (× 100) for the wire.
-      // Empty / NaN / negative → 0 = "no bound" on both sides.
+
+
       const toMinor = (raw: string): number => {
         const n = Number(raw);
         if (!Number.isFinite(n) || n <= 0) return 0;
         return Math.round(n * 100);
       };
 
-      // Flight search uses origin / dest code filters when set, the global
-      // query when not. When the category toggle excludes flights we still
-      // fetch a single-row preview to know the count for the empty-state nudge.
+
       const flightFetchSize = category === "hotel" ? 1 : pageSize;
       const flightP = searchFlights({
         originCode: originCode || undefined,
@@ -124,21 +101,16 @@ export function SearchResultPage() {
         city: query || undefined,
         minStars: minStars || undefined,
         facilityIds: selectedFacilities.length ? selectedFacilities : undefined,
-        // Note: hotel.proto's SearchRequest has no min/max price field, so
-        // we don't forward these — the filter is applied below on the
-        // hydrated `hotel.minPrice` instead. Limitation documented in the
-        // post-edit report.
+
+
         sort: hotelSort,
         page: hotelPage,
         pageSize: hotelFetchSize,
       }).catch(() => ({ hotels: [] as Hotel[], total: 0, page: 1, pageSize: 20 }));
 
       const [f, h] = await Promise.all([flightP, hotelP]);
-      // Apply the airline filter post-fetch — backend's SearchRequest has
-      // no airline_id field. Same pattern for hotel price range: the hotel
-      // proto has no min/max price either. Both filters narrow the CURRENT
-      // page only; flagged in the post-edit notes as a limitation. Total
-      // stays aligned with what we display so pagination doesn't lie.
+
+
       const filteredFlights = airlineId
         ? f.flights.filter((fl) => fl.airline.id === airlineId)
         : f.flights;
@@ -169,19 +141,17 @@ export function SearchResultPage() {
 
   useEffect(() => { fetchResults(); }, [fetchResults]);
 
-  // Smart default tab — runs after counts come in, only when the user
-  // hasn't explicitly picked a tab for this query.
+
   const tab: Tab = useMemo(() => {
     if (explicitTab === "flight" || explicitTab === "hotel") return explicitTab;
     if (userPickedTabRef.current) {
-      // Fallback to whatever's currently in the URL or flight.
+      
       return (params.get("type") as Tab) || "flight";
     }
     if (category === "flight") return "flight";
     if (category === "hotel") return "hotel";
-    // category = all: pick the category with results, or with more results
-    // when both have some. Bias to hotels when counts are tied because the
-    // global search is most often a location-style query.
+
+
     if (flightTotal === 0 && hotelTotal > 0) return "hotel";
     if (hotelTotal === 0 && flightTotal > 0) return "flight";
     if (hotelTotal > flightTotal) return "hotel";
@@ -198,11 +168,7 @@ export function SearchResultPage() {
     setHotelPage(1);
   };
 
-  // resetFilters wipes every filter on the active tab and snaps page to 1.
-  // Origin / destination are kept because they're part of the search intent
-  // from the navbar; the user can clear those by clicking 'All origins'
-  // from the existing select. pageSize is preserved because it's a viewing
-  // preference, not a filter.
+
   const resetFilters = () => {
     if (tab === "flight") {
       setMaxTransits(-1);
@@ -228,7 +194,7 @@ export function SearchResultPage() {
 
   return (
     <div className="search" data-testid="search-page">
-      {/* Tabs with per-category counts */}
+
       <div className="search__tabs" data-testid="search-tabs">
         <button
           className={`search__tab ${tab === "flight" ? "active" : ""}`}
@@ -247,7 +213,7 @@ export function SearchResultPage() {
       </div>
 
       <div className="search__layout">
-        {/* ---- Sidebar filters ---- */}
+        
         <aside className="search__sidebar" data-testid="search-filters">
           <div className="search__filters-head">
             <h3>Filters</h3>
@@ -355,10 +321,8 @@ export function SearchResultPage() {
                         checked={selectedFacilities.includes(f.id)}
                         onChange={() => toggleFacility(f.id)}
                       />
-                      {/* `icon` in the proto is an internal code (e.g. "wifi"),
-                          not an emoji — rendering it as a prefix produced the
-                          "wifi Free WiFi" duplication. Drop until we wire a
-                          real icon font/glyph mapping. */}
+
+
                       <span>{f.name}</span>
                     </label>
                   ))}
@@ -411,7 +375,7 @@ export function SearchResultPage() {
           </div>
         </aside>
 
-        {/* ---- Results ---- */}
+        
         <div className="search__results">
           <div className="search__results-header">
             <span className="search__results-count" data-testid="results-count">
@@ -428,7 +392,7 @@ export function SearchResultPage() {
             </div>
           )}
 
-          {/* Empty state with cross-category nudge */}
+          
           {!loading && tab === "flight" && flightResults.length === 0 && (
             <EmptyState
               icon={<Plane size={28} aria-hidden="true" />}
@@ -509,8 +473,8 @@ export function SearchResultPage() {
                 </div>
                 <div className="search__hotel-facilities">
                   {h.facilities.slice(0, 4).map((f) => (
-                    // Same icon-code rationale as the filter sidebar — drop the
-                    // textual code prefix so we don't render "wifi Free WiFi".
+                    
+                    
                     <span key={f.id} className="search__facility-badge">{f.name}</span>
                   ))}
                   {h.facilities.length > 4 && <span className="search__facility-badge">+{h.facilities.length - 4}</span>}
@@ -529,7 +493,7 @@ export function SearchResultPage() {
             </Link>
           ))}
 
-          {/* Pagination — only for the active tab */}
+          
           {!loading && totalPages > 1 && (
             <div className="search__pagination" data-testid="pagination">
               <button disabled={activePage <= 1} onClick={() => setActivePage(activePage - 1)}><ArrowLeft size={14} aria-hidden="true" /> Prev</button>
@@ -543,9 +507,7 @@ export function SearchResultPage() {
   );
 }
 
-// EmptyState — renders the icon + headline + (optionally) a nudge to the
-// other tab when there ARE matches over there. The "View X results" button
-// flips the tab in one click instead of leaving the user stuck.
+
 function EmptyState({
   icon,
   title,

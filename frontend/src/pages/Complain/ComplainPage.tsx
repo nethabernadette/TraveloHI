@@ -1,34 +1,3 @@
-// ComplainPage — real-messaging-app behavior.
-//
-// Sending:
-//   - Press Enter to send. Shift+Enter inserts a newline (kept from the
-//     existing composer). The "Send" button still works.
-//   - On send, we insert an OPTIMISTIC bubble at the bottom immediately
-//     with status="sending" (no checkmark). When the server echoes the
-//     message back over the WS, we replace the optimistic row with the
-//     authoritative one (matching by clientMsgId) and flip status to
-//     ✓ "sent". When the recipient marks the conversation seen, the
-//     server publishes a SeenEvent and the bubble flips to ✓✓.
-//
-// Identity:
-//   - Admin's list and chat header pull the user's REAL first_name +
-//     last_name + avatar from user-service via the new chat-service
-//     enrichment in ListConversations. Falls back to email/initials if
-//     user-service is unreachable.
-//
-// Separate conversations:
-//   - Admin panel is keyed by conversation_id so React remounts the panel
-//     (and its WS) on switch. Frames from another conversation are
-//     defensively filtered before they touch state. Each conversation has
-//     its own ws subscription so messages can never bleed across.
-//
-// Real-time:
-//   - Per-conversation WS for messages/typing/seen. Admin also opens a
-//     lobby WS (no conversationId) for live unread bumps on the list.
-//   - 300ms-debounced search input forwards the search term to
-//     chat.ListConversations on the backend (which matches across email +
-//     first_name + last_name + full_name).
-
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { ChatSocket } from "../../ws/chat";
@@ -47,10 +16,6 @@ export function ComplainPage() {
   }
   return isAdmin ? <AdminComplainView /> : <UserComplainView />;
 }
-
-// ---------------------------------------------------------------------------
-// User view
-// ---------------------------------------------------------------------------
 
 function UserComplainView() {
   const { state } = useAuth();
@@ -101,11 +66,11 @@ function UserComplainView() {
       socketRef.current = null;
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [myUserId]);
 
   function handleIncomingMessage(m: IncomingMsg) {
-    // Capture conv id from first frame if we didn't learn it from history.
+    
     if (!conversationIdRef.current && m.conversationId) {
       setConversationId(m.conversationId);
       conversationIdRef.current = m.conversationId;
@@ -136,7 +101,7 @@ function UserComplainView() {
     el.scrollTop = el.scrollHeight;
   }, [messages.length, otherTyping]);
 
-  // Seed lastSeenAt from persisted seen_at so ✓✓ stays put after refresh.
+  
   useEffect(() => {
     let highest = 0;
     for (const m of messages) {
@@ -146,10 +111,7 @@ function UserComplainView() {
     }
     if (highest > 0) setLastSeenAt((prev) => (highest > prev ? highest : prev));
   }, [messages, myUserId]);
-
-  // Mark inbound messages seen once the WS is OPEN and history has loaded.
-  // This is what flips the ADMIN's bubbles from ✓ to ✓✓ — the SeenEvent the
-  // server publishes on MarkSeen reaches them on the other side.
+  
   useEffect(() => {
     if (!connected || messages.length === 0) return;
     socketRef.current?.sendSeen();
@@ -175,9 +137,7 @@ function UserComplainView() {
   const onDraftChange = (value: string) => {
     setDraft(value);
     if (!socketRef.current) return;
-    // Only push typing=true on the first keystroke per session, and on
-    // every keystroke we postpone the auto-clear by another 1.5s. Empty
-    // input fires typing=false immediately.
+    
     if (value.length === 0) {
       if (typingTimer.current) window.clearTimeout(typingTimer.current);
       typingTimer.current = null;
@@ -231,9 +191,6 @@ function UserComplainView() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Admin view
-// ---------------------------------------------------------------------------
 
 function AdminComplainView() {
   const { state } = useAuth();
@@ -252,16 +209,11 @@ function AdminComplainView() {
   const selectedRef = useRef<Conversation | null>(null);
   selectedRef.current = selected;
 
-  // 300 ms debounce — keystrokes don't fire a network call each.
+  
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedSearch(searchInput.trim()), 300);
     return () => window.clearTimeout(t);
   }, [searchInput]);
-
-  // Fetch the list whenever the debounced search settles. The currently-
-  // selected conversation is preserved even if the new list doesn't
-  // include it; the panel just shows the previous header until the admin
-  // clicks a different row.
   useEffect(() => {
     let cancelled = false;
     setLoadingList(true);
@@ -276,12 +228,7 @@ function AdminComplainView() {
       });
     return () => { cancelled = true; };
   }, [debouncedSearch]);
-
-  // Stash debouncedSearch in a ref so refreshList can read it without
-  // recreating its identity on every keystroke. Critical: this prevents
-  // AdminConversationPanel's WS from tearing down/reconnecting every time
-  // the parent re-renders — which was killing typing-indicator state mid-
-  // session (the new socket hadn't received the typing event yet).
+  
   const debouncedSearchRef = useRef(debouncedSearch);
   debouncedSearchRef.current = debouncedSearch;
   const refreshList = useCallback(async () => {
@@ -289,9 +236,7 @@ function AdminComplainView() {
     setConversations(rows);
     return rows;
   }, []);
-
-  // Admin lobby socket — bumps unread on incoming messages for inactive
-  // conversations and refreshes the list to pick up new conversations.
+  
   useEffect(() => {
     const ws = new ChatSocket({
       onOpen: () => setLobbyConnected(true),
@@ -331,7 +276,7 @@ function AdminComplainView() {
       lobbyRef.current = null;
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [myUserId]);
 
   const handleSelect = (c: Conversation) => {
@@ -456,21 +401,12 @@ function AdminConversationPanel({ conversation, onListRefresh }: { conversation:
       socketRef.current = null;
     };
   }, [conversation.id, myUserId, onListRefresh]);
-
-  // Mark the conversation seen once BOTH conditions are met: the WS is
-  // OPEN and we have messages loaded. ChatSocket.send() silently no-ops
-  // when the socket is still CONNECTING, so firing seen too early before
-  // the socket has opened would lose the event — and the sender would
-  // never flip from ✓ to ✓✓.
+  
   useEffect(() => {
     if (!connected || messages.length === 0) return;
     socketRef.current?.sendSeen();
   }, [conversation.id, connected, messages.length > 0]);
 
-  // Seed lastSeenAt from history so messages with persisted seen_at on the
-  // DB row light ✓✓ immediately on load. Without this, only NEW SeenEvents
-  // (which won't fire if the receiver has already read everything) would
-  // flip the ticks — meaning a refresh would silently drop ✓✓ back to ✓.
   useEffect(() => {
     let highest = 0;
     for (const m of messages) {
@@ -507,9 +443,7 @@ function AdminConversationPanel({ conversation, onListRefresh }: { conversation:
   const onDraftChange = (value: string) => {
     setDraft(value);
     if (!socketRef.current) return;
-    // Only push typing=true on the first keystroke per session, and on
-    // every keystroke we postpone the auto-clear by another 1.5s. Empty
-    // input fires typing=false immediately.
+    
     if (value.length === 0) {
       if (typingTimer.current) window.clearTimeout(typingTimer.current);
       typingTimer.current = null;
@@ -563,15 +497,6 @@ function AdminConversationPanel({ conversation, onListRefresh }: { conversation:
   );
 }
 
-// ---------------------------------------------------------------------------
-// Shared — optimistic insert, send path, reconciliation, ticks
-// ---------------------------------------------------------------------------
-
-// submitMessage drops an optimistic bubble in the local state and ships the
-// real send over the WS. The server echoes the message back (including the
-// clientMsgId) which reconcileMessage uses to swap the optimistic row for
-// the authoritative one. If the WS is closed, we fall back to the unary
-// SendMessage RPC so the message still goes through.
 function submitMessage(args: {
   body: string;
   myUserId: string;
@@ -581,9 +506,7 @@ function submitMessage(args: {
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
 }) {
   const clientMsgId = `local-${Math.random().toString(36).slice(2)}-${performance.now().toFixed(0)}`;
-  // performance.now() is monotonic and doesn't need a clock — fine for an
-  // id. createdAt uses Date.now()/1000 only for the optimistic placeholder;
-  // the server's authoritative timestamp replaces it on echo.
+  
   const nowSec = Math.floor(Date.now() / 1000);
   const optimistic: ChatMessage = {
     id: clientMsgId,
@@ -603,21 +526,16 @@ function submitMessage(args: {
     args.socket!.sendMessage(args.body, clientMsgId);
     return;
   }
-  // Fallback path — WS down. Use the unary RPC. The response gives us the
-  // server message; insert it and remove the optimistic row.
+  
+  
   sendMessageRpc(args.conversationId, args.body, clientMsgId)
     .then((m) => {
       args.setMessages((prev) => replaceOptimistic(prev, clientMsgId, m));
     })
     .catch(() => {
-      // Leave the optimistic row in place; UI shows "sending…" forever.
-      // A retry button could be wired in, but is out of scope.
     });
 }
 
-// reconcileMessage merges an incoming server message into the bubble list.
-// - If it carries a clientMsgId matching one of our optimistic rows, swap.
-// - Otherwise just append (de-duplicating by server id).
 function reconcileMessage(prev: ChatMessage[], m: IncomingMsg, myUserId: string): ChatMessage[] {
   const server: ChatMessage = {
     id: m.id,
@@ -628,8 +546,6 @@ function reconcileMessage(prev: ChatMessage[], m: IncomingMsg, myUserId: string)
     createdAt: m.createdAt,
     seenAt: m.seenAt ?? 0,
   };
-  // Reconcile via clientMsgId when we (the sender) are getting back our
-  // own echo. This works only for our own messages.
   if (m.clientMsgId && m.senderUserId === myUserId) {
     const idx = prev.findIndex((p) => p.clientMsgId === m.clientMsgId);
     if (idx >= 0) {
@@ -638,7 +554,6 @@ function reconcileMessage(prev: ChatMessage[], m: IncomingMsg, myUserId: string)
       return copy;
     }
   }
-  // De-dupe by server id (covers reconnect-replays).
   if (prev.some((p) => p.id === server.id)) return prev;
   return [...prev, server];
 }
@@ -651,30 +566,13 @@ function replaceOptimistic(prev: ChatMessage[], clientMsgId: string, server: Cha
   return copy;
 }
 
-// isOwnMessage is the SINGLE source of truth for which side of the window a
-// bubble renders on. We compare the message's persisted sender_id against
-// the currently-logged-in user_id — purely. The decision must not depend on
-// role, page, or which view rendered the bubble; otherwise a message would
-// flip sides when the same conversation is reopened in a different context.
 function isOwnMessage(m: ChatMessage, currentUserId: string): boolean {
   return !!currentUserId && m.senderId === currentUserId;
 }
 
 function MessageBubble({ m, currentUserId, lastSeenAt }: { m: ChatMessage; currentUserId: string; lastSeenAt: number }) {
   const mine = isOwnMessage(m, currentUserId);
-  // Status precedence:
-  //   pending (no server ack yet) →  · sending
-  //   confirmed, not seen          →  ✓
-  //   confirmed, seen              →  ✓✓ (the other side has read it)
-  //
-  // "Seen" is evaluated against TWO independent sources so the indicator
-  // survives a refresh:
-  //   1. m.seenAt — the persisted per-message timestamp. getMessages loads
-  //      this from the DB, so an already-read message lights ✓✓ instantly
-  //      on page load.
-  //   2. lastSeenAt — the live conversation-wide marker from SeenEvent
-  //      frames. Upgrades messages still in flight (or messages whose row
-  //      we received before the SeenEvent landed) to ✓✓.
+
   const seen = mine && !m.pending && (
     (m.seenAt && m.seenAt > 0) ||
     (lastSeenAt > 0 && m.createdAt <= lastSeenAt)
@@ -715,8 +613,6 @@ function Composer({
   placeholder: string;
   disabled?: boolean;
 }) {
-  // Enter sends; Shift+Enter inserts a newline. The composer is a textarea
-  // for that reason — the existing <input> would never see a newline char.
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -741,12 +637,6 @@ function Composer({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Loading skeletons (PDF: "loading skeleton" for Message List + Chat Window)
-// ---------------------------------------------------------------------------
-
-// Chat-window skeleton — alternating left/right message bubbles that pulse
-// while the message history loads.
 function MessagesSkeleton() {
   const rows = [false, true, false, true, false, true];
   return (
@@ -762,7 +652,6 @@ function MessagesSkeleton() {
   );
 }
 
-// Message-list skeleton — conversation rows (avatar + two text lines).
 function ConversationListSkeleton() {
   return (
     <div className="complain-page__list-skeletons" data-testid="conversations-skeleton" aria-hidden>
@@ -779,11 +668,6 @@ function ConversationListSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Identity helpers — real first/last name + avatar with email-derived
-// fallback for legacy conversations the user-service can't enrich.
-// ---------------------------------------------------------------------------
-
 function displayName(c?: Conversation | null): string {
   if (!c) return "";
   const full = `${c.userFirstName ?? ""} ${c.userLastName ?? ""}`.trim();
@@ -793,13 +677,6 @@ function displayName(c?: Conversation | null): string {
   return "Unknown user";
 }
 
-// AvatarFor renders the conversation's avatar — either the persisted image
-// served as a data URL, or initials derived from the user's name/email.
-// The component is intentionally hook-free: previously a `useMemo` lived
-// after an early `return`, which broke the Rules of Hooks the moment a row
-// flipped between "has avatar" and "no avatar" (e.g. when user-service's
-// LookupUsers result lands and patches `userAvatarUrl` in on a re-render).
-// `initialsOf` is a cheap string call — no memoisation needed.
 function AvatarFor({ conv }: { conv: Conversation }) {
   if (conv.userAvatarUrl) {
     return (
@@ -857,8 +734,6 @@ function showIncomingToast(
   ) {
     try {
       new Notification(from, { body: preview });
-    } catch {
-      /* notification suppressed */
-    }
+    } catch {}
   }
 }

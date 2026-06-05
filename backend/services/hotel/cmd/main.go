@@ -55,9 +55,7 @@ func dialAuth(logger *slog.Logger) authpb.AuthServiceClient {
 	return authpb.NewAuthServiceClient(cc)
 }
 
-// dialUser connects to user-service so reviews can be enriched with the
-// reviewer's name + avatar (GetPublicProfiles). Best-effort: on failure we
-// return nil and reviews still render with a fallback label.
+
 func dialUser(logger *slog.Logger) userpb.UserServiceClient {
 	addr := env("USER_SERVICE_ADDR", "user-service:9002")
 	cc, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -69,9 +67,7 @@ func dialUser(logger *slog.Logger) userpb.UserServiceClient {
 	return userpb.NewUserServiceClient(cc)
 }
 
-// dialBooking connects to booking-service so a review can be verified against
-// the caller's own paid + completed hotel booking (GetOrder). On failure the
-// client is nil and SubmitReview returns Unavailable (reviews require it).
+
 func dialBooking(logger *slog.Logger) bookingpb.BookingServiceClient {
 	addr := env("BOOKING_SERVICE_ADDR", "booking-service:9005")
 	cc, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -115,10 +111,8 @@ func main() {
 		logger.Error("auto-migrate failed", "err", err)
 		os.Exit(1)
 	}
-	// Partial unique index: one review per booked order item. Partial (WHERE
-	// order_item_id <> '') so the many seed/legacy reviews with an empty
-	// order_item_id don't collide. This is the hard backstop behind the
-	// service-level duplicate check.
+
+
 	if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uniq_reviews_order_item ON reviews (order_item_id) WHERE order_item_id <> ''`).Error; err != nil {
 		logger.Warn("reviews order_item_id unique index setup skipped", "err", err)
 	}

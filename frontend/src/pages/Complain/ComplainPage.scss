@@ -1,7 +1,7 @@
 @use "../../styles/breakpoints" as bp;
 
 .complain-page {
-  height: calc(100vh - 80px);   // viewport minus NavBar
+  height: calc(100vh - 80px);   
   max-width: 1100px;
   margin: 0 auto;
   padding: var(--sp-4);
@@ -95,7 +95,7 @@
   }
   &__empty { padding: var(--sp-6); text-align: center; color: var(--c-text-muted); font-size: var(--fs-sm); }
 
-  // ---- Loading skeletons ----
+  
   &__skeletons {
     display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2);
   }
@@ -133,8 +133,7 @@
     font-size: var(--fs-xs); color: var(--c-text-muted); font-style: italic;
   }
 
-  // Recipient header — avatar + name + sub-label. Same shape on both user
-  // and admin sides so the chat always shows you who you're talking to.
+
   &__peer {
     display: flex; align-items: center; gap: var(--sp-3); min-width: 0;
   }
@@ -152,8 +151,7 @@
     &--neutral { background: var(--c-bg-muted); color: var(--c-text); }
   }
 
-  // In-page toast for incoming messages. Sits above the chat panel and fades
-  // out after a few seconds. Pure CSS animation — no library.
+
   &__toast {
     position: fixed; top: 88px; right: var(--sp-4);
     z-index: 50;
@@ -192,8 +190,7 @@
     }
   }
 
-  // Optimistic-insert bubble — slightly transparent until the server echo
-  // arrives. Visual cue that the message is in flight.
+
   &__bubble.pending {
     opacity: 0.6;
   }

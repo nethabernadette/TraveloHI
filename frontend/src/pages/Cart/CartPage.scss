@@ -15,7 +15,7 @@
     p { margin-top: var(--sp-3); }
   }
 
-  // ---- Header ----
+  
   &__header {
     display: flex;
     align-items: center;
@@ -37,7 +37,7 @@
     border-radius: var(--r-pill);
   }
 
-  // ---- Success Banner ----
+  
   &__success-banner {
     display: flex;
     align-items: center;
@@ -55,7 +55,7 @@
 
   &__success-icon { font-size: 2rem; }
 
-  // ---- Empty State ----
+  
   &__empty {
     text-align: center;
     padding: var(--sp-16) var(--sp-6);
@@ -65,7 +65,7 @@
   }
   &__empty-icon { font-size: 4rem; display: block; margin-bottom: var(--sp-4); opacity: 0.4; }
 
-  // ---- Layout ----
+  
   &__layout {
     display: flex;
     flex-direction: column;
@@ -85,7 +85,7 @@
     gap: var(--sp-5);
   }
 
-  // ---- Group ----
+  
   &__group-title {
     font-size: var(--fs-md);
     font-weight: 700;
@@ -97,7 +97,7 @@
     &--expired { color: var(--c-text-muted); }
   }
 
-  // ---- Cart Item ----
+  
   &__item {
     display: flex;
     align-items: center;
@@ -201,7 +201,7 @@
     &:disabled { opacity: 0.5; cursor: wait; }
   }
 
-  // ---- Sidebar ----
+  
   &__sidebar {
     @include bp.desktop {
       width: 340px;
@@ -228,7 +228,7 @@
     }
   }
 
-  // ---- Promo ----
+  
   &__promo-row {
     display: flex;
     gap: 8px;
@@ -268,7 +268,7 @@
     color: var(--c-text-muted);
   }
 
-  // ---- Payment ----
+  
   &__payment-options {
     display: flex;
     flex-direction: column;
@@ -305,7 +305,7 @@
     color: var(--c-text-muted);
   }
 
-  // ---- Summary ----
+  
   &__summary-lines {
     display: flex;
     flex-direction: column;
@@ -358,8 +358,7 @@
     text-align: center;
   }
 
-  // Hotel row date editor — two side-by-side date pickers + Update button.
-  // Stacks on narrow viewports via flex-wrap; no media queries needed.
+
   &__date-editor {
     margin-top: var(--sp-2);
     display: flex;

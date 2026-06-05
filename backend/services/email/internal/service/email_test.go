@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// templatesDir resolves to services/email/templates regardless of cwd at test time.
+
 func templatesDir(t *testing.T) string {
 	t.Helper()
 	_, here, _, ok := runtime.Caller(0)

@@ -11,17 +11,7 @@ import (
 	"time"
 )
 
-// RecaptchaVerifier verifies tokens against Google's siteverify endpoint.
-// When secret is empty (dev/test, no RECAPTCHA_SECRET_KEY env set), Verify
-// is a permissive no-op so backend flows remain runnable without a real
-// reCAPTCHA frontend. Once a secret is configured the verifier is fully
-// strict — empty tokens are rejected (otherwise a client could bypass the
-// challenge by simply omitting the token).
-//
-// The bypass flag overrides both checks: when true, Verify is a no-op
-// regardless of secret/token. Use it in local dev when the site key is
-// configured (so the widget renders) but you don't want every request to
-// hit Google's siteverify.
+
 type RecaptchaVerifier struct {
 	secret     string
 	bypass     bool
@@ -37,20 +27,14 @@ func NewRecaptchaVerifier(secret string) *RecaptchaVerifier {
 	}
 }
 
-// NewRecaptchaVerifierWithBypass mirrors NewRecaptchaVerifier but lets the
-// caller force the dev bypass regardless of whether a secret is set. Wire it
-// from RECAPTCHA_BYPASS=true in the auth-service entrypoint.
+
 func NewRecaptchaVerifierWithBypass(secret string, bypass bool) *RecaptchaVerifier {
 	v := NewRecaptchaVerifier(secret)
 	v.bypass = bypass
 	return v
 }
 
-// Verify returns nil on success.
-//   - bypass == true                                → dev bypass, returns nil
-//   - secret == "" (env not configured)            → dev bypass, returns nil
-//   - secret set, token == ""                      → rejects with ErrRecaptchaFailed
-//   - secret set, token rejected by Google         → wraps ErrRecaptchaFailed + error codes
+
 func (v *RecaptchaVerifier) Verify(ctx context.Context, token string) error {
 	if v.bypass || v.secret == "" {
 		return nil

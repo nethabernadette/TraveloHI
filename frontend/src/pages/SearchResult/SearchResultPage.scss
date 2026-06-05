@@ -8,7 +8,7 @@
 
   @include bp.desktop { padding: var(--sp-6); }
 
-  // ---- Tabs ----
+  
   &__tabs {
     display: flex;
     gap: 4px;
@@ -38,7 +38,7 @@
     &:hover:not(.active) { color: var(--c-text); }
   }
 
-  // ---- Layout ----
+  
   &__layout {
     display: flex;
     flex-direction: column;
@@ -49,7 +49,7 @@
     }
   }
 
-  // ---- Sidebar ----
+  
   &__sidebar {
     background: var(--c-bg-surface);
     border: 1px solid var(--c-border);
@@ -72,7 +72,7 @@
     }
   }
 
-  // Filters header — "Filters" title + Reset button on the same row.
+  
   &__filters-head {
     display: flex;
     align-items: center;
@@ -92,8 +92,7 @@
     &:hover { background: var(--c-bg-page); border-color: var(--c-brand-400); }
   }
 
-  // Min/max price pair — flex row so the two inputs share the width
-  // without a media query.
+
   &__price-range {
     display: flex;
     align-items: center;
@@ -166,7 +165,7 @@
     }
   }
 
-  // ---- Results ----
+  
   &__results {
     flex: 1;
     min-width: 0;
@@ -182,7 +181,7 @@
     font-weight: 500;
   }
 
-  // ---- Skeletons ----
+  
   &__skeletons { display: flex; flex-direction: column; gap: var(--sp-3); }
 
   &__skeleton {
@@ -192,7 +191,7 @@
     animation: pulse 1.5s ease infinite;
   }
 
-  // ---- Empty state ----
+  
   &__empty {
     text-align: center;
     padding: var(--sp-12) var(--sp-6);
@@ -223,7 +222,7 @@
     color: inherit;
   }
 
-  // ---- Flight Card ----
+  
   &__card {
     display: flex;
     align-items: center;
@@ -237,8 +236,7 @@
     margin-bottom: var(--sp-3);
     transition: all 0.2s ease;
 
-    // On narrow screens, let the price/CTA column wrap below the route
-    // instead of overflowing off the right edge.
+
     @media (max-width: 480px) {
       flex-wrap: wrap;
       padding: var(--sp-4);
@@ -351,9 +349,7 @@
     flex-direction: column;
     gap: 2px;
 
-    // When the card wraps on narrow screens, the price/CTA column becomes a
-    // full-width footer row below the route with a divider, instead of being
-    // squeezed off-screen.
+
     @media (max-width: 480px) {
       width: 100%;
       min-width: 0;
@@ -396,7 +392,7 @@
     margin-top: 4px;
   }
 
-  // ---- Hotel card ----
+  
   &__card--hotel {
     gap: var(--sp-4);
 
@@ -455,7 +451,7 @@
     color: var(--c-text-muted);
   }
 
-  // ---- Pagination ----
+  
   &__pagination {
     display: flex;
     align-items: center;

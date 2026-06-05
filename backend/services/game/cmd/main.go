@@ -149,7 +149,7 @@ func main() {
 		}
 	}()
 
-	// WebSocket transport — see docs/websocket-migration.md.
+	
 	wsPort := env("WS_PORT", "9109")
 	wsSrv := wsserver.New(wsserver.Deps{
 		AuthClient:   authCli,

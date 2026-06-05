@@ -29,8 +29,8 @@ func (h *SearchHandler) Search(ctx context.Context, req *pb.SearchRequest) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	// Record the search asynchronously so the read path stays fast. Anonymous
-	// users still contribute to popular-term counts; userID is empty in that case.
+	
+	
 	uid, _ := interceptor.UserIDFrom(ctx)
 	go func(q string, kind service.SearchKind, user string) {
 		_ = h.svc.RecordSearch(context.Background(), user, q, kind)

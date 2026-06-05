@@ -2,11 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import "./Footer.scss";
 
-// External wraps an <a> with the safe-default attribute set the QA
-// checklist requires: `target="_blank"` plus `rel="noopener noreferrer"`
-// to prevent the opened page from getting a handle on `window.opener` or
-// leaking the Referer header. Visually it appends a small "↗" affordance
-// so users can tell at a glance the link leaves the app.
+
 function External({ href, children, "data-testid": testId }: { href: string; children: React.ReactNode; "data-testid"?: string }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" data-testid={testId}>
@@ -26,8 +22,7 @@ export function Footer() {
         </div>
 
         <div className="footer__links">
-          {/* Internal column: ≥4 in-app routes. Per the QA checklist these
-              must use real router paths, never "#" placeholders. */}
+
           <div className="footer__col" data-testid="footer-internal">
             <h4>Explore</h4>
             <Link to="/">Home</Link>
@@ -45,9 +40,7 @@ export function Footer() {
             <Link to="/cart">My Cart</Link>
           </div>
 
-          {/* External column: ≥5 real partner / reference sites. All open
-              in a new tab; rel="noopener noreferrer" keeps the host page
-              isolated from the opener context. */}
+
           <div className="footer__col" data-testid="footer-external">
             <h4>Travel Resources</h4>
             <External href="https://www.indonesia.travel/id/id/" data-testid="ext-travel">Indonesia Travel</External>

@@ -23,11 +23,7 @@ import "./HistoryPage.scss";
 
 type FilterChip = "all" | "flights" | "hotels";
 
-// REVIEWED_KEY namespaces the localStorage set we use to remember which
-// (order, item) pairs the user has already reviewed in this browser. The
-// backend doesn't enforce a unique constraint on (hotel_id, user_id), so we
-// guard duplicates client-side per the QA checklist's "blocked or handled
-// safely" requirement.
+
 const REVIEWED_KEY = "travelohi:reviewed-items:v1";
 
 function loadReviewedSet(): Set<string> {
@@ -45,7 +41,7 @@ function persistReviewedSet(s: Set<string>): void {
   try {
     window.localStorage.setItem(REVIEWED_KEY, JSON.stringify(Array.from(s)));
   } catch {
-    /* localStorage unavailable — silently degrade */
+     
   }
 }
 
@@ -53,22 +49,21 @@ export function HistoryPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  // Debounced search — input stays live, fetch lags by 300 ms.
+  
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filter, setFilter] = useState<FilterChip>("all");
   const [visibleCount, setVisibleCount] = useState(4);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  // Review modal state
+  
   const [reviewItem, setReviewItem] = useState<{ orderId: string; item: OrderItem } | null>(null);
   const [reviewRating, setReviewRating] = useState(4);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewAnon, setReviewAnon] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState("");
-  // Reviewed-items registry. Loaded once on mount; mutated whenever a
-  // submission succeeds. Drives both the disabled state of the Review
-  // button and the "✓ Reviewed" pill rendered in its place.
+
+
   const [reviewed, setReviewed] = useState<Set<string>>(() => loadReviewedSet());
   const reviewedKey = (orderId: string, itemId: string) => `${orderId}:${itemId}`;
 
@@ -87,8 +82,7 @@ export function HistoryPage() {
 
   useEffect(() => { fetch(); }, [fetch]);
 
-  // Pick a primary detail target per order — first item's flight/hotel page.
-  // HOTEL refs are "<hotel_id>:<room_type_id>"; split to recover the hotel id.
+
   const detailHrefFor = (order: Order): string | null => {
     const first = order.items[0];
     if (!first) return null;
@@ -97,7 +91,7 @@ export function HistoryPage() {
     return hotelId ? `/hotel/${hotelId}` : null;
   };
 
-  // Infinite scroll via IntersectionObserver
+  
   useEffect(() => {
     if (!sentinelRef.current) return;
     const obs = new IntersectionObserver(
@@ -114,10 +108,8 @@ export function HistoryPage() {
 
   const handleSubmitReview = async () => {
     if (!reviewItem) return;
-    // Guard against duplicates client-side. The backend currently has no
-    // unique constraint, so we lean on the per-browser registry. If the
-    // user has somehow opened a stale modal for an already-reviewed item,
-    // reject before hitting the network.
+
+
     const key = reviewedKey(reviewItem.orderId, reviewItem.item.id);
     if (reviewed.has(key)) {
       setReviewSuccess("You've already reviewed this booking.");
@@ -133,9 +125,8 @@ export function HistoryPage() {
         anonymous: reviewAnon,
       });
       setReviewSuccess(`Review submitted for "${reviewItem.item.displayName}"`);
-      // Mark this (order, item) as reviewed for this browser. The
-      // checklist explicitly allows "blocked or handled safely" — this
-      // satisfies the "blocked" branch.
+
+
       setReviewed((prev) => {
         const next = new Set(prev);
         next.add(key);
@@ -174,7 +165,7 @@ export function HistoryPage() {
         <div className="history-page__toast" data-testid="review-toast">{reviewSuccess}</div>
       )}
 
-      {/* Controls */}
+      
       <div className="history-page__controls">
         <div className="history-page__search">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
@@ -189,12 +180,12 @@ export function HistoryPage() {
         </div>
       </div>
 
-      {/* Loading skeleton */}
+      
       {loading && (
         <div className="history-page__skeletons">{[1, 2, 3].map((i) => <div key={i} className="history-page__skeleton" />)}</div>
       )}
 
-      {/* Empty state */}
+      
       {!loading && orders.length === 0 && (
         <div className="history-page__empty" data-testid="history-empty">
           <span className="history-page__empty-icon"><History size={48} aria-hidden="true" /></span>
@@ -204,7 +195,7 @@ export function HistoryPage() {
         </div>
       )}
 
-      {/* Orders list */}
+      
       {!loading && displayed.length > 0 && (
         <div className="history-page__list" data-testid="history-list">
           {displayed.map((order) => (
@@ -223,9 +214,8 @@ export function HistoryPage() {
                 {order.items.map((item) => {
                   const isHotel = item.kind === "HOTEL_ITEM";
                   const alreadyReviewed = reviewed.has(reviewedKey(order.id, item.id));
-                  // Reviewable only for a PAID (CONFIRMED) + COMPLETED stay
-                  // (reservation/check-out date has passed). The backend
-                  // re-validates this; this just gates the button.
+
+
                   const reviewEligible =
                     isHotel &&
                     order.status === "CONFIRMED" &&
@@ -239,10 +229,8 @@ export function HistoryPage() {
                       <span className="history-page__item-qty">{item.quantity > 1 ? `${item.quantity} × ${formatPrice(item.unitPrice)}` : formatPrice(item.unitPrice)}</span>
                     </div>
                     <span className="history-page__item-total">{formatPrice(item.unitPrice * item.quantity)}</span>
-                    {/* Review CTA — only shows for hotel items (flight
-                        reviews aren't supported by the backend) and only
-                        when this (order, item) pair hasn't been reviewed
-                        yet on this browser. */}
+
+
                     {reviewEligible && !alreadyReviewed && (
                       <button
                         className="history-page__review-btn"
@@ -285,7 +273,7 @@ export function HistoryPage() {
             </div>
           ))}
 
-          {/* IntersectionObserver sentinel */}
+          
           {visibleCount < orders.length && (
             <div ref={sentinelRef} className="history-page__sentinel" data-testid="scroll-sentinel">
               <div className="btn-spinner" style={{ width: 24, height: 24 }} /> Loading more…
@@ -294,7 +282,7 @@ export function HistoryPage() {
         </div>
       )}
 
-      {/* Review Modal */}
+      
       {reviewItem && (
         <div className="history-page__modal-overlay" onClick={() => setReviewItem(null)} data-testid="review-modal">
           <div className="history-page__modal" onClick={(e) => e.stopPropagation()}>

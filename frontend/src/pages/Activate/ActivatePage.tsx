@@ -8,11 +8,7 @@ interface LocationState {
   email?: string;
 }
 
-// Activation page lives between Register and Login. After a successful
-// registration the server has created the user with IsActivated=false and
-// emailed a 6-digit code. The user pastes it here; on success the server
-// flips IsActivated and emails a confirmation. Then we bounce to /login
-// where they sign in normally (and admin redirect kicks in for admins).
+
 export function ActivatePage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -29,8 +25,7 @@ export function ActivatePage() {
       : null,
   );
 
-  // Strip non-digits as the user types so paste-from-email doesn't carry over
-  // stray whitespace from mail clients.
+
   useEffect(() => {
     if (code && /\D/.test(code)) {
       setCode(code.replace(/\D/g, "").slice(0, 6));
@@ -79,9 +74,8 @@ export function ActivatePage() {
     }
     setResending(true);
     try {
-      // requestOtp defaults to password-reset purpose; we want activation. The
-      // RequestOTP RPC accepts a purpose enum so we call it directly here
-      // rather than through the context helper.
+
+
       await authClient.RequestOTP({
         email,
         purpose: OTPPurpose.OTP_PURPOSE_ACTIVATION,

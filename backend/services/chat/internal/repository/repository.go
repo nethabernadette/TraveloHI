@@ -37,7 +37,7 @@ func (r *conversationRepository) FindOrCreateForUser(ctx context.Context, userID
 	var c domain.Conversation
 	err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&c).Error
 	if err == nil {
-		// Refresh denormalized email if it changed.
+		
 		if email != "" && c.UserEmail != email {
 			_ = r.db.WithContext(ctx).Model(&c).Update("user_email", email).Error
 			c.UserEmail = email
@@ -105,10 +105,8 @@ func (r *messageRepository) List(ctx context.Context, conversationID string, pag
 		return nil, 0, err
 	}
 	var out []domain.Message
-	// ASC so the client receives messages oldest-first — the natural
-	// top-to-bottom chat-window ordering. Previously DESC, which made the
-	// browser show the most recent message at the TOP of the list and any
-	// live-pushed messages at the bottom (reversed). Fixed for #82.
+
+
 	err := r.db.WithContext(ctx).
 		Where("conversation_id = ?", conversationID).
 		Order("created_at ASC, id ASC").
@@ -118,8 +116,7 @@ func (r *messageRepository) List(ctx context.Context, conversationID string, pag
 	return out, total, err
 }
 
-// MarkSeen flips seen_at on every unseen message in the conversation that
-// wasn't sent by `byUserID` and was created_at <= upTo. Returns rows affected.
+
 func (r *messageRepository) MarkSeen(ctx context.Context, conversationID, byUserID string, upTo time.Time) (int64, error) {
 	now := time.Now().UTC()
 	tx := r.db.WithContext(ctx).Model(&domain.Message{}).

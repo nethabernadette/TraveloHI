@@ -50,10 +50,7 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
-// publicMethods bypass JWT validation. CreatePromoCode is gated additionally
-// at the handler level to admin-only — the interceptor still validates the
-// token; role enforcement lives in the service so that admin-service can call
-// it directly with its own admin JWT.
+
 var publicMethods = map[string]struct{}{
 	"/travelohi.booking.BookingService/Ping": {},
 	"/grpc.health.v1.Health/Check":           {},

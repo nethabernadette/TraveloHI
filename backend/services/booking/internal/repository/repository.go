@@ -21,9 +21,8 @@ type CartRepository interface {
 	GetItem(ctx context.Context, userID, itemID string) (*domain.CartItem, error)
 	AddItem(ctx context.Context, item *domain.CartItem) error
 	UpdateItemQuantity(ctx context.Context, userID, itemID string, qty int) error
-	// UpdateHotelDates patches the stay window AND the recomputed unit_price +
-	// display_name in one statement. Used by UpdateCartItem when the FE edits
-	// a hotel row's dates and the server has freshly looked up the new rate.
+
+
 	UpdateHotelDates(ctx context.Context, userID, itemID string, checkIn, checkOut *time.Time, unitPrice int64, displayName string) error
 	DeleteItem(ctx context.Context, userID, itemID string) error
 	ClearItems(ctx context.Context, userID string) error
@@ -41,16 +40,13 @@ type PromoRepository interface {
 type OrderRepository interface {
 	CreateWithItems(ctx context.Context, o *domain.Order, items []domain.OrderItem) error
 	List(ctx context.Context, userID string, page, pageSize int) ([]domain.Order, int64, error)
-	// ItemsForOrders batch-loads the line items for many orders in a single
-	// query, grouped by order id. Used by the order LIST so each order can be
-	// returned with its items (and the client can filter flights vs hotels)
-	// without an N+1 per-order fetch.
+
+
 	ItemsForOrders(ctx context.Context, orderIDs []string) (map[string][]domain.OrderItem, error)
 	Get(ctx context.Context, userID, orderID string) (*domain.Order, []domain.OrderItem, error)
 	SetStatus(ctx context.Context, id, status string) error
 }
 
-// ---------------------------------------------------------------------------
 
 type cartRepository struct{ db *gorm.DB }
 type promoRepository struct{ db *gorm.DB }
@@ -60,7 +56,6 @@ func NewCartRepository(db *gorm.DB) CartRepository   { return &cartRepository{db
 func NewPromoRepository(db *gorm.DB) PromoRepository { return &promoRepository{db: db} }
 func NewOrderRepository(db *gorm.DB) OrderRepository { return &orderRepository{db: db} }
 
-// ---------------------------------------------------------------------------
 
 func (r *cartRepository) Upsert(ctx context.Context, c *domain.Cart) error {
 	c.UpdatedAt = time.Now().UTC()
@@ -154,7 +149,6 @@ func (r *cartRepository) ClearPromo(ctx context.Context, userID string) error {
 	return r.db.WithContext(ctx).Model(&domain.Cart{}).Where("user_id = ?", userID).Update("promo_code", "").Error
 }
 
-// ---------------------------------------------------------------------------
 
 func (r *promoRepository) List(ctx context.Context) ([]domain.PromoCode, error) {
 	var out []domain.PromoCode
@@ -201,9 +195,7 @@ func (r *promoRepository) Update(ctx context.Context, p *domain.PromoCode) error
 	return nil
 }
 
-// RedeemAtomically locks the promo row, inserts the redemption marker, and
-// increments the counter under one transaction. The (code, user_id) PK on
-// promo_redemptions guarantees a single redemption per user.
+
 func (r *promoRepository) RedeemAtomically(ctx context.Context, code, userID, orderID string) (*domain.PromoCode, error) {
 	var redeemed *domain.PromoCode
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -238,7 +230,6 @@ func (r *promoRepository) RedeemAtomically(ctx context.Context, code, userID, or
 	return redeemed, nil
 }
 
-// ---------------------------------------------------------------------------
 
 func (r *orderRepository) CreateWithItems(ctx context.Context, o *domain.Order, items []domain.OrderItem) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -284,8 +275,8 @@ func (r *orderRepository) ItemsForOrders(ctx context.Context, orderIDs []string)
 		return out, nil
 	}
 	var items []domain.OrderItem
-	// One IN-query for all listed orders; ordering by id keeps each order's
-	// items stable (order_items has no created_at), matching Get().
+	
+	
 	if err := r.db.WithContext(ctx).
 		Where("order_id IN ?", orderIDs).
 		Order("id ASC").
@@ -309,7 +300,7 @@ func (r *orderRepository) Get(ctx context.Context, userID, orderID string) (*dom
 		return nil, nil, err
 	}
 	var items []domain.OrderItem
-	// order_items has no created_at column; ordering by id keeps the response stable.
+	
 	if err := r.db.WithContext(ctx).Where("order_id = ?", orderID).Order("id ASC").Find(&items).Error; err != nil {
 		return nil, nil, err
 	}

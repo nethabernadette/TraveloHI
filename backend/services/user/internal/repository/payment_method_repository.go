@@ -34,8 +34,7 @@ func (r *paymentMethodRepository) ListByUser(ctx context.Context, userID string)
 	return out, nil
 }
 
-// Delete removes a method only when it belongs to the requesting user (defense
-// in depth on top of the AuthInterceptor's user_id binding).
+
 func (r *paymentMethodRepository) Delete(ctx context.Context, userID, id string) error {
 	res := r.db.WithContext(ctx).Where("user_id = ? AND id = ?", userID, id).Delete(&domain.PaymentMethod{})
 	if res.Error != nil {

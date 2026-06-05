@@ -10,10 +10,7 @@ import (
 	"github.com/travelohi/services/wallet/internal/repository"
 )
 
-// fakeLedger is an in-memory LedgerRepository. The real one talks to Postgres;
-// this one just stores entries in a slice and surfaces a unique-key violation
-// when an idempotency key is reused. It's enough to exercise the service's
-// balance math + double-spend guard + cache invalidation paths.
+
 type fakeLedger struct {
 	entries []domain.LedgerEntry
 }
@@ -79,7 +76,7 @@ func newSvc(t *testing.T) (*walletService, *fakeLedger) {
 	svc := NewWalletService(Deps{
 		Ledger:          led,
 		Coupons:         fakeCoupons{},
-		Cache:           nil, // nil-safe
+		Cache:           nil, 
 		Logger:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 		DefaultCurrency: "USD",
 		InitialAmount:   100_000,
@@ -108,7 +105,7 @@ func TestGrantInitial_IsIdempotent(t *testing.T) {
 	if _, err := svc.GrantInitialBalance(ctx, "u1", 0, "USD"); err != nil {
 		t.Fatal(err)
 	}
-	// Re-grant with the same user should return the existing entry, not a new row.
+	
 	if _, err := svc.GrantInitialBalance(ctx, "u1", 0, "USD"); err != nil {
 		t.Fatalf("re-grant: %v", err)
 	}
@@ -147,7 +144,7 @@ func TestDebit_PreventsDoubleSpend_ViaIdempotency(t *testing.T) {
 	if bal != 70_000 {
 		t.Errorf("balance = %d after duplicate debit, want 70000 (no double-debit)", bal)
 	}
-	if got := len(led.entries); got != 2 { // 1 grant + 1 debit
+	if got := len(led.entries); got != 2 { 
 		t.Errorf("ledger row count = %d, want 2", got)
 	}
 }

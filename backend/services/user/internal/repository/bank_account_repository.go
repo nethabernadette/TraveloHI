@@ -34,7 +34,7 @@ func (r *bankAccountRepository) ListByUser(ctx context.Context, userID string) (
 	return out, nil
 }
 
-// Delete enforces ownership — only the row matching (user_id, id) is removed.
+
 func (r *bankAccountRepository) Delete(ctx context.Context, userID, id string) error {
 	res := r.db.WithContext(ctx).Where("user_id = ? AND id = ?", userID, id).Delete(&domain.BankAccount{})
 	if res.Error != nil {

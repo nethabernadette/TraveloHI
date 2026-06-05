@@ -1,8 +1,3 @@
-// Package cache wraps gomemcache with the two access patterns auth-service
-// needs: a sliding-window login-attempt counter (rate limiting) and a
-// read-through banned-email check. A nil *Cache is treated as cache-disabled
-// so service code can call methods unconditionally and gracefully degrade
-// if Memcached is unreachable at boot.
 package cache
 
 import (
@@ -17,7 +12,7 @@ type Cache struct {
 	mc *memcache.Client
 }
 
-// New returns nil when addr is empty so callers can disable caching cleanly.
+
 func New(addr string) *Cache {
 	if addr == "" {
 		return nil
@@ -27,8 +22,6 @@ func New(addr string) *Cache {
 	return &Cache{mc: mc}
 }
 
-// IncrementWithTTL implements a sliding-window counter:
-// increment the key; if it didn't exist, set it to 1 with the given TTL.
 func (c *Cache) IncrementWithTTL(key string, ttl time.Duration) (int64, error) {
 	if c == nil || c.mc == nil {
 		return 0, nil

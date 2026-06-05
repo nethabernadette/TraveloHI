@@ -20,9 +20,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// AdminHandler is intentionally thin — the work is in the downstream services
-// (auth, booking, email). Each mutation also records an audit-log row before
-// returning so we have a tamper-evident trail of who did what.
 type AdminHandler struct {
 	pb.UnimplementedAdminServiceServer
 	audit   repository.AuditRepository
@@ -51,10 +48,6 @@ func NewAdminHandler(d Deps) *AdminHandler {
 func (h *AdminHandler) Ping(ctx context.Context, _ *commonpb.Empty) (*pb.PingResponse, error) {
 	return &pb.PingResponse{Message: "pong from admin-service"}, nil
 }
-
-// ---------------------------------------------------------------------------
-// Users
-// ---------------------------------------------------------------------------
 
 func (h *AdminHandler) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (*pb.ListUsersResponse, error) {
 	res, err := h.auth.ListUsers(interceptor.Forward(ctx), &authpb.ListUsersRequest{
@@ -93,10 +86,6 @@ func (h *AdminHandler) UnbanUser(ctx context.Context, req *pb.UnbanUserRequest) 
 	h.recordAudit(ctx, "UNBAN_USER", req.GetUserId(), nil)
 	return &commonpb.Empty{}, nil
 }
-
-// ---------------------------------------------------------------------------
-// Promos
-// ---------------------------------------------------------------------------
 
 func (h *AdminHandler) ListPromoCodes(ctx context.Context, _ *commonpb.Empty) (*pb.ListPromoCodesResponse, error) {
 	res, err := h.booking.ListPromoCodes(interceptor.Forward(ctx), &commonpb.Empty{})
@@ -138,7 +127,7 @@ func (h *AdminHandler) InsertPromoCode(ctx context.Context, req *pb.InsertPromoC
 	}, nil
 }
 
-// UpdatePromoCode adjusts an existing promo via booking-service. Same audit trail.
+
 func (h *AdminHandler) UpdatePromoCode(ctx context.Context, req *pb.UpdatePromoCodeRequest) (*pb.PromoCode, error) {
 	res, err := h.booking.UpdatePromoCode(interceptor.Forward(ctx), &bookingpb.UpdatePromoCodeRequest{
 		Code:           req.GetCode(),
@@ -158,10 +147,6 @@ func (h *AdminHandler) UpdatePromoCode(ctx context.Context, req *pb.UpdatePromoC
 		ExpiresAt: res.GetExpiresAt(), MaxRedemptions: res.GetMaxRedemptions(), RedeemedCount: res.GetRedeemedCount(),
 	}, nil
 }
-
-// ---------------------------------------------------------------------------
-// Catalog onboarding
-// ---------------------------------------------------------------------------
 
 func (h *AdminHandler) InsertHotel(ctx context.Context, req *pb.InsertHotelRequest) (*pb.InsertHotelResponse, error) {
 	if h.hotel == nil {
@@ -207,10 +192,6 @@ func (h *AdminHandler) InsertAirline(ctx context.Context, req *pb.InsertAirlineR
 	return &pb.InsertAirlineResponse{AirlineId: res.GetId(), Code: res.GetCode()}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Comms: fan-out newsletter
-// ---------------------------------------------------------------------------
-
 func (h *AdminHandler) SendNewsletter(ctx context.Context, req *pb.SendNewsletterRequest) (*pb.SendNewsletterResponse, error) {
 	if req.GetSubject() == "" || req.GetBodyHtml() == "" {
 		return nil, status.Error(codes.InvalidArgument, "subject and body_html required")
@@ -223,8 +204,6 @@ func (h *AdminHandler) SendNewsletter(ctx context.Context, req *pb.SendNewslette
 	const batchSize = 200
 	var sent, failed int32
 
-	// Paginate so admin_db doesn't OOM on a million-user newsletter. We only
-	// have a handful of users right now, but the pattern matches production.
 	for {
 		users, err := h.auth.ListUsers(interceptor.Forward(ctx), &authpb.ListUsersRequest{Page: page, PageSize: batchSize})
 		if err != nil {
@@ -258,10 +237,6 @@ func (h *AdminHandler) SendNewsletter(ctx context.Context, req *pb.SendNewslette
 	return &pb.SendNewsletterResponse{SentCount: sent, FailedCount: failed}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Audit
-// ---------------------------------------------------------------------------
-
 func (h *AdminHandler) GetAuditLog(ctx context.Context, req *pb.GetAuditLogRequest) (*pb.AuditLogPage, error) {
 	rows, total, err := h.audit.List(ctx, int(req.GetPage()), int(req.GetPageSize()))
 	if err != nil {
@@ -289,10 +264,6 @@ func (h *AdminHandler) GetAuditLog(ctx context.Context, req *pb.GetAuditLogReque
 	}
 	return out, nil
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 func (h *AdminHandler) recordAudit(ctx context.Context, action, target string, meta map[string]any) {
 	adminID, _ := interceptor.UserIDFrom(ctx)

@@ -29,7 +29,7 @@ func (r *otpRepository) Create(ctx context.Context, o *domain.OTPCode) error {
 	return r.db.WithContext(ctx).Create(o).Error
 }
 
-// FindActive returns the most recent unexpired, unused OTP for (email, purpose).
+
 func (r *otpRepository) FindActive(ctx context.Context, email, purpose string) (*domain.OTPCode, error) {
 	var o domain.OTPCode
 	err := r.db.WithContext(ctx).
@@ -59,8 +59,7 @@ func (r *otpRepository) FindByResetToken(ctx context.Context, email, purpose, to
 	return &o, nil
 }
 
-// MarkUsedWithToken flips Used=true and stores the reset token in one update
-// so a subsequent ResetPassword can locate this row exactly once.
+
 func (r *otpRepository) MarkUsedWithToken(ctx context.Context, id, resetToken string) error {
 	return r.db.WithContext(ctx).
 		Model(&domain.OTPCode{}).
@@ -68,7 +67,7 @@ func (r *otpRepository) MarkUsedWithToken(ctx context.Context, id, resetToken st
 		Updates(map[string]any{"used": true, "reset_token": resetToken}).Error
 }
 
-// MarkConsumed nulls the reset token so it cannot be replayed.
+
 func (r *otpRepository) MarkConsumed(ctx context.Context, id string) error {
 	return r.db.WithContext(ctx).
 		Model(&domain.OTPCode{}).

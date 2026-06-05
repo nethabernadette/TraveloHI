@@ -20,9 +20,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// forwardAuth copies the caller's "authorization" metadata onto the outgoing
-// context. Downstream services that require a JWT (e.g. wallet.Debit)
-// re-validate it against auth-service and agree with us on the user_id.
+
 func forwardAuth(ctx context.Context) context.Context {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
@@ -49,33 +47,26 @@ const (
 )
 
 type AddInput struct {
-	Kind     string // "FLIGHT" | "HOTEL"
+	Kind     string 
 	RefID    string
 	Quantity int
-	// SeatID + LuggageAddonID are optional flight-only extras the caller has
-	// picked. The service resolves them against flight-service, refuses on a
-	// taken seat, folds their prices into UnitPrice, and suffixes the seat /
-	// luggage labels onto DisplayName so the cart row is self-describing
-	// without any per-item metadata table.
+
+
 	SeatID         string
 	LuggageAddonID string
-	// CheckInDate + CheckOutDate are hotel-only stay dates as ISO YYYY-MM-DD
-	// strings. When both are set, lookupCatalog computes nights and uses
-	// unit_price = room.base_price × nights. Validation: check_out strictly
-	// after check_in. Empty = the legacy single-night behavior.
+
+
 	CheckInDate  string
 	CheckOutDate string
 }
 
 type CheckoutInput struct {
 	UserID         string
-	UserEmail      string // for receipt
-	PaymentMethod  string // "WALLET" | "CARD"
+	UserEmail      string 
+	PaymentMethod  string 
 	IdempotencyKey string
-	// PaymentMethodID is the user-service payment_methods.id picked by the
-	// user on the cart. Required when PaymentMethod=="CARD" — the service
-	// rejects the request when missing as a server-side defense over the
-	// frontend gate. WALLET callers may leave it empty.
+
+
 	PaymentMethodID string
 }
 
@@ -89,10 +80,7 @@ type CartView struct {
 	HasExpiredItems bool
 }
 
-// UpdateInput represents an optional, additive patch to an existing cart
-// item. Empty / zero-valued fields mean "leave that field alone". Dates,
-// when both supplied, trigger a HOTEL price recompute against the live
-// room rate via lookupCatalog.
+
 type UpdateInput struct {
 	Quantity     int
 	CheckInDate  string
@@ -112,9 +100,8 @@ type BookingService interface {
 
 	Checkout(ctx context.Context, in CheckoutInput) (*domain.Order, []domain.OrderItem, error)
 	GetOrders(ctx context.Context, userID string, page, pageSize int) ([]domain.Order, int64, error)
-	// GetOrderItems batch-loads line items for the given order ids, grouped by
-	// order id. The order LIST uses it to attach each order's items (so the
-	// client can filter flights vs hotels) without an N+1 fetch.
+
+
 	GetOrderItems(ctx context.Context, orderIDs []string) (map[string][]domain.OrderItem, error)
 	GetOrder(ctx context.Context, userID, orderID string) (*domain.Order, []domain.OrderItem, error)
 }
@@ -157,9 +144,6 @@ func NewBookingService(d Deps) BookingService {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Cart
-// ---------------------------------------------------------------------------
 
 func (s *bookingService) AddToCart(ctx context.Context, userID string, in AddInput) (*CartView, error) {
 	if userID == "" {
@@ -193,15 +177,11 @@ func (s *bookingService) GetCart(ctx context.Context, userID string) (*CartView,
 	return s.cartView(ctx, userID)
 }
 
-// UpdateCartItem applies an additive patch: quantity (when > 0) and / or a
-// new hotel stay window. Hotel-date edits trigger a re-lookup of the live
-// room rate so unit_price stays correct, then persist the new dates + price
-// in one transaction.
+
 func (s *bookingService) UpdateCartItem(ctx context.Context, userID, itemID string, in UpdateInput) (*CartView, error) {
 	if in.Quantity > 0 || (in.Quantity == 0 && in.CheckInDate == "" && in.CheckOutDate == "") {
-		// Legacy quantity path. Quantity == 0 in the old proto means "remove";
-		// preserve that semantic. When neither dates nor a quantity are
-		// supplied this still touches the row so cache eviction fires.
+
+
 		if err := s.carts.UpdateItemQuantity(ctx, userID, itemID, in.Quantity); err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
 				return nil, status.Error(codes.NotFound, "cart item not found")
@@ -210,10 +190,10 @@ func (s *bookingService) UpdateCartItem(ctx context.Context, userID, itemID stri
 		}
 	}
 
-	// Hotel-date edit. Both dates required together; one alone is ambiguous.
+	
 	if in.CheckInDate != "" && in.CheckOutDate != "" {
-		// Look up the existing row to recover Kind + RefID (room_type ref).
-		// Only HOTEL items support dates; FLIGHT items get InvalidArgument.
+		
+		
 		item, err := s.carts.GetItem(ctx, userID, itemID)
 		if err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
@@ -224,9 +204,8 @@ func (s *bookingService) UpdateCartItem(ctx context.Context, userID, itemID stri
 		if item.Kind != "HOTEL" {
 			return nil, status.Error(codes.InvalidArgument, "date edits only apply to hotel items")
 		}
-		// Reuse lookupCatalog to get the recomputed label + unit_price +
-		// parsed-and-validated date pointers. Identical pricing rules as
-		// AddToCart, single source of truth.
+
+
 		repriced, err := s.lookupCatalog(ctx, userID, AddInput{
 			Kind:         "HOTEL",
 			RefID:        item.RefID,
@@ -263,7 +242,7 @@ func (s *bookingService) RemoveCartItem(ctx context.Context, userID, itemID stri
 func (s *bookingService) ApplyPromo(ctx context.Context, userID, code string) (*CartView, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if code == "" {
-		// Empty code clears the promo without erroring.
+		
 		_ = s.carts.ClearPromo(ctx, userID)
 		s.invalidateCart(userID)
 		return s.cartView(ctx, userID)
@@ -288,9 +267,6 @@ func (s *bookingService) ApplyPromo(ctx context.Context, userID, code string) (*
 	return s.cartView(ctx, userID)
 }
 
-// ---------------------------------------------------------------------------
-// Promos (admin-managed)
-// ---------------------------------------------------------------------------
 
 func (s *bookingService) ListPromoCodes(ctx context.Context) ([]domain.PromoCode, error) {
 	return s.promos.List(ctx)
@@ -316,8 +292,7 @@ func (s *bookingService) CreatePromoCode(ctx context.Context, p *domain.PromoCod
 	return nil
 }
 
-// UpdatePromoCode loads the existing row, overlays the changed fields, and
-// writes back. discount=0 or max_redemptions=0 means "leave unchanged".
+
 func (s *bookingService) UpdatePromoCode(ctx context.Context, code string, discount int64, expiresAt *time.Time, maxRedemptions int) (*domain.PromoCode, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if code == "" {
@@ -343,9 +318,6 @@ func (s *bookingService) UpdatePromoCode(ctx context.Context, code string, disco
 	return p, nil
 }
 
-// ---------------------------------------------------------------------------
-// Checkout (the cross-service ceremony)
-// ---------------------------------------------------------------------------
 
 func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order, []domain.OrderItem, error) {
 	if in.UserID == "" {
@@ -354,9 +326,8 @@ func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domai
 	if in.PaymentMethod == "" {
 		return nil, nil, status.Error(codes.InvalidArgument, ErrPaymentRequired.Error())
 	}
-	// Defense-in-depth: a CARD checkout without a registered card id is
-	// rejected here too, not just in the cart UI. Wallet payment doesn't
-	// need an id because the wallet is uniquely identified by user_id.
+
+
 	if in.PaymentMethod == "CARD" && in.PaymentMethodID == "" {
 		return nil, nil, status.Error(codes.FailedPrecondition, "credit card payment requires a registered card")
 	}
@@ -372,7 +343,7 @@ func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domai
 		return nil, nil, status.Error(codes.FailedPrecondition, ErrCartExpired.Error())
 	}
 
-	// Build order + items snapshot from cart contents.
+	
 	order := &domain.Order{
 		UserID:        in.UserID,
 		Status:        "PENDING",
@@ -386,9 +357,8 @@ func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domai
 	if cart.Promo != nil {
 		order.PromoCode = cart.Promo.Code
 	}
-	// Capture the latest reservation moment across items: hotel check-out (the
-	// stay's end) or flight departure (ExpiresAt). This becomes the order's
-	// reservation_date — the moment it ages out of "ongoing" into "expired".
+
+
 	var reservation *time.Time
 	consider := func(t *time.Time) {
 		if t == nil {
@@ -407,7 +377,7 @@ func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domai
 		if ci.Kind == "HOTEL" && ci.CheckOutDate != nil {
 			consider(ci.CheckOutDate)
 		} else {
-			consider(ci.ExpiresAt) // flight departure (or generic expiry)
+			consider(ci.ExpiresAt) 
 		}
 	}
 	order.ReservationDate = reservation
@@ -415,7 +385,7 @@ func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domai
 		return nil, nil, status.Error(codes.Internal, err.Error())
 	}
 
-	// 1) Redeem promo (atomic — fails if already used by this user).
+	
 	if order.PromoCode != "" {
 		if _, err := s.promos.RedeemAtomically(ctx, order.PromoCode, in.UserID, order.ID); err != nil {
 			_ = s.orders.SetStatus(ctx, order.ID, "CANCELLED")
@@ -430,8 +400,7 @@ func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domai
 		}
 	}
 
-	// 2) Charge. For WALLET we hit wallet-service.Debit with the caller-provided
-	//    idempotency key; CARD is a mock — we accept anything and move on.
+
 	switch in.PaymentMethod {
 	case "WALLET":
 		if s.wallet == nil {
@@ -455,13 +424,13 @@ func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domai
 			return nil, nil, fmt.Errorf("wallet debit: %w", err)
 		}
 	case "CARD":
-		// mock — production would call a PSP here using the stored token.
+		
 	default:
 		_ = s.orders.SetStatus(ctx, order.ID, "CANCELLED")
 		return nil, nil, status.Error(codes.InvalidArgument, "unsupported payment method")
 	}
 
-	// 3) Commit + housekeeping.
+	
 	if err := s.orders.SetStatus(ctx, order.ID, "CONFIRMED"); err != nil {
 		s.logger.Warn("set order status failed", "order_id", order.ID, "err", err)
 	}
@@ -474,7 +443,7 @@ func (s *bookingService) Checkout(ctx context.Context, in CheckoutInput) (*domai
 	}
 	s.invalidateCart(in.UserID)
 
-	// 4) Best-effort receipt email.
+	
 	if s.email != nil && in.UserEmail != "" {
 		if _, err := s.email.SendPaymentReceipt(ctx, &emailpb.SendPaymentReceiptRequest{
 			ToEmail:       in.UserEmail,
@@ -510,12 +479,7 @@ func (s *bookingService) GetOrder(ctx context.Context, userID, orderID string) (
 	return o, items, nil
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
-// lookupCatalog asks flight-service / hotel-service for the live price + label
-// so cart items are pre-validated and self-describing.
 func (s *bookingService) lookupCatalog(ctx context.Context, userID string, in AddInput) (*domain.CartItem, error) {
 	switch in.Kind {
 	case "FLIGHT":
@@ -530,10 +494,7 @@ func (s *bookingService) lookupCatalog(ctx context.Context, userID string, in Ad
 		unit := f.GetBasePrice()
 		label := fmt.Sprintf("%s %s · %s → %s", f.GetAirline().GetCode(), f.GetFlightNumber(), f.GetOrigin().GetCode(), f.GetDestination().GetCode())
 
-		// Optional seat resolution. We fetch the seat map once and find the
-		// requested seat. Refusing here (rather than relying on the FE-only
-		// "disabled" attribute) means a forged AddToCart can't bypass the
-		// "booked seats can't be selected" rule.
+
 		if in.SeatID != "" {
 			sm, smErr := s.flight.GetSeatMap(ctx, &flightpb.GetSeatMapRequest{FlightId: f.GetId()})
 			if smErr != nil {
@@ -556,7 +517,7 @@ func (s *bookingService) lookupCatalog(ctx context.Context, userID string, in Ad
 			label = fmt.Sprintf("%s · %d%s (%s)", label, picked.GetRow(), picked.GetCol(), picked.GetClass())
 		}
 
-		// Optional luggage add-on resolution. Same defense-in-depth pattern.
+		
 		if in.LuggageAddonID != "" {
 			lo, loErr := s.flight.GetLuggageOptions(ctx, &flightpb.GetLuggageOptionsRequest{FlightId: f.GetId()})
 			if loErr != nil {
@@ -590,9 +551,8 @@ func (s *bookingService) lookupCatalog(ctx context.Context, userID string, in Ad
 		if s.hotel == nil {
 			return nil, status.Error(codes.Unavailable, "hotel-service unreachable")
 		}
-		// in.RefID is room_type_id; we resolve it via GetRooms on its parent hotel.
-		// But we don't know the hotel id upfront — so accept the convention
-		// "<hotel_id>:<room_type_id>" for HOTEL items.
+
+
 		hotelID, roomID, ok := strings.Cut(in.RefID, ":")
 		if !ok {
 			return nil, status.Errorf(codes.InvalidArgument, "hotel ref_id must be \"<hotel_id>:<room_type_id>\"")
@@ -615,10 +575,8 @@ func (s *bookingService) lookupCatalog(ctx context.Context, userID string, in Ad
 		if match == nil {
 			return nil, status.Error(codes.NotFound, "room type not found")
 		}
-		// Stay-window handling. When both dates are supplied we compute
-		// nights and use unit_price = room.base_price × nights so the cart
-		// row carries the true stay cost; refresh-safe because the dates
-		// are persisted alongside. Empty dates → legacy one-night fallback.
+
+
 		nights := 1
 		var checkIn, checkOut *time.Time
 		if in.CheckInDate != "" && in.CheckOutDate != "" {

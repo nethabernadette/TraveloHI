@@ -26,9 +26,8 @@ export function MyTicketsPage() {
   const [tickets, setTickets] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  // debouncedSearch lags the input by 300 ms so the network refetch doesn't
-  // fire on every keystroke. The input field stays live (so the user sees
-  // their typing immediately); only the fetch debounces.
+
+
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filter, setFilter] = useState<FilterChip>("all");
 
@@ -48,10 +47,7 @@ export function MyTicketsPage() {
     fetch();
   }, [fetch]);
 
-  // Pick a primary detail target per order — the first item's flight or
-  // hotel detail page. For HOTEL items the cart's ref_id is
-  // "<hotel_id>:<room_type_id>"; we split the hotel id back out. Returns
-  // null when the order has no item we can deep-link to.
+
   const detailHrefFor = (order: Order): string | null => {
     const first = order.items[0];
     if (!first) return null;
@@ -73,7 +69,7 @@ export function MyTicketsPage() {
         <p>All your confirmed & ongoing bookings</p>
       </div>
 
-      {/* Search + Filter */}
+      
       <div className="tickets-page__controls">
         <div className="tickets-page__search">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -101,7 +97,7 @@ export function MyTicketsPage() {
         </div>
       </div>
 
-      {/* Results */}
+      
       {loading && (
         <div className="tickets-page__skeletons">
           {[1, 2, 3].map((i) => (
@@ -112,9 +108,8 @@ export function MyTicketsPage() {
 
       {!loading && tickets.length === 0 && (
         <div className="tickets-page__empty" data-testid="tickets-empty">
-          {/* Empty state tailored to the active chip — "No flights" feels
-              more useful than "No tickets" when the user just hit the
-              Flights chip on an account with hotel bookings. */}
+
+
           <span className="tickets-page__empty-icon">
             {filter === "flights" ? (
               <Plane size={28} aria-hidden="true" />
@@ -216,9 +211,8 @@ export function MyTicketsPage() {
                   <span className="tickets-page__total-label">Total paid</span>
                   <span className="tickets-page__total-amount">{formatPrice(order.total)}</span>
                 </div>
-                {/* View Details — links to the first item's flight/hotel
-                    detail page. Per the QA checklist, every card needs a
-                    clear CTA into the underlying booking. */}
+
+
                 {detailHrefFor(order) && (
                   <Link
                     to={detailHrefFor(order)!}

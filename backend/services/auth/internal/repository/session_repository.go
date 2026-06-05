@@ -24,7 +24,7 @@ func NewSessionRepository(db *gorm.DB) SessionRepository {
 	return &sessionRepository{db: db}
 }
 
-// Upsert enforces a single active session per user by replacing any prior JTI.
+
 func (r *sessionRepository) Upsert(ctx context.Context, userID, jti string) error {
 	s := domain.ActiveSession{UserID: userID, JTI: jti, IssuedAt: time.Now().UTC()}
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{

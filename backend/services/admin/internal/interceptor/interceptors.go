@@ -51,7 +51,7 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
-// publicMethods bypass JWT validation entirely.
+
 var publicMethods = map[string]struct{}{
 	"/travelohi.admin.AdminService/Ping":                              {},
 	"/grpc.health.v1.Health/Check":                                    {},
@@ -60,8 +60,6 @@ var publicMethods = map[string]struct{}{
 	"/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo":  {},
 }
 
-// Role-gated: this is the *whole point* of admin-service — every non-public
-// RPC requires role=="admin". The handler then logs the action to audit_log.
 func RoleGate(authCli authpb.AuthServiceClient) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		if _, ok := publicMethods[info.FullMethod]; ok {
@@ -117,9 +115,6 @@ func TokenFrom(ctx context.Context) (string, bool) {
 	return v, ok
 }
 
-// Forward attaches the admin's bearer token to an outgoing gRPC call so
-// downstream services (auth-service, booking-service, email-service) see the
-// admin JWT in turn.
 func Forward(ctx context.Context) context.Context {
 	token, ok := TokenFrom(ctx)
 	if !ok || token == "" {

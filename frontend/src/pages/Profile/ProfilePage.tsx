@@ -30,24 +30,24 @@ export function ProfilePage() {
   const [saveMsg, setSaveMsg] = useState("");
   const [saveErr, setSaveErr] = useState("");
 
-  // Avatar upload
+  
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
-  // Add card form
+  
   const [showAddCard, setShowAddCard] = useState(false);
   const [cardForm, setCardForm] = useState({ cardNumber: "", holderName: "", expMonth: 1, expYear: 2027, cvv: "" });
   const [addingCard, setAddingCard] = useState(false);
   const [cardErr, setCardErr] = useState("");
 
-  // Add bank form
+  
   const [showAddBank, setShowAddBank] = useState(false);
   const [bankForm, setBankForm] = useState({ bankName: "", holderName: "", accountNumber: "" });
   const [addingBank, setAddingBank] = useState(false);
   const [bankErr, setBankErr] = useState("");
 
-  // HI-Wallet balance + coupon redeem.
+  
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [couponCode, setCouponCode] = useState("");
   const [redeeming, setRedeeming] = useState(false);
@@ -82,8 +82,8 @@ export function ProfilePage() {
     setRedeeming(true);
     try {
       const { amount } = await redeemCoupon(code);
-      // Refetch the authoritative balance from the server so the displayed
-      // number always matches the wallet ledger.
+      
+      
       const wallet = await getWalletBalance().catch(() => null);
       if (wallet) setWalletBalance(wallet.balance);
       setCouponMsg(`Added ${formatPrice(amount)} to your HI-Wallet.`);
@@ -95,10 +95,7 @@ export function ProfilePage() {
     }
   };
 
-  // Per-field validation for the edit form. The memoized derivation runs
-  // on every render but is cheap, and the React.memo-style equality on
-  // primitive form fields means the Save button only re-evaluates its
-  // disabled state when the relevant input changes.
+
   const editErrors = useMemo(() => ({
     firstName:
       !form.firstName?.trim() ? "First name is required"
@@ -134,11 +131,7 @@ export function ProfilePage() {
     }
   };
 
-  // Validation for the Add Card form. Luhn-checks the number, range-checks
-  // month/year against the current month, and ensures CVV is 3-4 digits.
-  // The CVV input is type="password" so it's never displayed in plain text
-  // and the backend never returns it (only brand + last4 + holder), so it
-  // can't leak after submit.
+
   const cardErrors = useMemo(() => ({
     cardNumber:
       !cardForm.cardNumber.trim() ? "Card number is required"
@@ -155,8 +148,7 @@ export function ProfilePage() {
   }), [cardForm.cardNumber, cardForm.holderName, cardForm.expMonth, cardForm.expYear, cardForm.cvv]);
   const hasCardErrors = Object.values(cardErrors).some(Boolean);
 
-  // Validation for the Add Bank form. Backend masks to last4 before
-  // persistence so we just sanity-check the input shape here.
+
   const bankErrors = useMemo(() => ({
     bankName: !bankForm.bankName.trim() ? "Bank name is required" : null,
     holderName: !bankForm.holderName.trim() ? "Holder name is required" : null,
@@ -193,7 +185,7 @@ export function ProfilePage() {
   };
 
   const handleLogout = async () => {
-    try { await logout(); } catch { /* tokens already gone is OK */ }
+    try { await logout(); } catch {}
     navigate("/login", { replace: true });
   };
 
@@ -205,11 +197,8 @@ export function ProfilePage() {
     }
     setAddingCard(true);
     try {
-      // The CVV is part of the in-memory cardForm and flows to the server
-      // for the (mocked) PSP tokenization step. The backend response only
-      // carries brand + last4 + holder + exp — CVV never makes it back, so
-      // we additionally null out the local form on success to be sure the
-      // value can't be re-rendered later from stale state.
+
+
       const pm = await addPaymentMethod(cardForm);
       setPayments((prev) => [...prev, pm]);
       setShowAddCard(false);
@@ -226,9 +215,7 @@ export function ProfilePage() {
     setPayments((prev) => prev.filter((p) => p.id !== id));
   };
 
-  // Avatar upload — picks a file, reads as data URL, posts inline to
-  // UpdateProfile. The server decodes + writes the bytes, then returns the
-  // refreshed profile carrying the new public avatar_url which we render.
+
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setAvatarError(null);
     const f = e.target.files?.[0];
@@ -289,7 +276,7 @@ export function ProfilePage() {
 
       {saveMsg && <div className="profile-page__toast" data-testid="save-toast">{saveMsg}</div>}
 
-      {/* Profile info card */}
+      
       <div className="profile-page__card">
         <div className="profile-page__card-header">
           <div
@@ -411,7 +398,7 @@ export function ProfilePage() {
         )}
       </div>
 
-      {/* HI-Wallet + coupon redeem */}
+      
       <div className="profile-page__card" data-testid="wallet-section">
         <div className="profile-page__section-header">
           <h2><Wallet size={20} aria-hidden="true" /> HI-Wallet</h2>
@@ -449,7 +436,7 @@ export function ProfilePage() {
         {couponMsg && <span className="profile-page__field-success" role="status" data-testid="coupon-success"><Check size={14} aria-hidden="true" /> {couponMsg}</span>}
       </div>
 
-      {/* Payment Methods */}
+      
       <div className="profile-page__card" data-testid="payment-section">
         <div className="profile-page__section-header">
           <h2><CreditCard size={20} aria-hidden="true" /> Payment Methods</h2>
@@ -536,7 +523,7 @@ export function ProfilePage() {
         </div>
       </div>
 
-      {/* ---- Bank accounts ----------------------------------------------- */}
+      
       <div className="profile-page__card" data-testid="bank-section">
         <div className="profile-page__section-header">
           <h2><Landmark size={20} aria-hidden="true" /> Bank Accounts</h2>
@@ -623,8 +610,7 @@ export function ProfilePage() {
 
       {saveErr && <div className="banner banner-error" data-testid="save-error">{saveErr}</div>}
 
-      {/* Logout — real one now: clears server session via authClient.Logout
-          and bounces to /login. */}
+
       <button className="btn btn-secondary profile-page__logout" data-testid="logout-btn" onClick={handleLogout}>
         <LogOut size={18} aria-hidden="true" /> Logout
       </button>

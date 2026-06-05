@@ -12,8 +12,7 @@ import (
 	commonpb "github.com/travelohi/services/game/internal/pb/common"
 )
 
-// fakePlayLog satisfies repository.PlayLogRepository for rate-limit testing.
-// It just tallies in-memory rows and ignores ctx.
+
 type fakePlayLog struct {
 	rows []time.Time
 }
@@ -64,12 +63,12 @@ func TestGetRateLimit_StartsAtZero(t *testing.T) {
 func TestGetRateLimit_CountsRecentPlays(t *testing.T) {
 	pl := &fakePlayLog{}
 	h := NewGameHandler(fakeMatches{}, pl, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	// Record three recent plays and one outside the window.
+	
 	pl.rows = []time.Time{
 		time.Now().Add(-1 * time.Minute),
 		time.Now().Add(-3 * time.Minute),
 		time.Now().Add(-9 * time.Minute),
-		time.Now().Add(-15 * time.Minute), // outside the 10-minute window
+		time.Now().Add(-15 * time.Minute), 
 	}
 	res, err := h.GetRateLimit(ctxWithUser("u1"), &commonpb.Empty{})
 	if err != nil {

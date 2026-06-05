@@ -1,6 +1,5 @@
-// Package cache wraps gomemcache with the one access pattern user-service
-// needs: read-through caching of full profile rows by user_id, invalidated
-// on every write. A nil *Cache means caching is disabled.
+
+
 package cache
 
 import (

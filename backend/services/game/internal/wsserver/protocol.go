@@ -1,26 +1,8 @@
-// Package wsserver implements a native WebSocket transport for the game
-// service. Wire protocol is JSON — see docs/websocket-migration.md.
-//
-// Client → Server frames:
-//
-//	{ "kind": "input",   "moveX": -1, "moveY": 0, "attack": false, "attackKind": "low_kick"|"front_kick"|"" }
-//	{ "kind": "forfeit" }
-//
-// Server → Client frames:
-//
-//	{ "kind": "waiting", "state": "waiting_for_opponent" | "waiting_for_room" }
-//	{ "kind": "matchFound", "matchId": "<uuid>", "youAreP1": true, "you": {...}, "opponent": {...} }
-//	{ "kind": "state",  "frame": <tick>, "remainingMs": <ms>, "you": {...}, "opponent": {...}, "phase": "IN_PROGRESS" }
-//	{ "kind": "over",   "winnerUserId": "<uuid|>", "draw": false, "prizeAmount": 50 }
-//	{ "kind": "error",  "message": "rate_limited" }
+
+
 package wsserver
 
-// ClientFrame is the discriminated union of inbound frames. AttackKind is
-// optional and only meaningful when Attack is true:
-//   - "low_kick"   : s+space (15 damage)
-//   - "front_kick" : a/d+space (10 damage)
-//   - ""           : legacy single-attack — treated as front kick by the
-//                    arena so older clients keep working.
+
 type ClientFrame struct {
 	Kind       string `json:"kind"`
 	MoveX      int32  `json:"moveX,omitempty"`
@@ -29,11 +11,7 @@ type ClientFrame struct {
 	AttackKind string `json:"attackKind,omitempty"`
 }
 
-// PlayerSnapshot is the per-player block embedded in matchFound / state frames.
-// ActionState mirrors the arena FSM strings so the client renderer can pick
-// the right animation: "idle" | "walking" | "jumping" | "low_kick" |
-// "front_kick" | "hitstun". OnGround lets the client distinguish a hop-in-
-// progress from a grounded idle.
+
 type PlayerSnapshot struct {
 	UserID      string  `json:"userId"`
 	DisplayName string  `json:"displayName"`
@@ -47,7 +25,7 @@ type PlayerSnapshot struct {
 	OnGround    bool    `json:"onGround"`
 }
 
-// ServerFrame is the discriminated union of outbound frames.
+
 type ServerFrame struct {
 	Kind         string          `json:"kind"`
 	State        string          `json:"state,omitempty"`

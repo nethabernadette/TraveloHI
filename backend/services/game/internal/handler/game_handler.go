@@ -57,13 +57,7 @@ func (h *GameHandler) GetRateLimit(ctx context.Context, _ *commonpb.Empty) (*pb.
 	}, nil
 }
 
-// JoinRoom: bidi stream. Per-connection lifecycle:
-//   1. Enforce rate limit + record a play attempt.
-//   2. Send a WAITING_FOR_OPPONENT frame, then enqueue in the matchmaker.
-//   3. When matched, start a reader goroutine that pumps client inputs into
-//      the Player. The match-initiator side runs Match.Run; the other side
-//      just consumes from p.Send.
-//   4. On termination, persist match outcome + credit prize via wallet.
+
 func (h *GameHandler) JoinRoom(stream pb.GameService_JoinRoomServer) error {
 	ctx := stream.Context()
 	uid, ok := interceptor.UserIDFrom(ctx)
@@ -83,14 +77,14 @@ func (h *GameHandler) JoinRoom(stream pb.GameService_JoinRoomServer) error {
 
 	player := arena.NewPlayer(uid, "")
 
-	// Tell the client they're waiting before we block on a partner.
+	
 	if err := stream.Send(&pb.ServerFrame{Payload: &pb.ServerFrame_State{State: &pb.GameState{
 		Phase: pb.MatchPhase_WAITING_FOR_OPPONENT,
 	}}}); err != nil {
 		return err
 	}
 
-	// Reader goroutine pumps incoming inputs into the player's atomic state.
+	
 	go func() {
 		defer close(player.Done)
 		for {
@@ -104,7 +98,7 @@ func (h *GameHandler) JoinRoom(stream pb.GameService_JoinRoomServer) error {
 		}
 	}()
 
-	// Writer goroutine sends frames from player.Send to the client.
+	
 	writerErr := make(chan error, 1)
 	go func() {
 		for f := range player.Send {
@@ -116,7 +110,7 @@ func (h *GameHandler) JoinRoom(stream pb.GameService_JoinRoomServer) error {
 		writerErr <- nil
 	}()
 
-	// Wait for matchmaker.
+	
 	partner, initiator, cancelled := h.mm.Enqueue(player)
 	if cancelled {
 		close(player.Send)
@@ -124,13 +118,10 @@ func (h *GameHandler) JoinRoom(stream pb.GameService_JoinRoomServer) error {
 		return nil
 	}
 
-	// Only the initiator owns the Match struct + runs the loop. The partner
-	// just blocks on its writer goroutine, which terminates when player.Send
-	// is closed by the initiator at match end.
+
 	if initiator {
-		// Release the room slot when this match finishes — any third+ player
-		// blocked in Enqueue can now proceed. Use defer so a panic in
-		// match.Run() still unblocks the queue.
+
+
 		defer h.mm.MarkMatchEnded()
 
 		match := arena.NewMatch(newMatchID(), player, partner)
@@ -145,8 +136,8 @@ func (h *GameHandler) JoinRoom(stream pb.GameService_JoinRoomServer) error {
 			h.logger.Warn("match create failed", "err", err)
 		}
 		result := match.Run()
-		// Both Send chans are closed here — the partner-side handler will see
-		// its writer goroutine drain and exit, releasing its stream.
+		
+		
 		close(player.Send)
 		close(partner.Send)
 
@@ -163,7 +154,7 @@ func (h *GameHandler) JoinRoom(stream pb.GameService_JoinRoomServer) error {
 		}
 	}
 
-	// Both sides wait for their writer goroutine to drain.
+	
 	<-writerErr
 	return nil
 }
@@ -172,10 +163,8 @@ func (h *GameHandler) creditWinner(ctx context.Context, userID, matchID string, 
 	if h.wallet == nil || userID == "" || amount <= 0 {
 		return
 	}
-	// We use the *match-initiator's* token (the current ctx) to call wallet.
-	// In our test rig that's fine because both players share the same wallet
-	// instance; for two distinct admins this'd warrant a server-to-server
-	// service token.
+
+
 	_, err := h.wallet.Credit(interceptor.Forward(ctx), &walletpb.CreditRequest{
 		UserId:         userID,
 		Amount:         amount,
@@ -194,5 +183,5 @@ func newMatchID() string {
 	return uuid.NewString()
 }
 
-// Unused, but exposes io.EOF for the reader loop's compile completeness.
+
 var _ = io.EOF

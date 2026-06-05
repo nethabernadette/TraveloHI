@@ -1,4 +1,4 @@
-// Package cache wraps gomemcache for search-service's popular-terms cache.
+
 package cache
 
 import (

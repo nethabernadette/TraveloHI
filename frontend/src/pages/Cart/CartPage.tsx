@@ -21,7 +21,7 @@ export function CartPage() {
   const [orderSuccess, setOrderSuccess] = useState("");
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  // Real balances + cards rather than the previous hardcoded mock.
+  
   const [walletBalance, setWalletBalance] = useState(0);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodInfo[]>([]);
   const [selectedCardId, setSelectedCardId] = useState<string>("");
@@ -43,9 +43,7 @@ export function CartPage() {
 
   const now = Math.floor(Date.now() / 1000);
 
-  // expires_at is flight-specific per the booking.proto comment: it equals
-  // flight.departure_at for FLIGHT_ITEM and is unset (0) for HOTEL_ITEM. So
-  // "0 < now" doesn't mean expired — it means "no expiry was provided".
+
   const isExpired = (item: CartItem) => item.expiresAt > 0 && item.expiresAt < now;
 
   const handleRemove = async (itemId: string) => {
@@ -68,11 +66,7 @@ export function CartPage() {
     }
   };
 
-  // Card-payment guard: enforce the user has at least one registered card
-  // before letting them attempt CARD checkout. Wallet payment has its own
-  // server-side insufficient-funds check so we don't pre-validate it here —
-  // letting the server return a clean error keeps the source of truth in
-  // wallet-service.
+
   const cardPaymentBlocked = paymentMethod === "CARD" && paymentMethods.length === 0;
 
   const handleCheckout = async () => {
@@ -82,17 +76,15 @@ export function CartPage() {
       setCheckoutError("No credit card on file. Please add one on your profile first.");
       return;
     }
-    // Defense-in-depth client side: block checkout when any cart row has
-    // expired. The button is also visually disabled below; backend also
-    // rejects with FailedPrecondition for any forged request.
+
+
     if (cart?.hasExpiredItems) {
       setCheckoutError("Your cart contains expired items. Remove them before checking out.");
       return;
     }
     setCheckingOut(true);
-    // For CARD checkouts pass the user's chosen payment_method_id so the
-    // backend records which card was used (and so the server-side guard
-    // rejects empty ids).
+
+
     const cardId = paymentMethod === "CARD" ? selectedCardId : "";
     const { order, error } = await checkout(paymentMethod, cardId);
     setCheckingOut(false);
@@ -104,12 +96,7 @@ export function CartPage() {
     }
   };
 
-  // Per-row hotel date editor: stores the in-flight edits keyed by item id
-  // so each row maintains its own pending state. On Save we validate
-  // check-out > check-in client-side, then call updateCartItemDates which
-  // round-trips the row (server recomputes unit_price from room rate ×
-  // nights). The cart reload from the response refreshes the displayed
-  // total automatically.
+
   const [dateEdits, setDateEdits] = useState<Record<string, { checkIn: string; checkOut: string }>>({});
   const [savingDatesId, setSavingDatesId] = useState<string | null>(null);
   const [dateErrorByItem, setDateErrorByItem] = useState<Record<string, string>>({});
@@ -197,9 +184,9 @@ export function CartPage() {
 
       {(cart?.items.length ?? 0) > 0 && (
         <div className="cart-page__layout">
-          {/* ---- Items List ---- */}
+          
           <div className="cart-page__items">
-            {/* Ongoing items */}
+            
             {ongoingItems.length > 0 && (
               <div className="cart-page__group">
                 <h2 className="cart-page__group-title">Active Items</h2>
@@ -282,7 +269,7 @@ export function CartPage() {
               </div>
             )}
 
-            {/* Expired items */}
+            
             {expiredItems.length > 0 && (
               <div className="cart-page__group">
                 <h2 className="cart-page__group-title cart-page__group-title--expired">
@@ -317,9 +304,9 @@ export function CartPage() {
             )}
           </div>
 
-          {/* ---- Sidebar: Promo + Payment + Summary ---- */}
+          
           <aside className="cart-page__sidebar" data-testid="cart-sidebar">
-            {/* Promo Code */}
+            
             <div className="cart-page__section">
               <h3>Promo Code</h3>
               <div className="cart-page__promo-row">
@@ -343,7 +330,7 @@ export function CartPage() {
               )}
             </div>
 
-            {/* Payment Method */}
+            
             <div className="cart-page__section">
               <h3>Payment Method</h3>
               <div className="cart-page__payment-options">
@@ -399,7 +386,7 @@ export function CartPage() {
                 </label>
               </div>
 
-              {/* CTA when CARD is selected but no card on file */}
+              
               {cardPaymentBlocked && (
                 <div className="banner banner-error" data-testid="card-required-warning" style={{ marginTop: 12 }}>
                   Add a credit card to your profile before paying with card.{" "}
@@ -410,7 +397,7 @@ export function CartPage() {
               )}
             </div>
 
-            {/* Price Summary */}
+            
             <div className="cart-page__section">
               <h3>Order Summary</h3>
               <div className="cart-page__summary-lines">

@@ -18,9 +18,6 @@ const (
 	CtxRoleKey   ctxKey = "role"
 )
 
-// publicMethods is the allowlist of RPCs callable without a JWT.
-// Anything not listed must arrive with a valid Bearer token; the interceptor
-// validates the token (signature + JTI freshness) via the local service.
 var publicMethods = map[string]struct{}{
 	"/travelohi.auth.AuthService/Ping":                   {},
 	"/travelohi.auth.AuthService/Register":               {},
@@ -39,8 +36,7 @@ var publicMethods = map[string]struct{}{
 	"/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo":  {},
 }
 
-// adminMethods require the validated JWT to carry role == "admin".
-// Defense in depth on top of the admin-service's own role check.
+
 var adminMethods = map[string]struct{}{
 	"/travelohi.auth.AuthService/ListUsers": {},
 	"/travelohi.auth.AuthService/BanUser":   {},
@@ -48,10 +44,7 @@ var adminMethods = map[string]struct{}{
 	"/travelohi.auth.AuthService/SetRole":   {},
 }
 
-// Auth returns a unary interceptor that injects user_id + role into ctx when
-// the request carries a valid Bearer token, and rejects calls to protected
-// methods that don't. Methods listed in adminMethods additionally require
-// role=="admin".
+
 func Auth(svc service.AuthService) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		if _, ok := publicMethods[info.FullMethod]; ok {

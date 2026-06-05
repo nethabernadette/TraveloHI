@@ -38,21 +38,19 @@ type PopularRepository interface {
 	Top(ctx context.Context, limit int) ([]domain.PopularDestination, error)
 }
 
-// SearchQuery captures the filter+sort+pagination we expose to grpcurl + the
-// upcoming search-service. All fields are optional; zero values mean unbounded.
+
 type SearchQuery struct {
 	OriginCode       string
 	DestinationCode  string
-	DepartureDate    string // YYYY-MM-DD; empty disables the date filter
-	MaxTransits      int    // <0 disables
-	MinPrice         int64  // 0 disables
-	MaxPrice         int64  // 0 disables
-	Sort             string // "price_asc" | "price_desc" | "duration_asc" | "duration_desc" | "transits_asc" | "depart_asc"
+	DepartureDate    string 
+	MaxTransits      int    
+	MinPrice         int64  
+	MaxPrice         int64  
+	Sort             string 
 	Page             int
 	PageSize         int
 }
 
-// ---------------------------------------------------------------------------
 
 type airlineRepository struct{ db *gorm.DB }
 type airportRepository struct{ db *gorm.DB }
@@ -68,7 +66,6 @@ func NewSeatRepository(db *gorm.DB) SeatRepository       { return &seatRepositor
 func NewLuggageRepository(db *gorm.DB) LuggageRepository { return &luggageRepository{db: db} }
 func NewPopularRepository(db *gorm.DB) PopularRepository { return &popularRepository{db: db} }
 
-// ---------------------------------------------------------------------------
 
 func (r *airlineRepository) List(ctx context.Context) ([]domain.Airline, error) {
 	var out []domain.Airline
@@ -121,8 +118,8 @@ func (r *flightRepository) Search(ctx context.Context, q SearchQuery) ([]domain.
 		tx = tx.Where("dest.code = ?", q.DestinationCode)
 	}
 	if q.DepartureDate != "" {
-		// Day-bucket comparison; we keep the index hot by using a half-open range
-		// instead of a function on the indexed column.
+		
+		
 		if d, err := time.Parse("2006-01-02", q.DepartureDate); err == nil {
 			start := d.UTC()
 			end := start.Add(24 * time.Hour)

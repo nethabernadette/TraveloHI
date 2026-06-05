@@ -31,8 +31,7 @@ var (
 
 const minRegistrationAge = 13
 
-// validatePassword mirrors the client-side rules so server is a real second
-// line of defence: 8–30 chars, upper, lower, digit, special.
+
 func validatePassword(pw string) error {
 	if len(pw) < 8 || len(pw) > 30 {
 		return ErrWeakPassword
@@ -99,7 +98,7 @@ type RegisterInput struct {
 	SecurityQuestionID     int32
 	SecurityQuestionAnswer string
 	RecaptchaToken         string
-	AvatarDataURL          string // optional inline avatar (data: URL); forwarded to user-service.
+	AvatarDataURL          string 
 }
 
 type RegisterResult struct {
@@ -141,8 +140,7 @@ type VerifyOTPInput struct {
 	Purpose string
 }
 
-// LoginWithOTPInput is the payload for passwordless login. RecaptchaToken
-// follows the same dev-bypass-on-empty contract as password Login.
+
 type LoginWithOTPInput struct {
 	Email          string
 	Code           string
@@ -183,7 +181,7 @@ type AuthService interface {
 
 	ResetPassword(ctx context.Context, in ResetPasswordInput) error
 
-	// Admin-only
+	
 	ListUsers(ctx context.Context, emailContains string, page, pageSize int) ([]domain.User, int64, error)
 	BanUser(ctx context.Context, userID, reason string) error
 	UnbanUser(ctx context.Context, userID string) error
@@ -267,9 +265,6 @@ func NewAuthService(d Deps) AuthService {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Register
-// ---------------------------------------------------------------------------
 
 func (s *authService) Register(ctx context.Context, in RegisterInput) (*RegisterResult, error) {
 	if s.recaptcha != nil {
@@ -325,7 +320,7 @@ func (s *authService) Register(ctx context.Context, in RegisterInput) (*Register
 		Email:                      in.Email,
 		PasswordHash:               string(pwHash),
 		Role:                       "user",
-		IsActivated:                false, // gated by OTP — Login rejects until activated
+		IsActivated:                false, 
 		SecurityQuestionID:         int(in.SecurityQuestionID),
 		SecurityQuestionAnswerHash: sqAnswerHash,
 	}
@@ -333,7 +328,7 @@ func (s *authService) Register(ctx context.Context, in RegisterInput) (*Register
 		return nil, err
 	}
 
-	// best-effort fan-out: an unhealthy peer must not block a successful registration.
+	
 	if s.userCli != nil {
 		if _, err := s.userCli.CreateProfile(ctx, &userpb.CreateProfileRequest{
 			UserId:                 u.ID,
@@ -349,9 +344,7 @@ func (s *authService) Register(ctx context.Context, in RegisterInput) (*Register
 		}
 	}
 
-	// Generate the activation OTP and email it. VerifyOTP(purpose=activation)
-	// is what flips u.IsActivated to true. We do this best-effort: if the
-	// email fails the user can hit "Resend code" on /activate.
+
 	activationExpiry := time.Now().UTC().Add(otpValidity)
 	code, codeErr := generateNumericCode(6)
 	if codeErr == nil {
@@ -383,8 +376,7 @@ func (s *authService) Register(ctx context.Context, in RegisterInput) (*Register
 		}
 	}
 
-	// Best-effort: grant the welcome wallet balance. The unique idempotency
-	// key on the wallet side makes a retry from another auth instance safe.
+
 	if s.walletCli != nil {
 		if _, err := s.walletCli.GrantInitialBalance(ctx, &walletpb.GrantInitialBalanceRequest{
 			UserId: u.ID,
@@ -396,9 +388,6 @@ func (s *authService) Register(ctx context.Context, in RegisterInput) (*Register
 	return &RegisterResult{UserID: u.ID, Email: u.Email}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Login
-// ---------------------------------------------------------------------------
 
 func (s *authService) Login(ctx context.Context, in LoginInput) (*LoginResult, error) {
 	if s.recaptcha != nil {
@@ -408,8 +397,7 @@ func (s *authService) Login(ctx context.Context, in LoginInput) (*LoginResult, e
 		}
 	}
 
-	// Sliding-window rate limit: too many failures within the window blocks the
-	// next attempt regardless of credentials. Successful login clears the counter.
+
 	failKey := "login:fail:" + in.Email
 	if s.cache != nil {
 		if n, ok, _ := s.cache.GetInt(failKey); ok && n >= int64(loginFailLimit) {
@@ -417,9 +405,7 @@ func (s *authService) Login(ctx context.Context, in LoginInput) (*LoginResult, e
 		}
 	}
 
-	// Banned-email gate: if this email is on the banned_emails list, refuse
-	// before even looking the user up so leaked credentials can't be used to
-	// re-test the password. Register already enforces the same check.
+
 	if banned, err := s.isBanned(ctx, in.Email); err != nil {
 		return nil, err
 	} else if banned {
@@ -462,8 +448,7 @@ func (s *authService) recordFailure(key string) {
 	}
 }
 
-// issueTokenPair issues a fresh access + refresh pair and rotates the
-// active_sessions row so the previous access token's JTI is invalidated.
+
 func (s *authService) issueTokenPair(ctx context.Context, u *domain.User) (*LoginResult, error) {
 	now := time.Now().UTC()
 	accessExp := now.Add(s.accessTTL)
@@ -508,9 +493,6 @@ func (s *authService) issueTokenPair(ctx context.Context, u *domain.User) (*Logi
 	}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Logout / Validate / Refresh
-// ---------------------------------------------------------------------------
 
 func (s *authService) Logout(ctx context.Context, userID string) error {
 	if err := s.sessions.Delete(ctx, userID); err != nil {
@@ -546,12 +528,8 @@ func (s *authService) ValidateToken(ctx context.Context, accessToken string) *Va
 	if sess.JTI != jti {
 		return &ValidateResult{Valid: false, Reason: "session_superseded"}
 	}
-	// Defense-in-depth: even a structurally-valid token is rejected if the
-	// account is no longer in good standing — not activated, or banned. Normally
-	// tokens are only issued post-activation (Login/LoginWithOTP gate on it), so
-	// this guards against any token that predates a state change. Protected
-	// services call ValidateToken on every request, so this is the single
-	// server-side enforcement point that covers them all.
+
+
 	u, err := s.users.FindByID(ctx, sub)
 	if err != nil {
 		return &ValidateResult{Valid: false, Reason: "user_not_found"}
@@ -589,9 +567,6 @@ func (s *authService) RefreshToken(ctx context.Context, refreshTokenPlain string
 	return s.issueTokenPair(ctx, u)
 }
 
-// ---------------------------------------------------------------------------
-// OTP / Password reset
-// ---------------------------------------------------------------------------
 
 func (s *authService) RequestOTP(ctx context.Context, email, purpose string) (*OTPResult, error) {
 	if purpose == "" {
@@ -600,8 +575,7 @@ func (s *authService) RequestOTP(ctx context.Context, email, purpose string) (*O
 	now := time.Now().UTC()
 	expires := now.Add(otpValidity)
 
-	// Always return success-ish to avoid email enumeration. Only issue an OTP
-	// if the user actually exists.
+
 	u, err := s.users.FindByEmail(ctx, email)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return nil, err
@@ -639,8 +613,8 @@ func (s *authService) RequestOTP(ctx context.Context, email, purpose string) (*O
 				s.logger.Warn("send activation email failed", "err", err, "email", u.Email)
 			}
 		case OTPPurposeLogin:
-			// Passwordless sign-in OTP — uses its own template so the inbox
-			// copy says "verify your sign-in", not "reset your password".
+			
+			
 			if _, err := s.emailCli.SendLoginOtpEmail(ctx, &emailpb.SendLoginOtpEmailRequest{
 				ToEmail:   u.Email,
 				FirstName: "",
@@ -650,7 +624,7 @@ func (s *authService) RequestOTP(ctx context.Context, email, purpose string) (*O
 				s.logger.Warn("send login otp email failed", "err", err, "email", u.Email)
 			}
 		default:
-			// password reset.
+			
 			if _, err := s.emailCli.SendPasswordResetEmail(ctx, &emailpb.SendPasswordResetEmailRequest{
 				ToEmail:   u.Email,
 				FirstName: "",
@@ -685,9 +659,7 @@ func (s *authService) VerifyOTP(ctx context.Context, in VerifyOTPInput) (*Verify
 		return nil, err
 	}
 
-	// Side effect: activation OTPs flip IsActivated on the user and fire a
-	// confirmation email. Failures here are best-effort — the OTP is already
-	// burned, so retry-on-error would let the user replay the same code.
+
 	if purpose == OTPPurposeActivation {
 		u, findErr := s.users.FindByEmail(ctx, in.Email)
 		if findErr != nil {
@@ -716,10 +688,7 @@ func (s *authService) VerifyOTP(ctx context.Context, in VerifyOTPInput) (*Verify
 	return &VerifyOTPResult{Verified: true, ResetToken: resetToken}, nil
 }
 
-// LoginWithOTP verifies a "login" purpose code and, on success, issues a
-// fresh access+refresh pair through the same issueTokenPair path that
-// password Login uses. Failures consume the per-email login-fail counter
-// just like password Login so brute-force attempts share the same budget.
+
 func (s *authService) LoginWithOTP(ctx context.Context, in LoginWithOTPInput) (*LoginResult, error) {
 	if s.recaptcha != nil {
 		if err := s.recaptcha.Verify(ctx, in.RecaptchaToken); err != nil {
@@ -733,7 +702,7 @@ func (s *authService) LoginWithOTP(ctx context.Context, in LoginWithOTPInput) (*
 		}
 	}
 
-	// Banned-email gate: same as Login. Reject before user lookup.
+	
 	if banned, err := s.isBanned(ctx, in.Email); err != nil {
 		return nil, err
 	} else if banned {
@@ -768,7 +737,7 @@ func (s *authService) LoginWithOTP(ctx context.Context, in LoginWithOTPInput) (*
 		return nil, ErrInvalidCredentials
 	}
 
-	// Burn the OTP so the same code can't be replayed for another session.
+	
 	if err := s.otps.MarkUsedWithToken(ctx, otp.ID, uuid.NewString()); err != nil {
 		return nil, err
 	}
@@ -789,7 +758,7 @@ func (s *authService) ResetPassword(ctx context.Context, in ResetPasswordInput) 
 		}
 		return err
 	}
-	// resetToken only valid for resetTokenValidity after the underlying OTP issue.
+	
 	if time.Since(otp.CreatedAt) > resetTokenValidity+otpValidity {
 		return ErrInvalidResetToken
 	}
@@ -805,8 +774,7 @@ func (s *authService) ResetPassword(ctx context.Context, in ResetPasswordInput) 
 		return ErrInvalidSecAnswer
 	}
 
-	// Reject reuse of the current password. bcrypt.CompareHashAndPassword returns
-	// nil when the supplied plaintext hashes to the stored hash.
+
 	if u.PasswordHash != "" {
 		if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.NewPassword)); err == nil {
 			return ErrSamePassword
@@ -833,22 +801,16 @@ func (s *authService) ResetPassword(ctx context.Context, in ResetPasswordInput) 
 	return nil
 }
 
-// usersUpdate wraps GORM Save via the repo to keep the user repo small.
+
 func (s *authService) usersUpdate(ctx context.Context, u *domain.User) error {
 	return s.users.Update(ctx, u)
 }
 
-// ---------------------------------------------------------------------------
-// Security questions
-// ---------------------------------------------------------------------------
 
 func (s *authService) ListSecurityQuestions(ctx context.Context) ([]domain.SecurityQuestion, error) {
 	return s.questions.List(ctx)
 }
 
-// ---------------------------------------------------------------------------
-// Admin
-// ---------------------------------------------------------------------------
 
 func (s *authService) ListUsers(ctx context.Context, emailContains string, page, pageSize int) ([]domain.User, int64, error) {
 	return s.users.List(ctx, emailContains, page, pageSize)
@@ -861,8 +823,8 @@ func (s *authService) BanUser(ctx context.Context, userID, reason string) error 
 	if err := s.users.SetBanned(ctx, userID, true); err != nil {
 		return err
 	}
-	// Force-logout the banned user and revoke any active refresh tokens. The
-	// caller's role check has already gated the action.
+	
+	
 	_ = s.sessions.Delete(ctx, userID)
 	_ = s.refresh.RevokeAllForUser(ctx, userID)
 	s.logger.Info("user banned", "user_id", userID, "reason", reason)
@@ -901,9 +863,6 @@ func (s *authService) LookupSecurityQuestion(ctx context.Context, email string) 
 	return &LookupQuestionResult{Found: true, QuestionID: int32(q.ID), QuestionText: q.Text}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 func (s *authService) isBanned(ctx context.Context, email string) (bool, error) {
 	if s.cache != nil {

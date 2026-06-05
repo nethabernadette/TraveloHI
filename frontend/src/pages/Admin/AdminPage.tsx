@@ -31,11 +31,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { formatPrice, formatDateTime, timeAgo } from "../../utils/format";
 import "./AdminPage.scss";
 
-// New sections added this iteration: hotels + airlines (insert forms calling
-// the existing admin RPCs). Left-rail sidebar replaces the previous top-strip
-// tabs so the page scales as more admin features land. Complain page is
-// linked here as well so admins can reach the support chat without typing
-// the URL.
+
 type Tab = "users" | "promos" | "hotels" | "airlines" | "newsletter" | "audit";
 
 export function AdminPage() {
@@ -68,8 +64,8 @@ export function AdminPage() {
             </button>
           ))}
           <div className="admin-page__sidebar-divider" />
-          {/* Admins still need to read user complaints; surface the link here
-              so the GUI alone is enough — no typing /complain in the URL. */}
+          
+
           <Link
             to="/complain"
             className="admin-page__sidebar-item admin-page__sidebar-item--link"
@@ -98,14 +94,14 @@ export function AdminPage() {
   );
 }
 
-// ---- Users Tab ----
+
 function UsersTab() {
   const { state } = useAuth();
   const currentUserId = state.user?.userId ?? "";
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
-  // 300ms debounce so we don't fire a ListUsers RPC on every keystroke.
+  
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState<string | null>(null);
@@ -126,10 +122,8 @@ function UsersTab() {
   useEffect(() => { fetch(); }, [fetch]);
 
   const handleToggleBan = async (user: AdminUser) => {
-    // Defense-in-depth: the UI hides the button for the signed-in admin and
-    // for any other admin role, but a second runtime guard makes the intent
-    // explicit and prevents accidents from a future code path that surfaces
-    // the row anyway.
+
+
     if (user.userId === currentUserId) return;
     if (user.role === "admin") return;
     setToggling(user.userId);
@@ -205,12 +199,7 @@ function UsersTab() {
   );
 }
 
-// ---- Promos Tab ----
-// Format helpers:
-//   - epochToDateInput(0) → "" so an "open-ended" promo renders as empty.
-//   - dateInputToEpoch("") → 0 so the backend stores "no expiry".
-//   - dateInputToEpoch("YYYY-MM-DD") interprets as end-of-day UTC so the
-//     code remains redeemable through the entire day chosen.
+
 function epochToDateInput(epoch: number): string {
   if (!epoch || epoch <= 0) return "";
   const d = new Date(epoch * 1000);
@@ -221,7 +210,7 @@ function epochToDateInput(epoch: number): string {
 }
 function dateInputToEpoch(s: string): number {
   if (!s) return 0;
-  // Treat picker value as 23:59:59 UTC of that day → redeemable all day.
+  
   const d = new Date(`${s}T23:59:59Z`);
   if (isNaN(d.getTime())) return 0;
   return Math.floor(d.getTime() / 1000);
@@ -231,9 +220,9 @@ const PROMO_CODE_RE = /^[A-Z0-9_-]{3,20}$/;
 
 interface PromoFormState {
   code: string;
-  discountAmount: number; // cents
+  discountAmount: number; 
   maxRedemptions: number;
-  expiresAtDate: string; // yyyy-mm-dd, "" = no expiry
+  expiresAtDate: string; 
 }
 
 const EMPTY_PROMO_FORM: PromoFormState = {
@@ -250,9 +239,8 @@ function PromosTab() {
   const [form, setForm] = useState<PromoFormState>(EMPTY_PROMO_FORM);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Inline editor — when set, the matching row swaps to an edit form. The
-  // code itself is the row id and can't be changed (it's the PK on the
-  // backend); only discount / max / expiry are mutable.
+
+
   const [editing, setEditing] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<PromoFormState>(EMPTY_PROMO_FORM);
   const [editError, setEditError] = useState<string | null>(null);
@@ -267,8 +255,7 @@ function PromosTab() {
 
   useEffect(() => { fetch(); }, [fetch]);
 
-  // Validate the insert form. Surface a single error string at the bottom
-  // rather than per-field — there are few fields and the rules are simple.
+
   const insertErrors = useMemo<string[]>(() => {
     const errs: string[] = [];
     const code = form.code.trim().toUpperCase();
@@ -306,9 +293,8 @@ function PromosTab() {
         code: form.code.trim().toUpperCase(),
         discountAmount: Math.round(form.discountAmount),
         currency: "USD",
-        // Default to 30 days from now when the admin doesn't pick a date.
-        // Matches the previous behavior so we don't surprise anyone, while
-        // still allowing an explicit choice.
+
+
         expiresAt: form.expiresAtDate
           ? dateInputToEpoch(form.expiresAtDate)
           : Math.floor(Date.now() / 1000) + 30 * 86400,
@@ -521,10 +507,7 @@ function PromosTab() {
   );
 }
 
-// ---- Newsletter Tab ----
-// Both fields are required: an empty newsletter is a noisy mistake, and an
-// empty subject lands in spam. We show inline errors immediately on blur
-// (via aria-invalid + a __field-error span) and also block submission.
+
 function NewsletterTab() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -547,8 +530,8 @@ function NewsletterTab() {
     try {
       const res = await sendNewsletter(subject.trim(), body);
       setResult(res);
-      // Clear form on success so a second send doesn't accidentally re-blast
-      // the same content.
+      
+      
       setSubject("");
       setBody("");
     } catch (err) {
@@ -608,12 +591,8 @@ function NewsletterTab() {
   );
 }
 
-// ---- Hotels Tab — insert a new hotel via admin.InsertHotel ----
-// Image upload uses real <input type="file" multiple>. Each picked file is
-// read as ArrayBuffer → Uint8Array and shipped through proto bytes; the
-// backend stores those bytes as bytea on hotel_images. No external image
-// host involved.
-const MAX_HOTEL_IMAGE_BYTES = 3 * 1024 * 1024;        // 3 MB / file
+
+const MAX_HOTEL_IMAGE_BYTES = 3 * 1024 * 1024;        
 const ALLOWED_HOTEL_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 function HotelsTab() {
@@ -624,9 +603,8 @@ function HotelsTab() {
     description: "",
     starRating: 4,
   });
-  // Multi-select facilities. Stored as a Set for O(1) toggling; serialized
-  // to an array right before the RPC. The catalog is fetched once via
-  // hotel.ListFacilities so we don't depend on the admin remembering IDs.
+
+
   const [facilityIds, setFacilityIds] = useState<Set<string>>(() => new Set());
   const [allFacilities, setAllFacilities] = useState<Facility[]>([]);
   const [facLoading, setFacLoading] = useState(true);
@@ -669,18 +647,15 @@ function HotelsTab() {
       good.push(f);
     }
     setFiles(good);
-    // Build preview URLs synchronously — these are object URLs from the
-    // browser; we revoke them when the component unmounts (not strictly
-    // needed for a one-shot admin form but keeps memory clean).
+
+
     setPreviews((old) => {
       old.forEach((u) => URL.revokeObjectURL(u));
       return good.map((f) => URL.createObjectURL(f));
     });
   };
 
-  // Aggregate validation. We surface per-field errors via aria-invalid + the
-  // disabled submit; the first error is shown as a banner above the button
-  // for assistive tech / quick scanning.
+
   const validationErrors = useMemo<string[]>(() => {
     const errs: string[] = [];
     if (!form.name.trim()) errs.push("Hotel name is required.");
@@ -702,8 +677,8 @@ function HotelsTab() {
         setError(validationErrors[0]);
         return;
       }
-      // Read each file as bytes. Promise.all preserves order so the
-      // index-aligned content_types match.
+      
+      
       const buffers = await Promise.all(files.map((f) => f.arrayBuffer()));
       const imageData = buffers.map((b) => new Uint8Array(b));
       const imageContentTypes = files.map((f) => f.type);
@@ -846,11 +821,8 @@ function HotelsTab() {
   );
 }
 
-// ---- Airlines Tab — insert a new airline via admin.InsertAirline ----
-// Logo upload is a single file input that ships proto bytes. Backend stores
-// the payload as bytea + content_type on airlines and serves it back as a
-// `data:` URL through Airline.logo_url.
-const MAX_AIRLINE_LOGO_BYTES = 1 * 1024 * 1024; // 1 MB
+
+const MAX_AIRLINE_LOGO_BYTES = 1 * 1024 * 1024; 
 
 function AirlinesTab() {
   const [form, setForm] = useState({ code: "", name: "" });
@@ -912,8 +884,8 @@ function AirlinesTab() {
   const codeValid = /^[A-Z0-9]{2,4}$/.test(codeUp);
   const nameValid = form.name.trim().length > 0;
   const valid = codeValid && nameValid;
-  // Show field errors only after the user has typed something, so the form
-  // doesn't look angry on first paint.
+  
+  
   const codeError = form.code && !codeValid ? "IATA code must be 2–4 alphanumeric characters." : "";
   const nameError = form.name && !nameValid ? "Airline name is required." : "";
 
@@ -982,7 +954,7 @@ function AirlinesTab() {
   );
 }
 
-// ---- Audit Log Tab ----
+
 function AuditTab() {
   const [entries, setEntries] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);

@@ -8,7 +8,7 @@
 
   @include bp.desktop { padding: var(--sp-6); }
 
-  // ---- Header ----
+  
   &__header {
     margin-bottom: var(--sp-6);
 
@@ -24,7 +24,7 @@
     }
   }
 
-  // ---- Controls ----
+  
   &__controls {
     display: flex;
     flex-direction: column;
@@ -96,7 +96,7 @@
     }
   }
 
-  // ---- Loading ----
+  
   &__skeletons { display: flex; flex-direction: column; gap: var(--sp-4); }
   &__skeleton {
     height: 120px;
@@ -105,7 +105,7 @@
     animation: pulse 1.5s ease infinite;
   }
 
-  // ---- Empty state ----
+  
   &__empty {
     text-align: center;
     padding: var(--sp-16) var(--sp-6);
@@ -115,7 +115,7 @@
   }
   &__empty-icon { font-size: 4rem; display: block; margin-bottom: var(--sp-4); opacity: 0.4; }
 
-  // ---- Ticket Card ----
+  
   &__list {
     display: flex;
     flex-direction: column;
@@ -185,7 +185,7 @@
     background: var(--c-bg-muted);
   }
 
-  // ---- Items ----
+  
   &__items {
     padding: var(--sp-3) var(--sp-5);
     display: flex;
@@ -232,7 +232,7 @@
     flex-shrink: 0;
   }
 
-  // ---- Footer ----
+  
   &__card-footer {
     display: flex;
     justify-content: space-between;
@@ -270,9 +270,7 @@
     color: var(--c-brand-500);
   }
 
-  // "View details →" CTA in the card footer. Plain text link by default;
-  // brand color on hover/focus. Doesn't try to look like a button so it
-  // doesn't compete with the price block visually.
+
   &__view-details {
     margin-left: auto;
     font-size: var(--fs-sm);

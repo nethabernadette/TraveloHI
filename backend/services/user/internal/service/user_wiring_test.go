@@ -11,7 +11,6 @@ import (
 	"github.com/travelohi/services/user/internal/repository"
 )
 
-// ---- fakes ----------------------------------------------------------------
 
 type fakeProfiles struct {
 	rows map[string]*domain.Profile
@@ -77,13 +76,12 @@ func newSvc(t *testing.T) (*userService, *fakeProfiles, *fakeMethods) {
 	pms := &fakeMethods{}
 	svc := NewUserService(Deps{
 		Profiles: profs, Methods: pms,
-		Cache:  nil, // nil-safe
+		Cache:  nil, 
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}).(*userService)
 	return svc, profs, pms
 }
 
-// ---- profile tests --------------------------------------------------------
 
 func TestCreateProfile_HappyPath(t *testing.T) {
 	svc, _, _ := newSvc(t)
@@ -116,7 +114,7 @@ func TestCreateProfile_IdempotentOnReplay(t *testing.T) {
 	if _, err := svc.CreateProfile(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}
-	// Second call with the same user_id should be a no-op return, not a new row.
+	
 	if _, err := svc.CreateProfile(context.Background(), in); err != nil {
 		t.Fatalf("replay create: %v", err)
 	}
@@ -162,7 +160,6 @@ func TestSetNewsletterSubscription_TogglesAndPersists(t *testing.T) {
 	}
 }
 
-// ---- payment-method tests -------------------------------------------------
 
 func TestAddPaymentMethod_ValidatesCardNumber(t *testing.T) {
 	svc, _, _ := newSvc(t)
@@ -201,7 +198,7 @@ func TestAddPaymentMethod_DetectsBrandAndStoresOnlyLast4(t *testing.T) {
 	if m.PSPToken == "" || !contains(m.PSPToken, "psp_tok_") {
 		t.Errorf("expected psp_tok_ prefix, got %q", m.PSPToken)
 	}
-	// Critically: no PAN persisted.
+	
 	for _, row := range pms.rows {
 		if contains(row.PSPToken, "4111") {
 			t.Error("PSP token embeds the PAN — PCI scope expansion")
@@ -228,7 +225,7 @@ func TestListPaymentMethods_ScopedToUser(t *testing.T) {
 func TestRemovePaymentMethod_RequiresOwnership(t *testing.T) {
 	svc, _, pms := newSvc(t)
 	pms.rows = []domain.PaymentMethod{{ID: "pm-1", UserID: "u1"}}
-	// Wrong owner — should fail with NotFound (not silently delete).
+	
 	if err := svc.RemovePaymentMethod(context.Background(), "u2", "pm-1"); err == nil {
 		t.Fatal("expected NotFound for cross-user delete")
 	}
@@ -237,7 +234,6 @@ func TestRemovePaymentMethod_RequiresOwnership(t *testing.T) {
 	}
 }
 
-// ---- helper ---------------------------------------------------------------
 
 func contains(s, sub string) bool {
 	return len(s) >= len(sub) && indexOf(s, sub) >= 0

@@ -12,7 +12,6 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-// ---- fakes ----------------------------------------------------------------
 
 type fakeCarts struct {
 	carts map[string]*domain.Cart
@@ -70,8 +69,8 @@ func (f *fakeCarts) ClearPromo(ctx context.Context, userID string) error        
 
 type fakePromos struct {
 	codes      map[string]*domain.PromoCode
-	redeemErr  error // override for the next RedeemAtomically call
-	redeemed   map[string]bool // code|user -> true
+	redeemErr  error 
+	redeemed   map[string]bool 
 }
 
 func newFakePromos() *fakePromos {
@@ -172,7 +171,6 @@ func (f *fakeOrders) SetStatus(ctx context.Context, id, statusStr string) error 
 	return nil
 }
 
-// ---- helpers --------------------------------------------------------------
 
 func newBookingSvc(t *testing.T) (*bookingService, *fakeCarts, *fakePromos, *fakeOrders) {
 	t.Helper()
@@ -206,7 +204,6 @@ func seedFlightItem(c *fakeCarts, userID string, expired bool) {
 	}
 }
 
-// ---- tests ----------------------------------------------------------------
 
 func TestCartView_AggregatesSubtotal(t *testing.T) {
 	svc, carts, _, _ := newBookingSvc(t)
@@ -262,7 +259,7 @@ func TestCheckout_AppliesPromo_AndConfirmsOnCard(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkout: %v", err)
 	}
-	if order.Total != 3200 { // 5200 - 2000
+	if order.Total != 3200 { 
 		t.Errorf("total = %d, want 3200", order.Total)
 	}
 	if orders.statuses[order.ID] != "CONFIRMED" {
@@ -276,11 +273,11 @@ func TestCheckout_PromoSingleUsePerUser(t *testing.T) {
 	carts.carts["u1"].PromoCode = "ONEOFF"
 	promos.codes["ONEOFF"] = &domain.PromoCode{Code: "ONEOFF", DiscountAmount: 500, Currency: "USD", MaxRedemptions: 100}
 
-	// First checkout — promo redeems.
+	
 	if _, _, err := svc.Checkout(context.Background(), CheckoutInput{UserID: "u1", PaymentMethod: "CARD", PaymentMethodID: "card-1", IdempotencyKey: "k1"}); err != nil {
 		t.Fatalf("first checkout: %v", err)
 	}
-	// Re-seed cart for the second attempt with the same promo.
+	
 	seedFlightItem(carts, "u1", false)
 	carts.carts["u1"].PromoCode = "ONEOFF"
 
@@ -288,7 +285,7 @@ func TestCheckout_PromoSingleUsePerUser(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected second redemption of the same promo by the same user to fail")
 	}
-	// Order should have been rolled back to CANCELLED.
+	
 	var cancelled bool
 	for _, s := range orders.statuses {
 		if s == "CANCELLED" {
@@ -300,7 +297,6 @@ func TestCheckout_PromoSingleUsePerUser(t *testing.T) {
 	}
 }
 
-// ---- pure helpers ---------------------------------------------------------
 
 func TestMin64(t *testing.T) {
 	if min64(2, 5) != 2 {

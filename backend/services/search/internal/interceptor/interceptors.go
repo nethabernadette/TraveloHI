@@ -50,16 +50,12 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
-// authedMethods strictly requires a JWT (rejects unauth callers).
-// requiredMethods are the *only* RPCs that need auth; everything else allows
-// anonymous traffic and just enriches ctx if a valid token happens to be present.
+
 var requiredMethods = map[string]struct{}{
 	"/travelohi.search.SearchService/GetUserHistory": {},
 }
 
-// OptionalAuth validates tokens when present, rejects when missing on
-// "requiredMethods", and lets anonymous calls through otherwise. This is the
-// "anon-OK browsing + per-user history" pattern from the plan.
+
 func OptionalAuth(authCli authpb.AuthServiceClient) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		token := extractBearer(ctx)

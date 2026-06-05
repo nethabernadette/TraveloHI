@@ -26,8 +26,8 @@ func NewLedgerRepository(db *gorm.DB) LedgerRepository { return &ledgerRepositor
 
 func (r *ledgerRepository) Create(ctx context.Context, e *domain.LedgerEntry) error {
 	if err := r.db.WithContext(ctx).Create(e).Error; err != nil {
-		// gorm-postgres surfaces unique violations as the wrapped pgconn error;
-		// matching on substring keeps us free of a direct pgconn dependency.
+		
+		
 		if errors.Is(err, gorm.ErrDuplicatedKey) || containsAny(err.Error(), "duplicate key", "unique constraint") {
 			return ErrDuplicate
 		}
@@ -47,8 +47,7 @@ func (r *ledgerRepository) FindByIdempotencyKey(ctx context.Context, key string)
 	return &e, nil
 }
 
-// BalanceFor sums credits - debits for a user/currency. Returns 0 with no
-// error when the user has no entries yet.
+
 func (r *ledgerRepository) BalanceFor(ctx context.Context, userID, currency string) (int64, error) {
 	type row struct{ Amount int64 }
 	var out row
@@ -93,7 +92,7 @@ func containsAny(s string, subs ...string) bool {
 }
 
 func indexOf(s, sub string) int {
-	// small inline strings.Index to avoid an extra import for a one-liner
+	
 	n, m := len(s), len(sub)
 	for i := 0; i+m <= n; i++ {
 		if s[i:i+m] == sub {

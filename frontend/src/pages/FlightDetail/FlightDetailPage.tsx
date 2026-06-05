@@ -8,10 +8,7 @@ import type { Flight, Seat, SeatMap, LuggageOption } from "../../data/types";
 import { formatDate, formatDuration, formatPrice, formatTime } from "../../utils/format";
 import "./FlightDetailPage.scss";
 
-// Summarize seat availability per seat class from the seat map. Returns one
-// row per class present on the aircraft (in a stable, sensible order), each
-// with available + total counts. Satisfies the PDF's "seat availability for
-// each available seat class".
+
 const SEAT_CLASS_ORDER = ["FIRST", "BUSINESS", "ECONOMY"];
 function seatClassAvailability(seatMap: SeatMap): { seatClass: string; available: number; total: number }[] {
   const byClass = new Map<string, { available: number; total: number }>();
@@ -35,7 +32,7 @@ export function FlightDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { state: authState } = useAuth();
-  // Admins get a read-only preview — no customer booking actions.
+  
   const isAdmin = authState.user?.role === "admin";
   const [flight, setFlight] = useState<Flight | null>(null);
   const [seatMap, setSeatMap] = useState<SeatMap | null>(null);
@@ -47,14 +44,7 @@ export function FlightDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  // handleAdd shares the cart-add flow between "Add to Cart" (stay) and "Buy
-  // Now" (jump to /cart). Anonymous users get bounced to /login with a return
-  // path so they land back here after auth.
-  //
-  // The selected seat and luggage IDs are forwarded so booking-service can
-  // fold their addon prices into the cart item's unit_price and suffix the
-  // labels onto display_name. Both are optional — booking without picking a
-  // seat / with cabin-only luggage still works.
+
   const handleAdd = async (gotoCart: boolean) => {
     if (!id || !flight) return;
     if (isAdmin) {
@@ -134,7 +124,7 @@ export function FlightDetailPage() {
 
   return (
     <div className="flight-detail" data-testid="flight-detail">
-      {/* ---- Flight Header ---- */}
+      
       <section className="flight-detail__header">
         <div className="flight-detail__header-inner">
           <div className="flight-detail__airline-badge">
@@ -180,13 +170,11 @@ export function FlightDetailPage() {
       </section>
 
       <div className="flight-detail__body">
-        {/* ---- Seat Map ---- */}
+        
         <section className="flight-detail__section" data-testid="seat-map">
           <h2>Select Your Seat</h2>
 
-          {/* Per-class seat availability summary (PDF: "seat availability for
-              each available seat class"). Computed from the seat map so it
-              always matches the grid below. */}
+
           {seatMap && (
             <div className="flight-detail__class-availability" data-testid="seat-class-availability">
               {seatClassAvailability(seatMap).map(({ seatClass, available, total }) => (
@@ -210,14 +198,14 @@ export function FlightDetailPage() {
 
           {seatMap && (
             <div className="flight-detail__seat-grid">
-              {/* Column headers */}
+              
               <div className="flight-detail__seat-row flight-detail__seat-row--header">
                 <div className="flight-detail__seat-label" />
                 {seatMap.cols.map((c) => (
                   <div key={c} className="flight-detail__seat-col-label">{c}</div>
                 ))}
               </div>
-              {/* Rows */}
+              
               {Array.from({ length: seatMap.rows }, (_, r) => r + 1).map((row) => (
                 <div key={row} className="flight-detail__seat-row">
                   <div className="flight-detail__seat-label">{row}</div>
@@ -239,7 +227,7 @@ export function FlightDetailPage() {
                       </button>
                     );
                   })}
-                  {/* Aisle gap after C */}
+                  
                   {seatMap.cols.length === 6 && null}
                 </div>
               ))}
@@ -254,7 +242,7 @@ export function FlightDetailPage() {
           )}
         </section>
 
-        {/* ---- Luggage ---- */}
+        
         <section className="flight-detail__section" data-testid="luggage-section">
           <h2>Add-on Luggage</h2>
           <div className="flight-detail__luggage-grid">
@@ -281,7 +269,7 @@ export function FlightDetailPage() {
           </div>
         </section>
 
-        {/* ---- Price Summary ---- */}
+        
         <section className="flight-detail__section flight-detail__summary" data-testid="price-summary">
           <h2>Price Summary</h2>
           <div className="flight-detail__price-lines">

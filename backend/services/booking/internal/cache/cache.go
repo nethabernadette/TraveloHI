@@ -1,4 +1,4 @@
-// Package cache wraps gomemcache for booking-service's cart cache.
+
 package cache
 
 import (

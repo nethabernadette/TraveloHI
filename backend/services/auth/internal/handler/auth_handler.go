@@ -144,10 +144,6 @@ func (h *AuthHandler) LookupSecurityQuestion(ctx context.Context, req *authpb.Lo
 	}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Admin (role check enforced by interceptor; handler is a thin shell)
-// ---------------------------------------------------------------------------
-
 func (h *AuthHandler) ListUsers(ctx context.Context, req *authpb.ListUsersRequest) (*authpb.ListUsersResponse, error) {
 	users, total, err := h.svc.ListUsers(ctx, req.GetEmailContains(), int(req.GetPage()), int(req.GetPageSize()))
 	if err != nil {

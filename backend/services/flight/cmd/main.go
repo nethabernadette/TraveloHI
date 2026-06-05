@@ -110,10 +110,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	// auth-service is only needed for the admin-only InsertAirline RPC; if the
-	// dial fails (e.g. auth-service offline), the Auth interceptor falls back
-	// to `codes.Unavailable` on that one method while leaving public reads
-	// fully functional.
+
 	var authCli authpb.AuthServiceClient
 	if cc, err := grpc.NewClient(env("AUTH_SERVICE_ADDR", "auth-service:9001"), grpc.WithTransportCredentials(insecure.NewCredentials())); err == nil {
 		authCli = authpb.NewAuthServiceClient(cc)

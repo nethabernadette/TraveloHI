@@ -19,10 +19,7 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-// Deps mirrors what the gRPC handler needs. The matchmaker is **the same
-// instance** as the gRPC handler's so single-room enforcement spans both
-// transports (admin testing via grpcurl + browser playing over WS share one
-// active match).
+
 type Deps struct {
 	AuthClient   authpb.AuthServiceClient
 	WalletClient walletpb.WalletServiceClient
@@ -44,7 +41,7 @@ func New(deps Deps) *Server {
 		deps: deps,
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  1024,
-			WriteBufferSize: 2048, // state frames are larger than chat
+			WriteBufferSize: 2048, 
 			CheckOrigin:     func(r *http.Request) bool { return true },
 		},
 	}
@@ -79,11 +76,9 @@ func (s *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uid := res.GetUserId()
-	displayName := res.GetUserId() // we don't fetch the profile here; the client renders the bare userId. Production would resolve via user-service.
+	displayName := res.GetUserId() 
 
-	// Rate-limit check (3 plays per 10 min, DB-backed). The gRPC handler
-	// runs the same check; sharing the repo means both transports respect
-	// the same per-user budget.
+
 	if err := s.checkRateLimit(r.Context(), uid); err != nil {
 		http.Error(w, err.Error(), http.StatusTooManyRequests)
 		return
@@ -102,20 +97,19 @@ func (s *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displayName, token string) error {
 	player := arena.NewPlayer(uid, displayName)
-	// Stash the player's bearer so the match initiator can forward the
-	// winner's token to wallet-service for the prize credit.
+	
+	
 	player.Token = token
 	defer close(player.Done)
 
-	// Send the waiting frame so the UI can show "Waiting for opponent" vs
-	// "Waiting for room" before any pairing happens.
+
 	busy, hasWaiting := s.deps.Matchmaker.Status()
 	state := "waiting_for_opponent"
 	if busy {
 		state = "waiting_for_room"
 	} else if hasWaiting {
-		// Someone else parked; we're about to become the second arrival and
-		// the match starts immediately. Skip the waiting frame.
+		
+		
 		state = ""
 	}
 	if state != "" {
@@ -125,8 +119,7 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displ
 		}
 	}
 
-	// Reader goroutine pumps client inputs into the player. Closes on socket
-	// disconnect so the matchmaker can clear our slot via player.Done.
+
 	readErr := make(chan error, 1)
 	go func() {
 		for {
@@ -138,8 +131,8 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displ
 			switch cf.Kind {
 			case "input":
 				player.SetInput(cf.MoveX, cf.MoveY, cf.Attack)
-				// Attack-kind comes in as a string for forward-compat
-				// (older servers ignore the field).
+				
+				
 				switch cf.AttackKind {
 				case "low_kick":
 					player.SetAttackKind(arena.KindLowKick)
@@ -153,14 +146,13 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displ
 		}
 	}()
 
-	// Pair via the single-room matchmaker. Blocks until matched or socket
-	// closes (which fires player.Done via the deferred close above).
+
 	partner, initiator, cancelled := s.deps.Matchmaker.Enqueue(player)
 	if cancelled {
 		return nil
 	}
 
-	// Announce match found.
+	
 	youP1 := initiator
 	you := snapshotFromPlayer(player)
 	opp := snapshotFromPlayer(partner)
@@ -171,11 +163,7 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displ
 		return err
 	}
 
-	// Writer goroutine: translate arena ServerFrames into JSON state frames.
-	// The initiator owns Match.Run; both sides consume frames off player.Send.
-	// We read the *latest* state directly from the arena.Player structs so
-	// new fields (ActionState, OnGround, AttackKind) propagate without
-	// touching the legacy proto.
+
 	writeErr := make(chan error, 1)
 	go func() {
 		for frame := range player.Send {
@@ -196,7 +184,7 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displ
 	}()
 
 	if initiator {
-		// Release the room slot when this match finishes.
+		
 		defer s.deps.Matchmaker.MarkMatchEnded()
 
 		match := arena.NewMatch(matchID, player, partner)
@@ -219,10 +207,8 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displ
 			st = "DRAW"
 		} else if result.WinnerUserID != "" {
 			prize = arena.WinnerPrize()
-			// Credit the winner's HI-Wallet over the WS flow. wallet.Credit
-			// derives the user from the bearer, so we forward the WINNER's
-			// own token (player or partner) — not the initiator's. Idempotency
-			// key = match_id makes a retry safe.
+
+
 			winner := player
 			if result.WinnerUserID == partner.UserID {
 				winner = partner
@@ -234,12 +220,12 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displ
 		}
 	}
 
-	// Record the play log for rate-limit accounting.
+	
 	if err := s.deps.PlayLogs.Record(ctx, uid); err != nil {
 		s.deps.Logger.Warn("play log insert failed", "err", err)
 	}
 
-	// Wait for either side to disconnect.
+	
 	select {
 	case err := <-writeErr:
 		return err
@@ -248,7 +234,7 @@ func (s *Server) runSocket(ctx context.Context, conn *websocket.Conn, uid, displ
 	}
 }
 
-// actionStateName maps the arena FSM constants to their wire names.
+
 func actionStateName(s int32) string {
 	switch s {
 	case arena.ActWalking:
@@ -277,11 +263,7 @@ func attackKindName(k int32) string {
 	}
 }
 
-// snapshotFromPlayer captures the *current* state of a Player for the
-// matchFound frame and every subsequent state frame. Reading directly from
-// the Player struct (instead of the legacy pb.PlayerState) lets us surface
-// the new ActionState / AttackKind / OnGround fields without regenerating
-// proto.
+
 func snapshotFromPlayer(p *arena.Player) *PlayerSnapshot {
 	if p == nil {
 		return nil
@@ -300,10 +282,7 @@ func snapshotFromPlayer(p *arena.Player) *PlayerSnapshot {
 	}
 }
 
-// translateGameFrame converts an arena fan-out frame into a WS JSON frame.
-// We use the *arena.Player pointers as the source of truth for per-player
-// state — the proto carries match-level fields (tick / remaining / phase /
-// winner / prize) which doesn't change shape.
+
 func translateGameFrame(f *pb.ServerFrame, self, opp *arena.Player) (ServerFrame, bool) {
 	if f == nil {
 		return ServerFrame{}, false
@@ -337,8 +316,7 @@ func (s *Server) writeFrame(conn *websocket.Conn, frame ServerFrame) error {
 	return conn.WriteJSON(frame)
 }
 
-// checkRateLimit enforces 3 plays per 10 minutes per user via the DB-backed
-// play_logs table — same accounting the gRPC handler uses.
+
 func (s *Server) checkRateLimit(ctx context.Context, userID string) error {
 	const (
 		window = 10 * time.Minute
@@ -347,8 +325,8 @@ func (s *Server) checkRateLimit(ctx context.Context, userID string) error {
 	since := time.Now().UTC().Add(-window)
 	n, err := s.deps.PlayLogs.CountSince(ctx, userID, since)
 	if err != nil {
-		// On DB failure we open the gate — the gRPC handler does the same so
-		// transient Postgres hiccups don't block all play.
+		
+		
 		return nil
 	}
 	if n >= max {
@@ -361,14 +339,7 @@ func newMatchID() string {
 	return uuid.NewString()
 }
 
-// creditPrize credits the winner's HI-Wallet with the match prize. It forwards
-// the winner's own bearer token (wallet.Credit reads the user from the token,
-// not from the request). Idempotency key = match_id so a retry can't
-// double-credit. Best-effort: a wallet hiccup must not crash the match flow.
-//
-// We use a FRESH background context (not the request ctx): when the initiator
-// is the one who disconnected, its request ctx is already cancelled, but the
-// winner is the OTHER player and still deserves the prize.
+
 func (s *Server) creditPrize(_ context.Context, winnerToken, matchID string, amount int64) {
 	if s.deps.WalletClient == nil || winnerToken == "" || amount <= 0 {
 		if amount > 0 {
@@ -393,5 +364,5 @@ func (s *Server) creditPrize(_ context.Context, winnerToken, matchID string, amo
 	}
 }
 
-// Silence unused-import warning if the package ever stops using encoding/json.
+
 var _ = json.Marshal

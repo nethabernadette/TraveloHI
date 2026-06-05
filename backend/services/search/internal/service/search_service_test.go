@@ -45,7 +45,7 @@ func newSvc(t *testing.T) (*searchService, *fakeRepo) {
 	svc := NewSearchService(Deps{
 		Repo:      repo,
 		Cache:     cache.New(""),
-		FlightCli: nil, // nil clients exercise the "catalog missing" fallback
+		FlightCli: nil, 
 		HotelCli:  nil,
 		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}).(*searchService)

@@ -50,11 +50,7 @@ func Recovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
-// publicMethods bypass JWT validation.
-//   - Ping: liveness.
-//   - GrantInitialBalance: server-to-server, called by auth-service on Register
-//     before any user-side JWT exists. Production would gate with mTLS or a
-//     service-token header.
+
 var publicMethods = map[string]struct{}{
 	"/travelohi.wallet.WalletService/Ping":                {},
 	"/travelohi.wallet.WalletService/GrantInitialBalance": {},

@@ -1,4 +1,4 @@
-// Package cache wraps gomemcache for flight-service's read-through caches.
+
 package cache
 
 import (
